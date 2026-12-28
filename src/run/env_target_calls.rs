@@ -1,6 +1,6 @@
 //! What target selection asks for: finding a target, stepping, gathering candidates and the smart healer's choice.
 use super::env::BattleEnv;
-use super::env_calls::unported;
+use super::env_calls::unsupported;
 use crate::combat_tick::frozen;
 use crate::find_target::{FindTargetCalls, find_target};
 use crate::gather::{GatherCalls, char_filter, gather};
@@ -46,7 +46,7 @@ impl FindTargetCalls for BattleEnv<'_> {
     fn movement_override_start(&mut self, c: Ptr, x: i32, y: i32) -> R<()> {
         crate::override_start::override_start(self, c, x, y).map(|_| ())
     }
-    fn special_target_scan(&mut self, _: Ptr, _: i32) -> R<Ptr> { unported("group scan") }
+    fn squad_target(&mut self, combat: Ptr, squad: i32) -> R<Ptr> { crate::squad_target::squad_target(self, combat, squad) }
     fn vcall_118(&mut self, o: Ptr) -> R<bool> { active(self, o) }
     fn layer_test(&mut self, c: Ptr, o: Ptr) -> R<bool> { tt::layer_test(self, c, o) }
     fn smart_healer(&mut self, combat: Ptr) -> R<Ptr> { self.attempt(|e| smart_healer(e, combat)) }
@@ -59,7 +59,7 @@ impl FindTargetCalls for BattleEnv<'_> {
     fn builder_task(&mut self, _: Ptr, _: Ptr) -> R<Ptr> { Ok(0) }
     fn untargetable_test(&mut self, o: Ptr) -> R<bool> { tt::cloaked(self, o) }
     fn vcall_240(&mut self, _: Ptr, _: Ptr) -> R<()> { Ok(()) }
-    fn preferred_target_pick(&mut self, _: Ptr) -> R<Ptr> { unported("PreferredTargetNoTargeting pick") }
+    fn preferred_target_pick(&mut self, _: Ptr) -> R<Ptr> { unsupported("PreferredTargetNoTargeting pick") }
     fn vcall_38(&mut self, d: Ptr) -> R<i32> { data_type(self, d) }
     fn wall_pick(&mut self, c: Ptr) -> R<Ptr> { self.attempt(|e| crate::wall_pick::wall_pick(e, c)) }
     fn gather_key(&mut self, c: Ptr, s: u32, o: Ptr, k: bool) -> R<Ptr> { self.attempt(|e| gather(e, c, s, o, k)) }

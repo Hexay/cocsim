@@ -189,6 +189,7 @@ mod spell_watch;
 mod split;
 mod squad_defer;
 mod squad_place;
+mod squad_target;
 mod stage_lay;
 mod step;
 mod strict_read;

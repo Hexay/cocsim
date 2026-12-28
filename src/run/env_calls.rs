@@ -17,7 +17,7 @@ use crate::target_class::target_class;
 use crate::valid::{ValidCalls, damage_0_approx};
 use crate::vt::master_d2;
 
-pub(super) fn unported<T>(what: &str) -> R<T> {
+pub(super) fn unsupported<T>(what: &str) -> R<T> {
     missing(format!("unsupported {what}"))
 }
 
@@ -84,10 +84,10 @@ impl TickCalls for BattleEnv<'_> {
             0x65 => multi_targets(self, mods).map(i32::from),
             0x66 => timed_num_multi_targets(self, mods),
             0x67 => multi_hits_target(self, mods).map(i32::from),
-            _ => unported(&format!("multi-target override (property {p:#x})")),
+            _ => unsupported(&format!("multi-target override (property {p:#x})")),
         }
     }
-    fn reset_override(&mut self, _: Ptr) -> R<bool> { unported("no IncreasingDamage override") }
+    fn reset_override(&mut self, _: Ptr) -> R<bool> { unsupported("no IncreasingDamage override") }
     fn fire(&mut self, combat: Ptr, slot: u32, new_target: bool, alt: bool) -> R<()> {
         crate::fire::fire(self, combat, slot, new_target, alt)
     }
@@ -186,7 +186,7 @@ impl InsertCalls for BattleEnv<'_> {
     fn pet_key(&mut self, flies: bool, cand: Ptr, master: Ptr) -> R<i32> { master_d2(self, flies, cand, master) }
     fn first_projectile_pulls(&mut self, _: Ptr, alt: bool) -> R<bool> { projectile_pulls(&self.m, alt) }
     fn pull_slot(&mut self, cand: Ptr) -> R<bool> {
-        if self.get_type(cand)? == 0 { Ok(false) } else { unported("character vt+0xd8") }
+        if self.get_type(cand)? == 0 { Ok(false) } else { unsupported("character vt+0xd8") }
     }
     fn ability_projectile_pulls(&mut self, mods: Ptr) -> R<bool> {
         Ok(ability_projectile(self, mods, 0)?.is_some_and(|p| p.pull))

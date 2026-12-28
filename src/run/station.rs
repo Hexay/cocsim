@@ -15,7 +15,7 @@ const ABILITY: u8 = 38;
 /// Modifier component +0xd0 (type 19) of the owner.
 const MODIFIER: u64 = 0xd0;
 
-/// One ability of a station's list (station_abilities.py `served`): its data head and level row addresses.
+/// One ability of a station's list (python/cocsim/replay/stations.py): its data head and level row addresses.
 #[derive(Clone)]
 pub struct Entry {
     pub gid: u32,
@@ -127,6 +127,8 @@ pub fn build_on(img: &mut Image, overlay: &Overlay, st: &Station, heap: &mut dyn
     set_hp(img, hp, hp_base);
     let (mut slot, mut order) = (0, Vec::new());
     let mut made = Vec::new();
+    // a station without a crafted defense has an empty list, not none
+    img.synth.insert(owner | 5, list_record(mods, &order));
     for e in &st.abilities {
         made.push((construct(img, overlay, owner, mods, heap, &mut slot, e, &mut order)?, e));
     }

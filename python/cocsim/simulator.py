@@ -49,8 +49,10 @@ class Simulator:
             out = json.loads(self._tables.run(text, trace=trace, digest=digest))
         except RuntimeError as e:
             raise Unsupported(str(e)) from None
-        if out.get("hard_stop") or not out.get("over"):
-            raise Unsupported(str(out.get("hard_stop") or out.get("stops") or "the battle did not end"))
+        # work left out of a battle that still ended: "stops" while it ran, "setup" while the village was built
+        left_out = [*out["setup"], *out["stops"]]
+        if out["hard_stop"] or left_out or not out["over"]:
+            raise Unsupported(str(out["hard_stop"] or "; ".join(left_out) or "the battle did not end"))
         end, why = out["over"]
         r = out["result"]
         return Result(r["stars"], r["pct"], r["town_hall"], end * SUB_MS / 1000, why, out)

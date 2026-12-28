@@ -56,11 +56,11 @@ def stations(doc):
     seasons, season_names = content.table("seasonal_defense"), content.names("seasonal_defense")
     archetypes = content.table("seasonal_defense_archetypes")
     for b in level.get("buildings") or []:
-        season = season_names.get(b.get("m_pSeasonalDefenseData"))
-        if b.get("data") != STATION or "m_archetypes" not in b or season is None:
+        if b.get("data") != STATION:
             continue
+        season = season_names.get(b.get("m_pSeasonalDefenseData"))
         current, listed = b.get("m_currentArchetype_%d" % layout_index(level)), []
-        for row in seasons[season]:
+        for row in seasons[season] if season and "m_archetypes" in b else []:
             in_use = abilities.ids[archetypes[row["Archetypes"]][0]["SpecialAbility"]] == current
             listed += [abilities.listed(name, lv, in_use) for name, lv in _crafted(b, row["Archetypes"])]
         out.append({"gid": b["id"], "abilities": listed})

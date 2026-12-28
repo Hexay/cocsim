@@ -8,7 +8,6 @@ use super::valid::{ValidCalls, healer_data, valid};
 pub const G_USE_SMARTER_HEALER: u64 = 0x91;
 pub const G_STICK_TO_TARGETED: u64 = 0x55c;
 
-
 /// `set` is None when the call assigns no target, and a target of 0 clears the slot. `foe` is the opposing unit's
 /// assignment in a duel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -23,7 +22,7 @@ pub trait FindTargetCalls: ValidCalls {
     fn ability_preferred_target(&mut self, modifiers: Ptr) -> R<Ptr>;
     fn fight_with_groups_pick(&mut self, combat: Ptr, slot: u32, old: Ptr) -> R<bool>;
     fn movement_override_start(&mut self, combat: Ptr, x: i32, y: i32) -> R<()>;
-    fn special_target_scan(&mut self, combat: Ptr, group: i32) -> R<Ptr>;
+    fn squad_target(&mut self, combat: Ptr, squad: i32) -> R<Ptr>;
     fn vcall_118(&mut self, obj: Ptr) -> R<bool>; // GameObject vt+0x118
     fn layer_test(&mut self, combat: Ptr, obj: Ptr) -> R<bool>;
     fn smart_healer(&mut self, combat: Ptr) -> R<Ptr>;
@@ -53,21 +52,21 @@ pub fn smart_healer_gate(c: &mut impl FindTargetCalls, combat: Ptr) -> R<bool> {
     Ok(c.damage_0(combat)? <= 0 && healer_data(c, combat)?)
 }
 
-/// Only a grouped character with the matching ability scans its group.
-pub fn special_target_override(c: &mut impl FindTargetCalls, combat: Ptr) -> R<Ptr> {
+/// Only a squad member with shared targeting asks its squad.
+pub fn shared_target(c: &mut impl FindTargetCalls, combat: Ptr) -> R<Ptr> {
     let owner = c.ptr(combat, 8, "combat+0x8 owner")?;
     if c.get_type(owner)? != 1 {
         return Ok(0);
     }
-    let group = c.i32(owner, 0x1f0, "char+0x1f0 group")?;
-    if group < 0 {
+    let squad = c.i32(owner, 0x1f0, "char+0x1f0 squad")?;
+    if squad < 0 {
         return Ok(0);
     }
     let m = modifier_lookup(c, owner)?;
     if m == 0 || !immunity_check(c, m,0x78)? {
         return Ok(0);
     }
-    c.special_target_scan(combat, group)
+    c.squad_target(combat, squad)
 }
 
 /// The combat's preferred target class, or one granted by an ability.
@@ -117,7 +116,7 @@ pub fn find_target(c: &mut impl FindTargetCalls, combat: Ptr, slot: u32, old: Pt
     if m != 0 && fixed_targeting(c, m)? {
         return keep();
     }
-    let special = special_target_override(c, combat)?;
+    let special = shared_target(c, combat)?;
     if special != 0 {
         return set(special);
     }

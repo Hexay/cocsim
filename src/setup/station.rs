@@ -35,7 +35,7 @@ impl AbilityHeap for StationHeap<'_> {
     }
 }
 
-/// `v`: the `.abilities.json` (served heads / rows and the stations).
+/// `v`: the input's "stations" (python/cocsim/replay/stations.py).
 pub fn load_stations(s: &mut Setup, v: &Value) {
     for (a, b) in served_defs(v) {
         s.img.defs.entry(a).or_insert(b);
