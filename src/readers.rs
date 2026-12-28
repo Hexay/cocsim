@@ -1,0 +1,115 @@
+//! How a read is answered: directly from a recorded object when no store is near, else from the stores, the context's
+//! weapon data or the underlying sources.
+use super::fast_hash::FastMap;
+use super::mem::{Ptr, R};
+use super::memory::{DATA_DMG_TARGET, Memory};
+use super::writes::Cover;
+use std::cell::Cell;
+
+/// The objects read last, by page: (start, bytes).
+pub type Near<'a> = [Cell<(u64, &'a [u8])>; NEAR];
+pub const NEAR: usize = 16;
+
+/// bytes of an AttackerItemData served from the overlay
+const ITEM: u64 = 0x300;
+
+/// The context's own weapon data: the length of its recorded head, its columns and level.
+#[derive(Clone, Copy)]
+pub struct OwnItem<'a> {
+    head: u64,
+    row: &'a FastMap<u64, Vec<i64>>,
+    level: usize,
+}
+
+impl<'a> Memory<'a> {
+    /// `read` of an object's word that no store is near: what most reads are.
+    #[inline(always)]
+    pub fn quick(&self, a: Ptr, n: usize) -> Option<u64> {
+        let v = self.held(a, n)?;
+        // an aligned word lies in one page
+        (a % n as u64 == 0 && !self.writes.near(a) && (n != 8 || v >> 48 & 0xff != 0xff)).then_some(v)
+    }
+
+    /// Reads the recorded object's word, ignoring anything stored there since.
+    #[inline(always)]
+    fn held(&self, a: Ptr, n: usize) -> Option<u64> {
+        let (mut base, mut by) = self.near[(a >> 12) as usize % NEAR].get();
+        if a.wrapping_sub(base) >= by.len() as u64 {
+            (base, by) = self.fetch(a)?;
+        }
+        let s = by.get((a - base) as usize..)?;
+        Some(match n {
+            4 => u32::from_le_bytes(*s.first_chunk()?) as u64,
+            8 => u64::from_le_bytes(*s.first_chunk()?),
+            1 => *s.first()? as u64,
+            _ => return None,
+        })
+    }
+
+    /// Puts the object holding `a` at hand.
+    #[inline(never)]
+    fn fetch(&self, a: Ptr) -> Option<(u64, &'a [u8])> {
+        let (b, o) = self.img.objs.holding(a)?;
+        self.near[(a >> 12) as usize % NEAR].set((b, &o.bytes));
+        Some((b, &o.bytes))
+    }
+
+    fn own_item(&self) -> Option<OwnItem<'a>> {
+        let (at, gid, level) = self.data_gid()?;
+        let head = self.img.defs.holding(at).map_or(0, |(b, h)| b + h.len() as u64 - at);
+        // An item the game allocated may be recorded as an object, which the general lookup finds.
+        let free = [at, at + ITEM / 2, at + ITEM - 1].iter().all(|&a| self.img.objs.holding(a).is_none());
+        let row = self.overlay.data.get(&gid).filter(|_| free)?;
+        Some(OwnItem { head, row, level })
+    }
+
+    /// What `raw` answers past the head of the context's own item.
+    #[inline]
+    fn own_column(&self, addr: Ptr) -> Option<u64> {
+        let (at, gid, level) = self.data?;
+        let off = addr.wrapping_sub(at);
+        if off >= ITEM {
+            return None;
+        }
+        let own = match self.own.get() {
+            Some((of, own)) if of == (at, gid, level) => own,
+            _ => {
+                let own = self.own_item();
+                self.own.set(Some(((at, gid, level), own)));
+                own
+            }
+        }?;
+        if off == 0 || off < own.head || off == DATA_DMG_TARGET {
+            return None;
+        }
+        let lv = own.row.get(&off)?;
+        lv.get(own.level).or(lv.last()).map(|v| *v as u64)
+    }
+
+    /// A word that has been partly overwritten.
+    fn by_byte(&self, addr: Ptr, n: usize, what: &str) -> R<u64> {
+        let mut v = 0u64;
+        for i in (0..n as u64).rev() {
+            let b = match self.writes.get(addr + i) {
+                Some(b) => b as u64,
+                None => self.raw(addr + i, 1, what)?,
+            };
+            v = v << 8 | b;
+        }
+        Ok(v)
+    }
+
+    /// `read` where `quick` does not answer.
+    #[inline(never)]
+    pub fn read_on(&mut self, addr: Ptr, n: usize, what: &str) -> R<u64> {
+        let v = match self.writes.cover(addr, n) {
+            Cover::Nothing => match self.own_column(addr).or_else(|| self.held(addr, n)) {
+                Some(v) => v,
+                None => self.raw(addr, n, what)?,
+            },
+            Cover::All(v) => v,
+            Cover::Part => self.by_byte(addr, n, what)?,
+        };
+        Ok(if n == 8 { self.unheld_data(v).unwrap_or(v) } else { v })
+    }
+}

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --profile fast
+      - run: pip install ruff && ruff check .
+      - run: pip install ".[test]" --config-settings=build-args="--profile fast"
+      - run: cocsim fetch
+      - run: pytest

@@ -1,0 +1,156 @@
+{
+ "base": {
+  "town_hall": 9,
+  "match_type": 1,
+  "buildings": [
+   {"name": "Town Hall", "level": 9, "x": 20, "y": 20},
+   {"name": "Clan Castle", "level": 5, "x": 20, "y": 25},
+   {"name": "Dark Elixir Storage", "level": 6, "x": 25, "y": 20},
+   {"name": "Air Defense", "level": 7, "x": 16, "y": 16},
+   {"name": "Air Defense", "level": 7, "x": 26, "y": 16},
+   {"name": "Air Defense", "level": 7, "x": 16, "y": 26},
+   {"name": "Air Defense", "level": 7, "x": 26, "y": 26},
+   {"name": "Wizard Tower", "level": 7, "x": 20, "y": 16},
+   {"name": "Wizard Tower", "level": 7, "x": 16, "y": 20},
+   {"name": "Wizard Tower", "level": 7, "x": 29, "y": 21},
+   {"name": "Wizard Tower", "level": 7, "x": 21, "y": 30},
+   {"name": "X-Bow", "level": 3, "x": 23, "y": 12},
+   {"name": "X-Bow", "level": 3, "x": 12, "y": 23},
+   {"name": "Hidden Tesla", "level": 7, "x": 24, "y": 24},
+   {"name": "Hidden Tesla", "level": 7, "x": 24, "y": 18},
+   {"name": "Archer Tower", "level": 11, "x": 12, "y": 12},
+   {"name": "Archer Tower", "level": 11, "x": 30, "y": 12},
+   {"name": "Archer Tower", "level": 11, "x": 12, "y": 30},
+   {"name": "Archer Tower", "level": 11, "x": 30, "y": 30},
+   {"name": "Archer Tower", "level": 11, "x": 18, "y": 9},
+   {"name": "Archer Tower", "level": 11, "x": 33, "y": 21},
+   {"name": "Cannon", "level": 11, "x": 9, "y": 18},
+   {"name": "Cannon", "level": 11, "x": 9, "y": 26},
+   {"name": "Cannon", "level": 11, "x": 26, "y": 9},
+   {"name": "Cannon", "level": 11, "x": 33, "y": 26},
+   {"name": "Cannon", "level": 11, "x": 18, "y": 33},
+   {"name": "Mortar", "level": 7, "x": 12, "y": 19},
+   {"name": "Mortar", "level": 7, "x": 19, "y": 12},
+   {"name": "Mortar", "level": 7, "x": 27, "y": 30},
+   {"name": "Air Sweeper", "level": 5, "x": 21, "y": 34},
+   {"name": "Gold Storage", "level": 11, "x": 12, "y": 16},
+   {"name": "Gold Storage", "level": 11, "x": 30, "y": 16},
+   {"name": "Elixir Storage", "level": 11, "x": 16, "y": 30},
+   {"name": "Elixir Storage", "level": 11, "x": 30, "y": 26},
+   {"name": "Gold Mine", "level": 12, "x": 6, "y": 14},
+   {"name": "Gold Mine", "level": 12, "x": 36, "y": 14},
+   {"name": "Elixir Collector", "level": 12, "x": 6, "y": 30},
+   {"name": "Elixir Collector", "level": 12, "x": 36, "y": 30},
+   {"name": "Army Camp", "level": 7, "x": 5, "y": 21},
+   {"name": "Army Camp", "level": 7, "x": 37, "y": 21},
+   {"name": "Army Camp", "level": 7, "x": 21, "y": 5},
+   {"name": "Army Camp", "level": 7, "x": 23, "y": 38},
+   {"name": "Barracks", "level": 11, "x": 14, "y": 6},
+   {"name": "Laboratory", "level": 7, "x": 29, "y": 6},
+   {"name": "Builders Hut", "level": 1, "x": 9, "y": 9},
+   {"name": "Builders Hut", "level": 1, "x": 35, "y": 35},
+   {"name": "Wall", "level": 10, "x": 15, "y": 15},
+   {"name": "Wall", "level": 10, "x": 15, "y": 16},
+   {"name": "Wall", "level": 10, "x": 15, "y": 17},
+   {"name": "Wall", "level": 10, "x": 15, "y": 18},
+   {"name": "Wall", "level": 10, "x": 15, "y": 19},
+   {"name": "Wall", "level": 10, "x": 15, "y": 20},
+   {"name": "Wall", "level": 10, "x": 15, "y": 21},
+   {"name": "Wall", "level": 10, "x": 15, "y": 22},
+   {"name": "Wall", "level": 10, "x": 15, "y": 23},
+   {"name": "Wall", "level": 10, "x": 15, "y": 24},
+   {"name": "Wall", "level": 10, "x": 15, "y": 25},
+   {"name": "Wall", "level": 10, "x": 15, "y": 26},
+   {"name": "Wall", "level": 10, "x": 15, "y": 27},
+   {"name": "Wall", "level": 10, "x": 15, "y": 28},
+   {"name": "Wall", "level": 10, "x": 15, "y": 29},
+   {"name": "Wall", "level": 10, "x": 15, "y": 30},
+   {"name": "Wall", "level": 10, "x": 16, "y": 15},
+   {"name": "Wall", "level": 10, "x": 17, "y": 15},
+   {"name": "Wall", "level": 10, "x": 18, "y": 15},
+   {"name": "Wall", "level": 10, "x": 19, "y": 15},
+   {"name": "Wall", "level": 10, "x": 19, "y": 30},
+   {"name": "Wall", "level": 10, "x": 20, "y": 15},
+   {"name": "Wall", "level": 10, "x": 20, "y": 30},
+   {"name": "Wall", "level": 10, "x": 21, "y": 15},
+   {"name": "Wall", "level": 10, "x": 22, "y": 15},
+   {"name": "Wall", "level": 10, "x": 23, "y": 15},
+   {"name": "Wall", "level": 10, "x": 24, "y": 15},
+   {"name": "Wall", "level": 10, "x": 24, "y": 30},
+   {"name": "Wall", "level": 10, "x": 25, "y": 15},
+   {"name": "Wall", "level": 10, "x": 25, "y": 30},
+   {"name": "Wall", "level": 10, "x": 26, "y": 15},
+   {"name": "Wall", "level": 10, "x": 26, "y": 30},
+   {"name": "Wall", "level": 10, "x": 27, "y": 15},
+   {"name": "Wall", "level": 10, "x": 28, "y": 15},
+   {"name": "Wall", "level": 10, "x": 29, "y": 15},
+   {"name": "Wall", "level": 10, "x": 30, "y": 15},
+   {"name": "Wall", "level": 10, "x": 30, "y": 19},
+   {"name": "Wall", "level": 10, "x": 30, "y": 20},
+   {"name": "Wall", "level": 10, "x": 30, "y": 24},
+   {"name": "Wall", "level": 10, "x": 30, "y": 25},
+   {"name": "Wall", "level": 10, "x": 30, "y": 29}
+  ],
+  "traps": [
+   {"name": "Seeking Air Mine", "level": 2, "x": 22, "y": 28},
+   {"name": "Seeking Air Mine", "level": 2, "x": 28, "y": 20},
+   {"name": "Giant Bomb", "level": 3, "x": 14, "y": 14}
+  ],
+  "heroes": [
+   {"hero": "Archer Queen", "level": 20, "x": 25, "y": 28}
+  ],
+  "clan_castle": [
+   {"unit": "Wizard", "level": 5, "count": 5}
+  ]
+ },
+ "army": {
+  "town_hall": 9,
+  "units": [
+   {"unit": "Dragon", "count": 10},
+   {"unit": "Balloon", "count": 4}
+  ],
+  "spells": [
+   {"spell": "Rage", "count": 2},
+   {"spell": "Lightning", "count": 5}
+  ],
+  "troop_levels": {"Dragon": 4, "Balloon": 6},
+  "spell_levels": {"Rage": 5, "Lightning": 6},
+  "heroes": [
+   {"hero": "Barbarian King", "level": 20}
+  ]
+ },
+ "plan": {
+  "seed": 1,
+  "spells": [
+   {"t_ms": 0, "spell": "Lightning", "x": 17500.0, "y": 17500.0},
+   {"t_ms": 300, "spell": "Lightning", "x": 17500.0, "y": 17500.0},
+   {"t_ms": 600, "spell": "Lightning", "x": 17500.0, "y": 17500.0},
+   {"t_ms": 900, "spell": "Lightning", "x": 17500.0, "y": 17500.0},
+   {"t_ms": 1200, "spell": "Lightning", "x": 17500.0, "y": 17500.0},
+   {"t_ms": 14000, "spell": "Rage", "x": 17000, "y": 23000},
+   {"t_ms": 24000, "spell": "Rage", "x": 24000, "y": 22000}
+  ],
+  "deploys": [
+   {"t_ms": 3000, "unit": "Dragon", "x": 3500.0, "y": 12000.0},
+   {"t_ms": 3400, "unit": "Dragon", "x": 3500.0, "y": 14200.0},
+   {"t_ms": 3800, "unit": "Dragon", "x": 3500.0, "y": 16400.0},
+   {"t_ms": 4200, "unit": "Dragon", "x": 3500.0, "y": 18600.0},
+   {"t_ms": 4600, "unit": "Dragon", "x": 3500.0, "y": 20800.0},
+   {"t_ms": 5000, "unit": "Dragon", "x": 3500.0, "y": 23000.0},
+   {"t_ms": 5400, "unit": "Dragon", "x": 3500.0, "y": 25200.000000000004},
+   {"t_ms": 5800, "unit": "Dragon", "x": 3500.0, "y": 27400.000000000004},
+   {"t_ms": 6200, "unit": "Dragon", "x": 3500.0, "y": 29600.0},
+   {"t_ms": 6600, "unit": "Dragon", "x": 3500.0, "y": 31800.0},
+   {"t_ms": 9000, "unit": "Balloon", "x": 3500.0, "y": 20000},
+   {"t_ms": 9200, "unit": "Balloon", "x": 3500.0, "y": 21000},
+   {"t_ms": 9400, "unit": "Balloon", "x": 3500.0, "y": 22000},
+   {"t_ms": 9600, "unit": "Balloon", "x": 3500.0, "y": 23000}
+  ],
+  "heroes": [
+   {"t_ms": 8000, "hero": "Barbarian King", "x": 3500.0, "y": 24000}
+  ],
+  "abilities": [
+   {"t_ms": 30000, "hero": "Barbarian King"}
+  ]
+ }
+}

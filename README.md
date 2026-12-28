@@ -1,0 +1,78 @@
+# cocsim
+
+A deterministic battle simulator for [Clash of Clans](https://clashofclans.com/), written in Rust with a Python API.
+
+Give it a village, an army and a plan, or a replay document, and it plays the attack in the game's own 16 ms steps on
+the game's own data tables. The same input always gives the same battle.
+
+## Install
+
+You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+. Only Linux is tested.
+
+```sh
+git clone https://github.com/Hexay/cocsim.git
+cd cocsim
+pip install .
+cocsim fetch
+```
+
+cocsim ships no game data. `cocsim fetch` downloads the tables (4 MB) from the game's public asset server into
+`~/.cocsim`, or `$COCSIM_HOME`.
+
+## Use
+
+```sh
+cocsim run examples/dragons.json
+# examples/dragons.json: 2 stars, 83%, 93.3 s (spent)
+```
+
+```python
+import json
+import cocsim
+
+sim = cocsim.Simulator()
+battle = json.load(open("examples/dragons.json"))
+
+result = sim.run(battle)
+print(result.stars, result.percent, result.seconds)
+```
+
+A battle is a [scenario](docs/scenarios.md) or one of the game's own replay documents; `cocsim split` turns a replay
+into a scenario you can edit. `run` releases the GIL, so one `Simulator` can play battles on many threads.
+`run(battle, trace=True)` also returns every unit and building over time in `result.raw["trace"]`.
+
+## Accuracy
+
+The goal is the same battle as the game, step for step. All 92 war battles recorded in the game so far, on Town Halls 5
+to 19, play the same from the first step to the last: every unit's and building's position and health, the end time, the
+stars and the percentage. They were recorded on content 19.32.12 to 19.32.26.
+
+A battle that needs something cocsim cannot play raises `cocsim.Unsupported` instead of returning a guess. Known gaps:
+
+- Event troops, spells and traps, and crafted defenses of past seasons, are not supported.
+- Some rarely seen troops, squads, equipment and guardian levels are implemented but were never compared with a recorded
+  battle.
+- Only the home village is simulated.
+
+## Development
+
+```sh
+pip install maturin pytest
+maturin develop --profile fast
+pytest
+cargo test --profile fast
+```
+
+| Path | Contents |
+| --- | --- |
+| `src/` | the simulator; `api.rs` is its entry point |
+| `python/cocsim/tables/` | builds the simulator's tables from the game's |
+| `python/cocsim/replay/` | reads replay documents and scenarios |
+
+The most useful bug report is a replay document that cocsim plays differently from the game. Please never commit game
+files.
+
+## Legal
+
+cocsim is an independent project, not affiliated with or endorsed by Supercell. Clash of Clans and its assets belong to
+Supercell; the downloaded files are for your own use. cocsim is licensed under the [Apache License 2.0](LICENSE).

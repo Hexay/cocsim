@@ -1,0 +1,39 @@
+[package]
+name = "cocsim"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Deterministic Clash of Clans battle simulator"
+license = "Apache-2.0"
+repository = "https://github.com/Hexay/cocsim"
+publish = false
+
+[lib]
+name = "cocsim"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "cocsim-battle"
+path = "src/main.rs"
+
+[dependencies]
+pyo3 = { version = "0.30.1", features = ["abi3-py310"], optional = true }
+serde_json = "1.0.154"
+
+[features]
+python = ["dep:pyo3", "pyo3/extension-module"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+# Release speed enough for tests, compiled in a fraction of the time.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[lints.clippy]
+style = { level = "allow", priority = -1 }
+complexity = { level = "allow", priority = -1 }
