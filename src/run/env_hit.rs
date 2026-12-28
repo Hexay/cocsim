@@ -20,6 +20,10 @@ use crate::writes::Writes;
 pub const SHADOW: u64 = 1 << 62;
 
 impl HitCalls for BattleEnv<'_> {
+    fn revive(&mut self, hero: Ptr, pct: i32) -> R<()> {
+        crate::spell_target::rise(self, hero, pct)
+    }
+
     fn hp_read(&mut self, hp: Ptr, off: u64, n: usize, what: &str) -> R<u64> {
         let a = (hp + off) | SHADOW;
         if self.m.writes.contains(a) {

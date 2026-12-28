@@ -8,7 +8,7 @@ use super::mem::{Ptr, R, missing};
 use super::object::{combat_getter, hitpoint_getter, modifier_lookup};
 use super::range::level_index;
 use super::shot_object::{PData, Proj, aim_at, aim_track, construct, launch};
-use super::strike::shot_damage;
+use super::strike::{class_pair, shot_damage};
 use super::target_tests::preferred_target;
 use super::vt::{flies, x, y};
 
@@ -20,6 +20,8 @@ pub trait ShotCalls: HitCalls {
     /// Bunker `bk`'s slot list (+0x18, a driver record) and its replacement (cc_share.rs).
     fn bunker_slots(&mut self, bk: Ptr) -> R<Vec<super::bunker::Slot>>;
     fn set_bunker_slots(&mut self, bk: Ptr, slots: Vec<super::bunker::Slot>) -> R<()>;
+    /// The nearest walkable point within `r`.
+    fn snap_passable(&mut self, x: i32, y: i32, r: i32) -> R<Option<(i32, i32)>>;
 }
 
 fn overridden(c: &mut impl ShotCalls, mods: Ptr, prop: i32, what: &str) -> R<()> {
@@ -31,9 +33,6 @@ fn overridden(c: &mut impl ShotCalls, mods: Ptr, prop: i32, what: &str) -> R<()>
 
 pub(super) fn pdata(c: &mut impl ShotCalls, p: &Projectile) -> R<PData> {
     let g = p.gid;
-    if c.pdata(g, 0x93, "ProjectileData+0x93 SnapTargetToPassable")? != 0 {
-        return missing("unsupported snap to passable");
-    }
     // +0xa0 is served as the HitSpell's GlobalID (overlay_data.py)
     let spell = c.pdata(g, 0xa0, "ProjectileData+0xa0 HitSpell")? as u32;
     Ok(PData {
@@ -43,23 +42,11 @@ pub(super) fn pdata(c: &mut impl ShotCalls, p: &Projectile) -> R<PData> {
         start_offset: c.pdata(g, 0x8c, "ProjectileData+0x8c StartOffset")?,
         random_hit: c.pdata(g, 0x90, "ProjectileData+0x90 RandomHitPositionOnCharacters")? != 0,
         small_hit: c.pdata(g, 0x91, "ProjectileData+0x91 SmallRandomHitPositionOnBuildings")? != 0,
+        snap: c.pdata(g, 0x93, "ProjectileData+0x93 SnapTargetToPassable")? != 0,
         returning: c.pdata(g, 0xd8, "ProjectileData+0xd8 ReturningProjectile")? != 0,
         both_layers: c.pdata(g, 0xe5, "ProjectileData+0xe5 HitsGroundAndAir")? != 0,
         pull: p.pull,
     })
-}
-
-/// The class that takes a damage multiplier, and the percent. The preferred target's applies when it is not 100.
-fn class_pair(c: &mut impl ShotCalls, combat: Ptr, mods: Ptr) -> R<(Ptr, i32)> {
-    let data = c.ptr(combat, 0x18, "combat+0x18 data")?;
-    let (pt, ppct) = (c.ptr(combat, 0x230, "combat+0x230 PreferredTarget")?, c.i32(combat, 0x238, "combat+0x238 percent")?);
-    if pt != 0 && ppct != 100 {
-        return Ok((pt, ppct));
-    }
-    overridden(c, mods, 0x2e, "no ExtraDamageTarget word")?;
-    let dt = c.ptr(data, 0x228, "data+0x228 DamageMultiplierTarget")?;
-    let dp = c.i32(data, 0x230, "data+0x230 DamageMultiplierPercent")?;
-    Ok(if dt == 0 { (0, 100) } else { (if dp != 100 { dt } else { 0 }, dp) })
 }
 
 /// Aims one shot.
@@ -206,7 +193,7 @@ pub fn shot(c: &mut impl ShotCalls, combat: Ptr, t: Ptr, p: Projectile, k: i32, 
     let flyer = t != 0 && flies(c, t)?;
     let dmg = shot_damage(c, combat, owner, t)?;
     let bounce = bounces(c, combat, owner, mods)?;
-    let (class, class_pct) = class_pair(c, combat, mods)?;
+    let (class, class_pct) = class_pair(c, combat)?;
     let pd = pdata(c, &p)?;
     let mut pr = construct(c, &pd, owner)?;
     ability_hit_spell(c, mods, &mut pr)?;

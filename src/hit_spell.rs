@@ -76,7 +76,6 @@ pub trait HitSpellCalls {
     fn aura_pending(&mut self, ab: Ptr) -> bool;
     /// The targeted spell's TargetedProjectile at its pick (spell_target.rs `projectile`).
     fn targeted_projectile(&mut self, spell: Ptr, target: Ptr) -> R<()>;
-    fn revive(&mut self, hero: Ptr, pct: i32) -> R<()>;
     fn summon_troops(&mut self, pulse: super::spell_summon::Summon) -> R<()>;
     /// The characters a Recall pulse held, in order (the spell +0x178 list, heap; spell_recall.rs `recall`).
     fn recall_held(&mut self, spell: Ptr, held: Vec<Ptr>);

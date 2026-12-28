@@ -51,6 +51,9 @@ impl ShotCalls for BattleEnv<'_> {
         v.push((bk, slots));
         Ok(())
     }
+    fn snap_passable(&mut self, x: i32, y: i32, r: i32) -> R<Option<(i32, i32)>> {
+        crate::trap_tick::snap_passable(self, x, y, r)
+    }
 }
 
 impl ArrowCalls for BattleEnv<'_> {
@@ -70,9 +73,6 @@ impl ArrowCalls for BattleEnv<'_> {
     fn release_troops(&mut self, ab: Ptr, n: i32) -> R<()> {
         // Shots released by a death blast in the late pass are collected too.
         if self.births || self.hatch_births { self.plan_release(ab, n) } else { Ok(()) }
-    }
-    fn snap_passable(&mut self, x: i32, y: i32, r: i32) -> R<Option<(i32, i32)>> {
-        crate::trap_tick::snap_passable(self, x, y, r)
     }
     fn extra_abilities(&mut self, ab: Ptr, _: Ptr) -> R<()> {
         match self.season.as_mut() {

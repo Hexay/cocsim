@@ -1,6 +1,7 @@
 //! Ricochet: picking the next target of a bouncing projectile and relaunching it, for new shots and shots in flight.
 use super::area_hit::AreaCalls;
-use super::mem::{Mem, Ptr, R, missing};
+use super::mem::{Ptr, R, missing};
+use super::shot::ShotCalls;
 use super::object::{combat_getter, hitpoint_getter};
 use super::projectile_land::ProjCalls;
 use super::shot_object::{NEW_HIT_LIST, PData, Proj, aim_track, data_of, launch, load, store};
@@ -131,7 +132,7 @@ fn in_flight(c: &mut impl ProjCalls, p: Ptr, def: Ptr, bounced: &[Ptr]) -> R<()>
 }
 
 /// Re-aims the projectile at the picked target with one bounce fewer and relaunches it.
-pub fn apply(c: &mut impl Mem, pr: &mut Proj, pd: &PData, got: &Pick, at: (i32, i32), shooter: Ptr) -> R<()> {
+pub fn apply(c: &mut impl ShotCalls, pr: &mut Proj, pd: &PData, got: &Pick, at: (i32, i32), shooter: Ptr) -> R<()> {
     if let Some(v) = got.box_point {
         pr.set_pair(0x178, v);
     }

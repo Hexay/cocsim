@@ -6,6 +6,7 @@ use super::gather_key::len2;
 use super::mem::{ADDR_MASK, Mem, Ptr, R};
 use super::object::combat_getter;
 use super::pierce_victim::seed_hash;
+use super::shot::ShotCalls;
 use super::step::set_u8;
 use super::vt::{flies, inset, width, x, y};
 use super::target_tests::is_wall;
@@ -57,6 +58,8 @@ pub struct PData {
     pub random_hit: bool,
     /// +0x91 SmallRandomHitPositionOnBuildings
     pub small_hit: bool,
+    /// +0x93 SnapTargetToPassable
+    pub snap: bool,
     /// +0xd8 ReturningProjectile
     pub returning: bool,
     /// +0xe5 HitsGroundAndAir
@@ -125,7 +128,7 @@ pub fn data_of(c: &mut impl Mem, pr: &Proj) -> R<PData> {
     let mut flag = |off| -> R<bool> { Ok(c.u8(def, off, "ProjectileData flag")? != 0) };
     Ok(PData {
         def, hit_spell: pr.ptr(0x1a0), hit_level: pr.i32(0x1a8), start_offset,
-        random_hit: flag(0x90)?, small_hit: flag(0x91)?, returning: flag(0xd8)?, both_layers: flag(0xe5)?, pull: flag(0xe7)?,
+        random_hit: flag(0x90)?, small_hit: flag(0x91)?, snap: flag(0x93)?, returning: flag(0xd8)?, both_layers: flag(0xe5)?, pull: flag(0xe7)?,
     })
 }
 
@@ -253,7 +256,7 @@ pub fn aim_at(c: &mut impl Mem, p: &mut Proj, pd: &PData, at: (i32, i32), team: 
 
 /// Aims at a target. The hit point on a building is pulled toward the shooter and jittered, and on a character it may
 /// be offset sideways.
-pub fn aim_track(c: &mut impl Mem, p: &mut Proj, pd: &PData, s: (i32, i32), salt: i32, t: Ptr) -> R<()> {
+pub fn aim_track(c: &mut impl ShotCalls, p: &mut Proj, pd: &PData, s: (i32, i32), salt: i32, t: Ptr) -> R<()> {
     p.set_ptr(TARGET, t);
     let mut aim = (x(c, t)? << 3, y(c, t)? << 3);
     p.set_i32(LAYER, 1);
@@ -283,6 +286,10 @@ pub fn aim_track(c: &mut impl Mem, p: &mut Proj, pd: &PData, s: (i32, i32), salt
     target_layer(c, p)?;
     if shooter_both(c, p)? || pd.both_layers {
         p.set_i32(LAYER, 2);
+    }
+    if pd.snap && let Some(at) = c.snap_passable(p.i32(AIM) >> 3, p.i32(AIM + 4) >> 3, 0x600)? {
+        p.set_pair(AIM, (at.0 << 3, at.1 << 3));
+        p.set_pair(OFFSET, (at.0.wrapping_sub(x(c, t)?) << 3, at.1.wrapping_sub(y(c, t)?) << 3));
     }
     Ok(())
 }

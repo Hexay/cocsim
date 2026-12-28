@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from cocsim import Unsupported, content
 
-KNOWN_GAPS = {"ShrinkTrap_SinglePlayer"}
+KNOWN_GAPS = {"ShrinkTrap_SinglePlayer", "ShrinkTrap", "SantaTrap", "Broom Witch", "KANE", "Santas Surprise", "Birthday2017",
+              "Yellow Card", "Debris Explosion 2"}
 
 
 def _battle(scenario, army, plan):
@@ -20,24 +21,28 @@ def _tap(t_ms, x, y, **what):
     return {"t_ms": t_ms, "x": x * 1000, "y": y * 1000, **what}
 
 
-def _troops(scenario):
+def _available(first, event):
+    return bool(first.get("EnabledByCalendar")) == event and not first.get("Deprecated")
+
+
+def _troops(scenario, event=False):
     for name, rows in content.table("characters").items():
         first = rows[0]
-        if first.get("DisableProduction") or first.get("EnabledByCalendar") or first.get("Deprecated"):
+        if not _available(first, event) or (first.get("DisableProduction") and not event):
             continue
-        if first.get("ProductionBuilding") not in ("Barracks", "Dark Barracks", "Siege Workshop", "Squad Barracks"):
+        if not event and first.get("ProductionBuilding") not in ("Barracks", "Dark Barracks", "Siege Workshop", "Squad Barracks"):
             continue
-        kind = "sieges" if first["ProductionBuilding"] == "Siege Workshop" else "units"
+        kind = "sieges" if first.get("ProductionBuilding") == "Siege Workshop" else "units"
         yield name, _battle(scenario, {kind: [{"unit": name, "count": 3}], "troop_levels": {name: len(rows)}},
                             {"deploys": [_tap(400 * i, 3.5, 18 + 3 * i, unit=name) for i in range(3)]})
 
 
-def _spells(scenario):
+def _spells(scenario, event=False):
     for name, rows in content.table("spells").items():
         first = rows[0]
-        if first.get("DisableProduction") or first.get("EnabledByCalendar") or first.get("Deprecated"):
+        if not _available(first, event) or (first.get("DisableProduction") and not event):
             continue
-        if first.get("ProductionBuilding") not in ("Spell Factory", "Dark Spell Factory"):
+        if not event and first.get("ProductionBuilding") not in ("Spell Factory", "Dark Spell Factory"):
             continue
         yield name, _battle(scenario, {"units": [{"unit": "Dragon", "count": 3}], "spells": [{"spell": name, "count": 1}],
                                        "troop_levels": {"Dragon": 4}, "spell_levels": {name: len(rows)}},
@@ -84,9 +89,9 @@ def _buildings(scenario):
         yield name, _defended(scenario, buildings=[{"name": name, "level": len(rows), "x": 9, "y": 21}])
 
 
-def _traps(scenario):
+def _traps(scenario, event=False):
     for name, rows in content.table("traps").items():
-        if not name.startswith("BB ") and not rows[0].get("EnabledByCalendar") and not rows[0].get("Deprecated"):
+        if not name.startswith("BB ") and _available(rows[0], event):
             yield name, _defended(scenario, traps=[{"name": name, "level": len(rows), "x": 9, "y": y} for y in (15, 21, 24)])
 
 
@@ -103,7 +108,13 @@ def _defending_castle(scenario):
             yield name, _defended(scenario, clan_castle=[{"unit": name, "level": len(rows), "count": 3}])
 
 
-@pytest.mark.parametrize("battles", [_troops, _spells, _gear, _pets, _buildings, _traps, _defending_heroes, _defending_castle])
+def _events(scenario):
+    for items in (_troops, _spells, _traps):
+        yield from items(scenario, event=True)
+
+
+@pytest.mark.parametrize("battles", [_troops, _spells, _gear, _pets, _buildings, _traps, _defending_heroes,
+                                     _defending_castle, _events])
 def test_everything_plays_or_is_a_known_gap(simulator, scenario, battles):
     with content.using(simulator.version):
         rows = list(battles(scenario))

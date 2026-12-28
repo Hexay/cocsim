@@ -69,10 +69,6 @@ impl HitSpellCalls for BattleEnv<'_> {
         crate::spell_target::projectile(self, spell, target)
     }
 
-    fn revive(&mut self, hero: Ptr, pct: i32) -> R<()> {
-        crate::spell_target::rise(self, hero, pct)
-    }
-
     /// Troop summons are queued when the simulator creates units itself. Otherwise the tick stops here.
     fn summon_troops(&mut self, pulse: Summon) -> R<()> {
         if self.hit_casts.is_none() {

@@ -33,6 +33,8 @@ pub trait HitCalls: DriverCalls {
     fn set_hp_i32(&mut self, hp: Ptr, off: u64, v: i32, what: &str) -> R<()> {
         self.hp_write(hp, off, 4, v as u32 as u64, what)
     }
+    /// Raises a dead character with `pct` / 10000 of its health.
+    fn revive(&mut self, _: Ptr, _: i32) -> R<()> { missing("unsupported revive during setup") }
     /// The damage per second of each item a hero wears.
     fn gear_dps(&mut self, owner: Ptr) -> R<Vec<i32>> {
         let _ = owner;

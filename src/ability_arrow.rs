@@ -1,5 +1,5 @@
 //! Projectiles an ability fires when it activates: how they spread, pick targets, bounce and penetrate.
-use super::ability::{data_has_property, immunity_check};
+use super::ability::data_has_property;
 use super::ability_deactivate::deactivate;
 use super::ability_projectile::AbilityCalls;
 use super::check_spawning::angle;
@@ -8,7 +8,7 @@ use super::hit_spell::HitSpellCalls;
 use super::mem::{Ptr, R, missing};
 use super::object::modifier_lookup;
 use super::ricochet::{Bounce, BounceCalls, apply, pick};
-use super::shot::{ShotCalls, pdata};
+use super::shot::{ShotCalls, ability_hit_spell, pdata};
 use super::bounce_queue::bounce_list;
 use super::shot_object::{PData, Proj, aim_at, construct, launch};
 use super::vt::{x, y};
@@ -27,7 +27,6 @@ pub trait ArrowCalls: ShotCalls + AbilityCalls + BounceCalls + HitSpellCalls {
     /// Returns 0 when there is no target.
     fn cast_spell_target(&mut self, ab: Ptr) -> R<Ptr>;
     fn health_override(&mut self, hp: Ptr) -> R<()>;
-    fn snap_passable(&mut self, x: i32, y: i32, r: i32) -> R<Option<(i32, i32)>>;
 }
 
 pub fn activation_projectiles(c: &mut impl ArrowCalls, ab: Ptr) -> R<()> {
@@ -55,7 +54,8 @@ pub fn activation_projectiles(c: &mut impl ArrowCalls, ab: Ptr) -> R<()> {
     let mut taken = Vec::new();
     for i in 0..n {
         let mut pr = construct(c, &pd, owner)?;
-        hit_spell(c, owner)?;
+        let mods = modifier_lookup(c, owner)?;
+        ability_hit_spell(c, mods, &mut pr)?;
         launch(c, &mut pr, &pd, owner, s.0, s.1)?;
         if has(c, 0x30)? {
             pr.set_i32(0x238, c.i32(d, 0x204, "ability data+0x204 pierce radius")?);
@@ -159,14 +159,6 @@ fn team(c: &mut impl ArrowCalls, ab: Ptr, d: Ptr) -> R<i32> {
     }
     let t = c.i32(hp, 0x14, "hp+0x14 team")?;
     Ok(if t >= 0 && c.u8(d, 0x3e4, "ability data+0x3e4")? != 0 { 1 - t } else { t })
-}
-
-fn hit_spell(c: &mut impl ArrowCalls, owner: Ptr) -> R<()> {
-    let mods = modifier_lookup(c, owner)?;
-    if mods != 0 && (immunity_check(c, mods, 0x6f)? || immunity_check(c, mods, 0x70)?) {
-        return missing("unsupported ability HitSpell (properties 0x6f / 0x70)");
-    }
-    Ok(())
 }
 
 /// Applies the push, ricochet class and slow properties. Hit effects are cosmetic and stay 0.

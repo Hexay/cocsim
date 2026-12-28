@@ -1,4 +1,5 @@
 //! Projectile arrival and impact: the damage countdown, hits on a single target, splash and hit spells.
+use super::shot::ShotCalls;
 use super::area_falloff::{Falloff, area_falloff};
 use super::area_hit::{Area, AreaCalls, area_hit};
 use super::reflect::reflects_damage;
@@ -22,8 +23,8 @@ pub(super) const SPLASH: u64 = 0x1c4;
 pub(super) const PIERCE: u64 = 0x281;
 pub(super) const WAVE: u64 = 0x20c;
 
-pub trait ProjCalls: TickCalls + AreaCalls + HitSpellCalls {}
-impl<T: TickCalls + AreaCalls + HitSpellCalls> ProjCalls for T {}
+pub trait ProjCalls: TickCalls + AreaCalls + HitSpellCalls + ShotCalls {}
+impl<T: TickCalls + AreaCalls + HitSpellCalls + ShotCalls> ProjCalls for T {}
 
 /// Returns -1 without smooth damage, 0 without a hit spell, else that spell's damage raised by `boost` percent.
 fn smooth_floor(c: &mut impl ProjCalls, def: Ptr, boost: i32) -> R<i32> {

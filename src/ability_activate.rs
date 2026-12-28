@@ -6,7 +6,7 @@ use super::forced_drop::forced_drop;
 use super::ability_arrow::{ArrowCalls, activation_projectiles};
 use super::ability_spell::ability_spells;
 use super::hit::{HitCalls, hit};
-use super::mem::{Mem, Ptr, R, missing};
+use super::mem::{Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter, hp_0_test, modifier_lookup, movement_getter};
 use super::reflect::clear_table;
 use super::shot_object::{run_hit_list, run_reflect_table};
@@ -182,13 +182,15 @@ pub(super) fn heal_on_activation(c: &mut impl HitCalls, ab: Ptr, owner: Ptr, ali
         let d = data(c, ab)?;
         let heal = c.i32(d, 0x2bc, "ability data+0x2bc HealOnActivation")?.wrapping_mul(100);
         let heal = heal_percent(c, owner, heal)?;
-        if !alive && c.get_type(owner)? == 1 {
-            return missing("unsupported HealOnActivation of a dead character");
-        }
         let hp = c.ptr(ab, 0x48, "ability+0x48 hitpoint")?;
-        hit(c, hp, heal.wrapping_neg(), 0, owner)?;
+        if !alive && c.get_type(owner)? == 1 {
+            let max = c.i32(hp, 0x1c, "hp+0x1c max")?;
+            c.revive(owner, if max == 0 { 0 } else { heal.wrapping_mul(100) / max })?;
+        } else {
+            hit(c, hp, heal.wrapping_neg(), 0, owner)?;
+        }
     }
-    if lv_u8(c, ab, 0x168)? != 0 && c.get_type(owner)? == 1 && alive {
+    if lv_u8(c, ab, 0x168)? != 0 && c.get_type(owner)? == 1 && hp_0_test(c, owner)? {
         let lv = c.ptr(ab, 0x10, "ability+0x10 level data")?;
         gear_heal(c, owner, lv)?;
     }
