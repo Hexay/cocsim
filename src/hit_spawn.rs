@@ -1,7 +1,9 @@
-//! Spawns and spells triggered by damage taken. Releasing the spawned units is not implemented yet.
+//! Units and spells released by damage taken.
 use super::char_ctor::clevel;
 use super::hit::{DAMAGE_TAKEN, HitCalls};
 use super::mem::{Ptr, R, missing};
+
+pub const SPAWNED: u64 = 0x104;
 
 /// Every set amount of damage spawns more children, up to the level's secondary troop count. Without a count, as for a
 /// Yeti, nothing spawns.
@@ -12,16 +14,19 @@ pub fn spawn_on_damage(c: &mut impl HitCalls, hp: Ptr, ch: Ptr) -> R<()> {
     if per < 1 || n < 1 {
         return Ok(());
     }
-    let spawned = c.i32(hp, 0x104, "hp+0x104 spawned")?;
+    let spawned = c.hp_i32(hp, SPAWNED, "hp+0x104 spawned")?;
     let done = spawned / n;
-    if per > c.hp_i32(hp, DAMAGE_TAKEN, "hp+0x100 damage taken")?.wrapping_sub(done.wrapping_mul(per)) {
+    let due = c.hp_i32(hp, DAMAGE_TAKEN, "hp+0x100 damage taken")?.wrapping_sub(done.wrapping_mul(per));
+    if per > due {
         return Ok(());
     }
     let level = c.i32(ch, 0x140, "char+0x140 level")?;
     if spawned.wrapping_add(n) > clevel(c, def, 0x170, level, "CharacterData+0x170 SecondaryTroopCnt")? as i32 {
         return Ok(());
     }
-    missing("unsupported spawn on damage (checkSpawning release)")
+    let more = (due / per).wrapping_mul(n);
+    c.release_damaged(ch, more)?;
+    c.set_hp_i32(hp, SPAWNED, spawned.wrapping_add(more), "hp+0x104 spawned")
 }
 
 /// A building weapon casts `SpellOnDamage` after every `DamageToTriggerSpell` of damage, a limited number of times.

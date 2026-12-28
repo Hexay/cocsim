@@ -23,6 +23,9 @@ impl HitCalls for BattleEnv<'_> {
     fn revive(&mut self, hero: Ptr, pct: i32) -> R<()> {
         crate::spell_target::rise(self, hero, pct)
     }
+    fn release_damaged(&mut self, ch: Ptr, n: i32) -> R<()> {
+        self.plan_damaged(ch, n)
+    }
 
     fn hp_read(&mut self, hp: Ptr, off: u64, n: usize, what: &str) -> R<u64> {
         let a = (hp + off) | SHADOW;

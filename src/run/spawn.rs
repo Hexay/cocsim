@@ -48,19 +48,36 @@ impl BattleEnv<'_> {
 
     /// Spawns a child where a projectile lands. The child takes the source's share of health.
     pub(super) fn plan_landing(&mut self, src: Ptr, x: i32, y: i32) -> R<()> {
+        let (mut kids, secondary) = self.secondary_kids(src, (x, y), 0)?;
+        if let (Some(k), Some((kd, _))) = (kids.last_mut(), secondary) {
+            k.inherit = inherit_of(self, kd, src)?;
+        }
+        self.spawns.extend(kids.into_iter().map(|k| (src, k)));
+        Ok(())
+    }
+
+    /// Queues `n` secondary troops of a damaged character.
+    pub(super) fn plan_damaged(&mut self, ch: Ptr, n: i32) -> R<()> {
+        if !self.births && !self.hatch_births {
+            return missing("unsupported units released by damage in a stage that builds none");
+        }
+        let at = (crate::vt::x(self, ch)?, crate::vt::y(self, ch)?);
+        let (kids, _) = self.secondary_kids(ch, at, n)?;
+        self.spawns.extend(kids.into_iter().map(|k| (ch, k)));
+        Ok(())
+    }
+
+    /// The secondary troops of `src` at (x, y), in its summon pattern. A `count` of 0 is the level's own.
+    #[allow(clippy::type_complexity)]
+    fn secondary_kids(&mut self, src: Ptr, (x, y): (i32, i32), count: i32) -> R<(Vec<Kid>, Option<(Ptr, u32)>)> {
         let all = datas(self.m.img);
         let combat = crate::object::combat_getter(self, src)?;
         let ld = self.ptr(combat, 0x18, "combat+0x18 data")?;
         let pattern = self.i32(ld, 0x1a8, "data+0x1a8 SummonPattern")?;
         let pdata = self.ptr(src, 0x18, "char+0x18 data")?;
         let secondary = secondary_of(self, pdata, &all)?;
-        let a = Args { troop: None, count: 0, level: 0, x, y, pattern, r: -1, team: -1, given: None, avatar: false };
-        let mut kids = self.attempt(|e| check_spawning(e, src, &a, secondary, None))?;
-        if let (Some(k), Some((kd, _))) = (kids.last_mut(), secondary) {
-            k.inherit = inherit_of(self, kd, src)?;
-        }
-        self.spawns.extend(kids.into_iter().map(|k| (src, k)));
-        Ok(())
+        let a = Args { troop: None, count, level: 0, x, y, pattern, r: -1, team: -1, given: None, avatar: false };
+        Ok((self.attempt(|e| check_spawning(e, src, &a, secondary, None))?, secondary))
     }
 
     /// Merges the owner of `combat` with `t`.

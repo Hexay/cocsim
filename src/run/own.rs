@@ -93,6 +93,7 @@ pub const HIT_FIELDS: &[Field] = &[
     f(0x9c, 4, 1), // hp+0x9c
     f(0xa0, 4, 24), // hp+0xa0 / +0xc0 / +0xe0 heal stack
     f(0x100, 4, 1), // hp+0x100 damage taken
+    f(0x104, 4, 1), // hp+0x104 units spawned by damage
     f(0x110, 4, 1), // hp+0x110 hits taken
     f(0x128, 4, 1), // hp+0x128 damage spawns
 ];

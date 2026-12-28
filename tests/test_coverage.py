@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from cocsim import Unsupported, content
 
-KNOWN_GAPS = {"ShrinkTrap_SinglePlayer", "ShrinkTrap", "SantaTrap", "Broom Witch", "KANE", "Santas Surprise", "Birthday2017",
+KNOWN_GAPS = {"ShrinkTrap_SinglePlayer", "ShrinkTrap", "SantaTrap", "KANE", "Santas Surprise", "Birthday2017",
               "Yellow Card", "Debris Explosion 2"}
 
 

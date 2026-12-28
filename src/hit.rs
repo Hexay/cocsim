@@ -35,6 +35,8 @@ pub trait HitCalls: DriverCalls {
     }
     /// Raises a dead character with `pct` / 10000 of its health.
     fn revive(&mut self, _: Ptr, _: i32) -> R<()> { missing("unsupported revive during setup") }
+    /// Releases `n` secondary troops of a damaged character.
+    fn release_damaged(&mut self, _: Ptr, _: i32) -> R<()> { missing("unsupported units released by damage during setup") }
     /// The damage per second of each item a hero wears.
     fn gear_dps(&mut self, owner: Ptr) -> R<Vec<i32>> {
         let _ = owner;
