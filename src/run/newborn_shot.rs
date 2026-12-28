@@ -51,7 +51,7 @@ pub fn first_steps(env: &mut BattleEnv, tally: &mut Tally) {
                     b.extend(hit.iter().flat_map(|p| p.to_le_bytes()));
                 }
             }
-            Err(m) => tally.tick(&format!("2d newborn projectile step stopped: {}", m.0)),
+            Err(m) => tally.lost("2d newborn projectile step stopped", &m.0),
         }
         let scratch = (0..SIZE as u64).map(|i| SCRATCH + i);
         scratch.chain(if pierces { list..list + RUN_LIST_STRIDE } else { 0..0 }).for_each(|a| {

@@ -61,7 +61,7 @@ pub fn boost_aura(c: &mut impl ProjCalls, s: Ptr) -> R<()> {
 
 /// Affects living characters of team `side` in the radius that can fight, except `skip` and masked classes.
 #[allow(clippy::too_many_arguments)]
-fn area_boost(c: &mut impl ProjCalls, src: Ptr, at: (i32, i32), r: i32, b: &Boost, side: i32, skip: Ptr, mask: u32,
+pub fn area_boost(c: &mut impl ProjCalls, src: Ptr, at: (i32, i32), r: i32, b: &Boost, side: i32, skip: Ptr, mask: u32,
               limit: i32) -> R<()> {
     let mut list = gather(c, at, r)?;
     if limit >= 1 {

@@ -83,7 +83,7 @@ pub(super) fn hand_over(img: &mut Image, recalls: Vec<RecallOp>) {
 
 /// Command 7760 of sub-step `cmd.sub`: list `cmd.data` of side `cmd.level` placed at (x, y); its count becomes 0.
 pub(super) fn run_recall(img: &mut Image, cmd: &PlaceCmd, overlay: &Overlay, tally: &mut Tally) {
-    let Some((level, mgr)) = level_mgr(img) else { return tally.tick("recall redeploy: no level / ObjMgr") };
+    let Some((level, mgr)) = level_mgr(img) else { return tally.lost("recall redeploy", "no level / ObjMgr") };
     let mut all = lists(img, mgr);
     let side = cmd.level as u8;
     let Some(at) = all.iter().enumerate().filter(|(_, l)| l.side == side).nth(cmd.data as usize).map(|(k, _)| k) else {
@@ -99,6 +99,6 @@ pub(super) fn run_recall(img: &mut Image, cmd: &PlaceCmd, overlay: &Overlay, tal
             tally.tick("recall redeploy: placed");
         }
         Ok(()) => tally.tick("recall redeploy: refused"),
-        Err(e) => tally.tick(&format!("recall redeploy: {}", e.0)),
+        Err(e) => tally.lost("recall redeploy", &e.0),
     }
 }

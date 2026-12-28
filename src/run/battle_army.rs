@@ -136,7 +136,7 @@ pub(super) fn refuse(img: &mut Image, overlay: &Overlay, cmds: &mut Commands, ar
         let mut open = true;
         if matches!(c.ct.abs(), DEPLOY | HERO) && !squads.contains(&c.data) {
             if let Err(e) = stage(img, overlay, |e| tile_deployable(e, c.x >> 9, c.y >> 9).map(|t| open = t)) {
-                tally.tick(&format!("deploy tile test: {}", e.0));
+                tally.lost("deploy tile test", &e.0);
             }
             open &= !overlay.hero_flags.values().any(|f| beside(f, c.x >> 9, c.y >> 9));
         }

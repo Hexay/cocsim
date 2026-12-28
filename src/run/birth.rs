@@ -127,7 +127,10 @@ pub fn run_places(img: &mut Image, m: u32, cmds: &Commands, al: &dyn BirthAlloc,
                 let (mut casts, from) = (Vec::new(), born.len());
                 let built = super::hero::build_hero(img, cmd, &cmds.kits, al,overlay, &mut born,
                                                             &mut casts);
-                tally.tick(&format!("place hero: {}", built.as_ref().map_or_else(|e| e.0.as_str(), |b| b.0)));
+                match &built {
+                    Ok(b) => tally.tick(&format!("place hero: {}", b.0)),
+                    Err(e) => tally.lost("place hero", &e.0),
+                }
                 if built.is_ok() {
                     super::trap::placed(img, overlay, born[from], tally);
                 }
@@ -139,18 +142,18 @@ pub fn run_places(img: &mut Image, m: u32, cmds: &Commands, al: &dyn BirthAlloc,
                 continue;
             }
             _ => {
-                tally.tick(&format!("place command {}: unsupported", cmd.ct));
+                tally.lost(&format!("place command {}", cmd.ct), "unsupported");
                 continue;
             }
         };
         let pool = if cmd.ct.unsigned_abs() == DEPLOY { CHARACTER } else { SPELL };
         let Some(b) = al.object(img, overlay, Ask { pool, data: cmd.data }) else {
-            tally.tick(&format!("place {what}: no birth record"));
+            tally.lost(&format!("place {what}"), "no birth record");
             continue;
         };
         let data = img.defs.head_of(cmd.data);
         let (Some((level, mgr)), Some(data)) = (level_mgr(img), data) else {
-            tally.tick(&format!("place {what}: no level / ObjMgr / data head"));
+            tally.lost(&format!("place {what}"), "no level / ObjMgr / data head");
             continue;
         };
         let built = if pool == CHARACTER {
@@ -159,7 +162,7 @@ pub fn run_places(img: &mut Image, m: u32, cmds: &Commands, al: &dyn BirthAlloc,
             if built.is_ok() {
                 match super::hero::jumper_pick(img, overlay, &b, data) {
                     Ok(casts) => born.extend(super::env_spell::build_casts(img, casts, al, overlay, tally)),
-                    Err(e) => tally.tick(&format!("place {what}: jumper pick: {}", e.0)),
+                    Err(e) => tally.lost(&format!("place {what}: jumper pick"), &e.0),
                 }
                 born.extend(start_deploy(img, b.ch, al, overlay, &cmds.troops, tally));
                 super::trap::watched(img, overlay, b.ch, tally);
@@ -182,7 +185,7 @@ pub fn run_places(img: &mut Image, m: u32, cmds: &Commands, al: &dyn BirthAlloc,
         };
         match &built {
             Ok(()) => tally.tick(&format!("place {what}: built")),
-            Err(e) => tally.tick(&format!("place {what}: {}", e.0)),
+            Err(e) => tally.lost(&format!("place {what}"), &e.0),
         }
     }
     born

@@ -142,7 +142,7 @@ pub(super) fn run_substep(s: &Step, l: &Lists, tally: &mut Tally, groups: &Group
         }
         clocks::abilities(&mut env, s, tally, &mut ran, &l.clocks, o.owner);
         if let Err(e) = env.attempt(|c| ability_subtick_boost(c, o.owner, logic)) {
-            tally.tick(&format!("ability boost stopped: {}", e.0));
+            tally.lost("ability boost", &e.0);
         }
         clocks::auras(&mut env, s, tally, &mut ran, o.owner);
     }

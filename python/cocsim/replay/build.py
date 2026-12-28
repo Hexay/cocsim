@@ -19,6 +19,7 @@ SUB_MS = 16
 LAST = 1 << 30     # "order" of a row without one
 WAR, REGULAR = 5, 1     # level "matchType"; REGULAR: an unranked multiplayer battle
 GOLD = 3_000_001
+AUTO_ABILITIES = 35     # index in the attacker's "variables"
 IDS = {"buildings": 500_000_000, "traps": 504_000_000, "heroes": 510_000_000}
 START = 7070
 # plan list -> (command type, name key, name table); cc troops and spells carry "cc": true
@@ -143,6 +144,7 @@ def _attacker(army):
             "character_item_equipped_characters": [{"f": _gid("character_items", i["name"]), "s": g} for i, g in items],
             "character_item_upgrades": _rows((_gid("character_items", i["name"]), i["level"]) for i, _ in items),
             "alliance_units": _castle(castle.get("units")), "castle_total": castle.get("capacity", 0),
+            "variables": [0] * AUTO_ABILITIES + [int(army.get("auto_abilities", True))],
             "resources": [{"id": GOLD, "cnt": army.get("gold", 0)}], **{f: True for f in army.get("boosts") or []}}
 
 

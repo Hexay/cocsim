@@ -181,7 +181,7 @@ pub fn run_bunkers(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, cc: 
     let attack_cc: Vec<(u32, i32)> = payload.units.iter().map(|u| (u.0, u.1)).collect();
     for bk in bunkers(img) {
         let Some(mut slots) = slots_of(img, bk) else {
-            tally.tick("bunker: no slot record");
+            tally.lost("bunker", "no slot record");
             continue;
         };
         name_slots(img, overlay, bk, &slots, cc, &attack_cc);
@@ -216,7 +216,7 @@ fn release(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, rel: &Releas
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: gid }) else {
-        tally.tick(&format!("bunker release: no birth record of {gid}"));
+        tally.lost("bunker release", &format!("no birth record of {gid}"));
         return;
     };
     let p = Place { data, level, lvl: rel.level, x: rel.at.0, y: rel.at.1, team: rel.team, release: true, th_pct: None };

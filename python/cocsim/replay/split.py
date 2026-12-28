@@ -2,6 +2,7 @@
 from cocsim import content
 from cocsim.replay.avatar import mode_commands
 from cocsim.replay.build import (
+    AUTO_ABILITIES,
     CLIENT,
     CLIENT_LEVEL,
     CLIENT_ONE,
@@ -87,7 +88,8 @@ def army_of(doc):
             "spell_levels": levels("spell_upgrades", "spells"),
             "heroes": [_hero(a, g, modes) for g in a.get("home_village_hero_line_up") or [] if state.get(g, 0) > 1],
             "clan_castle": {"units": _castle_rows(a.get("alliance_units")), "capacity": a.get("castle_total") or 0},
-            "gold": _cnt(a.get("resources"), GOLD, 0), "boosts": [f for f in FLAGS if a.get(f)]}
+            "gold": _cnt(a.get("resources"), GOLD, 0), "boosts": [f for f in FLAGS if a.get(f)],
+            "auto_abilities": any((a.get("variables") or [])[AUTO_ABILITIES:AUTO_ABILITIES + 1])}
 
 
 def plan_of(doc):

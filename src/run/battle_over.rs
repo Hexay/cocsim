@@ -169,7 +169,7 @@ fn tail(img: &Image, overlay: &Overlay, army: &Army, tally: &mut Tally) -> Optio
         Ok(())
     });
     if let Err(e) = ran {
-        tally.tick(&format!("battle end tail: {}", e.0));
+        tally.lost("battle end tail", &e.0);
         return None;
     }
     (!left).then_some(End::Spent)
@@ -187,7 +187,7 @@ pub(super) fn start_timer(img: &mut Image, overlay: &Overlay, tally: &mut Tally)
     match stage(img, overlay, |c| first_deploy(c, gm).map(|s| started = s)) {
         Ok(()) if started => tally.tick("battle timer: started"),
         Ok(()) => {}
-        Err(e) => tally.tick(&format!("battle timer: {}", e.0)),
+        Err(e) => tally.lost("battle timer", &e.0),
     }
 }
 
@@ -215,7 +215,7 @@ fn check(img: &mut Image, overlay: &Overlay, m: u32, surrender: bool, army: &mut
     let gm = game_mode(img)?;
     let mut out = false;
     if let Err(e) = read(img, overlay, |c| time_out(c, gm, m).map(|t| out = t)) {
-        tally.tick(&format!("battle timer seconds: {}", e.0));
+        tally.lost("battle timer seconds", &e.0);
     }
     out.then_some(End::Time)
 }

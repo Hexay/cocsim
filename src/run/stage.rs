@@ -1,5 +1,6 @@
 //! Objects created partway through a sub-step are built at once, so later steps of the same sub-step see and update
 //! them.
+use super::env_slow::apply_slows;
 use super::env::BattleEnv;
 use super::env_fire::LOGIC_SPELL;
 use super::env_hit::SHADOW;
@@ -70,7 +71,7 @@ pub(super) fn stage_build<'a>(env: &mut BattleEnv<'a>, f: &mut Summoner, at: At,
         At::Shot => Queued { spawns, ..Default::default() },
     };
     let mut out = SubOut { writes: std::mem::take(&mut env.m.writes), kills: std::mem::take(&mut env.kills),
-                           ..Default::default() };
+                           slows: std::mem::take(&mut env.slows), ..Default::default() };
     let built = f(env.m.img, &mut out, q, tally);
     (env.m.writes, env.kills) = (out.writes, out.kills);
     env.slows.extend(out.slows);
@@ -136,6 +137,13 @@ pub(super) struct StageBirths<'a> {
     pub done: HashSet<Ptr>,
 }
 
+/// Lets the units built for `queue` read the slows of this stage. They stay queued: adding one again changes nothing.
+fn show_slows<T>(n: &mut Image, out: &SubOut, queue: &[T]) {
+    if !queue.is_empty() {
+        apply_slows(n, out.slows.clone());
+    }
+}
+
 impl StageBirths<'_> {
     /// Builds on a copy of `cur` that includes the stage's writes so far.
     pub fn build(&mut self, cur: &Image, out: &mut SubOut, q: Queued, t: &mut Tally) -> Option<Image> {
@@ -147,6 +155,7 @@ impl StageBirths<'_> {
         let (al, overlay) = (self.al, self.overlay);
         let (first, rest) = by_cast(q.spawns, &q.cast_after);
         let mut born = self.release(&mut n, out, first, t);
+        show_slows(&mut n, out, &q.pulses);
         born.extend(with_hits_laid(&mut n, &mut out.writes, SHADOW,
                                    |img| build_summons(img, q.pulses, al, overlay, t)));
         born.extend(self.orphans(&mut n, out, dead, t));
@@ -173,6 +182,7 @@ impl StageBirths<'_> {
 
     fn release(&mut self, n: &mut Image, out: &mut SubOut, spawns: Vec<(Ptr, Kid)>, t: &mut Tally) -> Vec<Ptr> {
         let (al, overlay, troops) = (self.al, self.overlay, self.troops);
+        show_slows(n, out, &spawns);
         with_hits_laid(n, &mut out.writes, SHADOW,
                        |img| build_spawns(img, spawns, BornIn::Stage, overlay, al, troops, t))
     }
@@ -195,6 +205,7 @@ impl StageBirths<'_> {
             return Vec::new();
         }
         let (al, overlay, parents) = (self.al, self.overlay, in_kill_order(self.parents, &out.kills));
+        show_slows(n, out, &parents);
         let born = with_hits_laid(n, &mut out.writes, SHADOW,
                                    |img| spawn_early(img, &parents, &dead, overlay, al, t, None));
         self.done.extend(dead);

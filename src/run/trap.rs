@@ -54,7 +54,7 @@ pub fn run_triggers(img: &mut Image, overlay: &Overlay, tally: &mut Tally) {
         .map(|(a, _)| *a).collect();
     for t in triggers {
         if let Err(e) = hit_stage(img, overlay, false, tally, |c| c.attempt(|c| trigger_tick(c, t))) {
-            tally.tick(&format!("trap trigger: {}", e.0));
+            tally.lost("trap trigger", &e.0);
         }
     }
 }
@@ -62,7 +62,7 @@ pub fn run_triggers(img: &mut Image, overlay: &Overlay, tally: &mut Tally) {
 /// Applies active spells, such as Invisibility, to a newly placed troop.
 pub(super) fn watched(img: &mut Image, overlay: &Overlay, ch: Ptr, tally: &mut Tally) {
     if let Err(e) = hit_stage(img, overlay, false, tally, |c| c.attempt(|c| notify_watchers(c, ch))) {
-        tally.tick(&format!("deploy hook: {}", e.0));
+        tally.lost("deploy hook", &e.0);
     }
 }
 
@@ -72,7 +72,7 @@ pub(super) fn placed(img: &mut Image, overlay: &Overlay, ch: Ptr, tally: &mut Ta
         .map(|(a, _)| *a).collect();
     for t in triggers {
         if let Err(e) = hit_stage(img, overlay, false, tally, |c| c.attempt(|c| placement_check(c, t, ch))) {
-            tally.tick(&format!("trap placement check: {}", e.0));
+            tally.lost("trap placement check", &e.0);
         }
     }
 }
@@ -86,7 +86,7 @@ pub fn run_traps(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, troops
     for t in traps(img) {
         let mut head = Head::default();
         if let Err(e) = stage(img, overlay, |c| c.attempt(|c| trap_head(c, t)).map(|h| head = h)) {
-            tally.tick(&format!("trap: {}", e.0));
+            tally.lost("trap", &e.0);
             continue;
         }
         if let Some(p) = head.pulse {
@@ -97,7 +97,7 @@ pub fn run_traps(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, troops
         }
         let mut due = false;
         if let Err(e) = stage(img, overlay, |c| c.attempt(|c| trap_clock(c, t)).map(|d| due = d)) {
-            tally.tick(&format!("trap clock: {}", e.0));
+            tally.lost("trap clock", &e.0);
             continue;
         }
         if !due {
@@ -112,15 +112,15 @@ pub fn run_traps(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, troops
                 born.extend(build_spawns(img, hit.spawns, BornIn::Stage, overlay, al, troops, tally));
                 born.extend(build_casts_deaths(img, hit.casts, al, overlay, tally));
             }
-            Err(e) => tally.tick(&format!("trap hit: {}", e.0)),
+            Err(e) => tally.lost("trap hit", &e.0),
         }
         if throws {
             if let Err(e) = hit_stage(img, overlay, true, tally, |c| c.attempt(|c| throw_all(c, t))) {
-                tally.tick(&format!("trap throw: {}", e.0));
+                tally.lost("trap throw", &e.0);
             }
         }
         if let Err(e) = stage(img, overlay, |c| c.attempt(|c| trap_after_hit(c, t))) {
-            tally.tick(&format!("trap after hit: {}", e.0));
+            tally.lost("trap after hit", &e.0);
         }
     }
     born
@@ -161,12 +161,12 @@ fn hit_stage(img: &mut Image, overlay: &Overlay, births: bool, tally: &mut Tally
 fn pulse(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, trap: Ptr, p: &Pulse, tally: &mut Tally, born: &mut Vec<Ptr>) {
     let data = img.defs.keys().copied().find(|&a| def_gid(img, a) == Some(p.gid));
     let (Some(data), Some((level, mgr))) = (data, level_mgr(img)) else {
-        tally.tick("trap pulse: no data head / level / ObjMgr");
+        tally.lost("trap pulse", "no data head / level / ObjMgr");
         return;
     };
     let mut spot = None;
     if let Err(e) = stage(img, overlay, |c| pulse_spot(c, trap, data, p.left).map(|s| spot = s)) {
-        tally.tick(&format!("trap pulse: {}", e.0));
+        tally.lost("trap pulse", &e.0);
         return;
     }
     let Some((x, y)) = spot else {
@@ -174,7 +174,7 @@ fn pulse(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, trap: Ptr, p: 
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: p.gid }) else {
-        tally.tick("trap pulse: no birth record");
+        tally.lost("trap pulse", "no birth record");
         return;
     };
     let pl = Place { data, level, lvl: p.lvl, x, y, team: 1, release: true, th_pct: None };
@@ -185,6 +185,6 @@ fn pulse(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, trap: Ptr, p: 
     };
     match build_troop(img, overlay, al,&b, &pl, mgr, after, born) {
         Ok(()) => tally.tick("trap pulse: built"),
-        Err(e) => tally.tick(&format!("trap pulse: {}", e.0)),
+        Err(e) => tally.lost("trap pulse", &e.0),
     }
 }

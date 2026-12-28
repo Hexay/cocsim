@@ -43,7 +43,7 @@ pub(super) fn build_clone(img: &mut Image, overlay: &Overlay, al: &dyn BirthAllo
         Ok(())
     });
     if let Err(e) = got {
-        tally.tick(&format!("clone: {}", e.0));
+        tally.lost("clone", &e.0);
         return;
     }
     if let Some(l) = list {
@@ -52,11 +52,11 @@ pub(super) fn build_clone(img: &mut Image, overlay: &Overlay, al: &dyn BirthAllo
     let Some(k) = copy else { return };
     let gid = def_gid(img, k.data);
     let (Some(gid), Some((level, mgr))) = (gid, level_mgr(img)) else {
-        tally.tick("clone: no data head / level / ObjMgr");
+        tally.lost("clone", "no data head / level / ObjMgr");
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: gid }) else {
-        tally.tick("clone: no birth record");
+        tally.lost("clone", "no birth record");
         return;
     };
     let p = Place { data: k.data, level, lvl: k.lvl, x: k.at.0, y: k.at.1, team, release: true, th_pct: None };
@@ -79,6 +79,6 @@ pub(super) fn build_clone(img: &mut Image, overlay: &Overlay, al: &dyn BirthAllo
             tally.tick("clone: built");
             born.extend(build_casts(img, casts, al, overlay, tally));
         }
-        Err(e) => tally.tick(&format!("clone: {}", e.0)),
+        Err(e) => tally.lost("clone", &e.0),
     }
 }

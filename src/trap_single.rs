@@ -40,7 +40,7 @@ fn word(c: &mut impl TrapCalls, d: Ptr, off: u64, tl: i32, what: &str) -> R<i32>
 }
 
 
-/// l.105–132, after the branch tests of trap_hit.rs.
+/// Runs after the branch tests of trap_hit.rs.
 pub fn single_target(c: &mut impl TrapCalls, trap: Ptr, d: Ptr, tl: i32) -> R<()> {
     let t = pick(c, trap, d)?;
     if t == 0 {

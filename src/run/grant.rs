@@ -50,7 +50,7 @@ fn start_updates(img: &mut Image, overlay: &Overlay, order: &[Ptr], tally: &mut 
                 grants.extend(g);
                 spawns.extend(k);
             }
-            Err(e) => tally.tick(&format!("ability start update: {}", e.0)),
+            Err(e) => tally.lost("ability start update", &e.0),
         }
     }
     (casts, grants, spawns)
@@ -82,7 +82,7 @@ pub(super) fn build_grants(img: &mut Image, grants: Vec<Grant>, al: &dyn BirthAl
                 tally.tick("ability grant: built");
                 born.push(a);
             }
-            Err(e) => tally.tick(&format!("ability grant of {}: {}", g.gid, e.0)),
+            Err(e) => tally.lost(&format!("ability grant of {}", g.gid), &e.0),
         }
     }
     born

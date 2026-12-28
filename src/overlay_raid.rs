@@ -36,21 +36,19 @@ impl Overlay {
         self
     }
 
-    /// Adds what the replay document says of the avatars: the attacker's Town Hall and the home troop levels.
+    /// Adds what the replay document says of the avatars: both Town Halls and the home troop levels.
     pub fn with_avatars(mut self, replay: &Value) -> Overlay {
         let count = (0..).take_while(|i| self.bdata.contains_key(&(TOWN_HALL + i))).count() as i32;
         self.attacker_town_hall = replay["attacker"]["town_hall_lvl"].as_i64().map(|t| (t as i32, count));
+        self.home_town_hall = replay["defender"]["town_hall_lvl"].as_i64().map(|t| t as i32);
         let levels = replay["defender"]["unit_upgrades"].as_array().into_iter().flatten();
         self.home_troops = levels.filter_map(|u| Some((u["id"].as_u64()? as u32, u["cnt"].as_i64()? as i32))).collect();
         self
     }
 
-    /// Adds the raid's hero flags (`[[hero gid, x, y, w, h], ...]`).
+    /// Adds the raid's hero flags (`{"flags": [[hero gid, x, y, w, h], ...]}`).
     pub fn with_hero_flags(mut self, v: &Value) -> Overlay {
-        // {"flags": rows, "town_hall_lvl": n}, or the bare rows
-        self.home_town_hall = v["town_hall_lvl"].as_i64().map(|t| t as i32);
-        let rows = if v.is_object() { &v["flags"] } else { v };
-        for r in rows.as_array().into_iter().flatten() {
+        for r in v["flags"].as_array().into_iter().flatten() {
             let n = ints(r);
             if n.len() == 5 {
                 self.hero_flags.insert(n[0] as u32, [n[1] as i32, n[2] as i32, n[3] as i32, n[4] as i32]);

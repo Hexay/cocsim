@@ -88,7 +88,7 @@ impl HutTrack {
                     Ok(p) if list != 0 => p,
                     Ok(_) => continue,
                     Err(e) => {
-                        tally.tick(&format!("reveal 7080: re-home: {}", e.0));
+                        tally.lost("reveal 7080: re-home", &e.0);
                         continue;
                     }
                 };
@@ -117,7 +117,7 @@ fn spawn(h: &mut Hut, img: &mut Image, m: u32, al: &dyn BirthAlloc, overlay: &Ov
         gate = (may_spawn(c, h.bld)?, spawn_point(c, h.bld)?);
         Ok(())
     }) {
-        tally.tick(&format!("hut defender: {}", e.0));
+        tally.lost("hut defender", &e.0);
         return false;
     }
     if !gate.0 {
@@ -127,18 +127,18 @@ fn spawn(h: &mut Hut, img: &mut Image, m: u32, al: &dyn BirthAlloc, overlay: &Ov
     let gid = h.defs.chars[if h.defs.chars[1] != 0 { (h.spawned & 1) as usize } else { 0 }];
     let data = img.defs.keys().copied().find(|&a| def_gid(img, a) == Some(gid));
     let (Some((level, mgr)), Some(data)) = (level_mgr(img), data) else {
-        tally.tick("hut defender: no level / ObjMgr / data head");
+        tally.lost("hut defender", "no level / ObjMgr / data head");
         return false;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: gid }) else {
-        tally.tick("hut defender: no birth record");
+        tally.lost("hut defender", "no birth record");
         return false;
     };
     let (x, y) = gate.1;
     let p = Place { data, level, lvl: h.defs.lvl, x, y, team: 1, release: true, th_pct: None };
     let bld = h.bld;
     if let Err(e) = build_troop(img, overlay, al,&b, &p, mgr, |c| spawned(c, &b, bld, data), born) {
-        tally.tick(&format!("hut defender: {}", e.0));
+        tally.lost("hut defender", &e.0);
         return false;
     }
     tally.tick("hut defender: built");

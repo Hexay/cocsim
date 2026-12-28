@@ -161,7 +161,7 @@ pub fn check_spawning(c: &mut impl MoveCalls, ch: Ptr, a: &Args, secondary: Opti
         let damaged = cdata(c, pdata, 0x3a0, "CharacterData+0x3a0 SpawnWhenDamaged")? >= 1
             && cdata(c, pdata, 0x3a4, "CharacterData+0x3a4")? >= 1;
         match (cnt, a.count) {
-            // l.123-128: the caller's count, else what the damage spawns (hp +0x104) left of SecondaryTroopCnt
+            // The caller's count, else what the damage spawns (hp +0x104) left of SecondaryTroopCnt
             (_, k) if damaged && k > 0 => k,
             _ if damaged => {
                 let hp = hitpoint_getter(c, ch)?;

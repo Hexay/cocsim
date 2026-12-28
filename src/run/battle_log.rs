@@ -102,7 +102,7 @@ pub(super) fn run_log(img: &mut Image, m: u32, cmds: &[LogCmd], al: &dyn BirthAl
     for cmd in cmds.iter().filter(|c| c.sub == m) {
         let (mult, both, lists) = cmd.kind.writes();
         let (Some(h), Some(&k)) = (housing(overlay, cmd.data, cmd.lvl), overlay.globals.get(&mult)) else {
-            tally.tick(&format!("battle log {:?}: no housing / multiplier", cmd.kind));
+            tally.lost(&format!("battle log {:?}", cmd.kind), "no housing / multiplier");
             continue;
         };
         let add = h.wrapping_mul(k as i32) / 100;

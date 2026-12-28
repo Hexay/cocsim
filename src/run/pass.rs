@@ -139,7 +139,7 @@ pub fn run_pass(s: &Step, owned: &Owned, tally: &mut Tally, l: &Lists, mut sub: 
         let kills = std::mem::take(&mut env.kills);
         let cc = env.cc_slots.take().unwrap_or_default();
         let cast = env.hit_casts.take().unwrap_or_default();
-        env.summons.iter().for_each(|_| tally.tick("3b SummonTroop pulse dropped (built from the spell step only)"));
+        env.summons.iter().for_each(|_| tally.lost("spell summon", "unsupported outside the spell step"));
         groups.cand_lists = std::mem::take(&mut env.cand_lists);
         if r.is_err() {
             env.restore_chains(e.combat, chains_before);

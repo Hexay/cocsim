@@ -36,7 +36,7 @@ pub(super) fn run_squad(img: &mut Image, cmd: &PlaceCmd, sq: &Squad, al: &dyn Bi
     let snap = match (start, snap) {
         (Ok(()), Some(s)) => s,
         (Ok(()), None) => return tally.tick("place squad: no deployable subtile"),
-        (Err(e), _) => return tally.tick(&format!("place squad: {}", e.0)),
+        (Err(e), _) => return tally.lost("place squad", &e.0),
     };
     for m in &sq.members {
         for i in 0..m.count {
@@ -45,7 +45,7 @@ pub(super) fn run_squad(img: &mut Image, cmd: &PlaceCmd, sq: &Squad, al: &dyn Bi
                     tally.tick("place squad member: built");
                     born.extend(start_deploy(img, ch, al, overlay, troops, tally));
                 }
-                Err(e) => tally.tick(&format!("place squad member: {}", e.0)),
+                Err(e) => tally.lost("place squad member", &e.0),
             }
         }
     }

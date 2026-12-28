@@ -32,6 +32,7 @@ the crafted defense in use (`seasonal_defense_archetypes.csv`) and the levels of
 | `troop_levels`, `spell_levels` | `{name: level}`, siege machines among the troops |
 | `heroes` | `{"hero", "level", "mode", "equipment": [{"name", "level"}], "pet": {"name", "level"}}` |
 | `clan_castle` | `{"units": [{"unit" or "spell", "level", "count"}], "capacity"}` |
+| `auto_abilities` | Whether a dying hero uses its ability on its own (the game's Auto Use Hero Abilities), default `true` |
 
 ## Plan
 

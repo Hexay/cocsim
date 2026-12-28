@@ -20,7 +20,7 @@ pub(super) fn close(img: &mut Image, overlay: &Overlay, m: u32, cmds: &Commands,
         log_time(c, log, secs)
     });
     if let Err(e) = timed {
-        tally.tick(&format!("battle end time: {}", e.0));
+        tally.lost("battle end time", &e.0);
     }
     let mut born = Vec::new();
     for e in order(img) {
@@ -29,7 +29,7 @@ pub(super) fn close(img: &mut Image, overlay: &Overlay, m: u32, cmds: &Commands,
             born.extend(run_ability(img, &e, true, cmds, overlay, tally, &mut bb));
         }
         if let Err(err) = stage(img, overlay, |c| combat_close(c, e.combat)) {
-            tally.tick(&format!("battle end combat: {}", err.0));
+            tally.lost("battle end combat", &err.0);
         }
     }
     img.poke(gm + 0xc, 1);

@@ -105,7 +105,7 @@ pub(super) fn newborn_ticks(img: &mut Image, overlay: &Overlay, born: &[Ptr], ta
             Ok(w) => w.into_iter().for_each(|(a, b)| {
                 img.poke(a & !SHADOW, b);
             }),
-            Err(e) => tally.tick(&format!("newborn object tick: {}", e.0)),
+            Err(e) => tally.lost("newborn object tick", &e.0),
         }
     }
 }

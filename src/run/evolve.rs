@@ -16,7 +16,7 @@ pub(super) fn evolve_children(img: &mut Image, evolved: &[Ptr], overlay: &Overla
         let datas: HashMap<u32, Ptr> = img.defs.keys().filter_map(|&a| def_gid(img, a).map(|g| (g, a))).collect();
         let mut kids = Vec::new();
         if let Err(e) = stage(img, overlay, |c| c.attempt(|c| evolve(c, ch, &datas)).map(|k| kids = k)) {
-            tally.tick(&format!("evolve: {}", e.0));
+            tally.lost("evolve", &e.0);
             continue;
         }
         for k in &kids {

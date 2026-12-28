@@ -150,7 +150,7 @@ pub fn build_spawns(img: &mut Image, spawns: Vec<(Ptr, Kid)>, when: BornIn, over
         if k.avatar {
             let levels = if k.team == 1 { &overlay.home_troops[..] } else { troops };
             let Some(&(_, lvl)) = levels.iter().find(|t| t.0 == k.gid) else {
-                tally.tick(&format!("summon troop: no avatar level of {}", k.gid));
+                tally.lost("summon troop", &format!("no avatar level of {}", k.gid));
                 continue;
             };
             k.lvl = lvl;
@@ -180,7 +180,7 @@ pub(super) fn newborn_substep(img: &mut Image, overlay: &Overlay, born: &[Ptr], 
         }
         // An ability given at birth steps and can activate on the first sub-step.
         if let Err(e) = env.attempt(|c| ability_subtick(c, ch)) {
-            tally.tick(&format!("newborn ability sub-tick: {}", e.0));
+            tally.lost("newborn ability sub-tick", &e.0);
         }
         let (writes, paths) = (std::mem::take(&mut env.m.writes), std::mem::take(&mut env.laid));
         let cast = env.hit_casts.take().unwrap_or_default();
@@ -194,7 +194,7 @@ pub(super) fn newborn_substep(img: &mut Image, overlay: &Overlay, born: &[Ptr], 
                 });
                 lay_paths(img, paths);
             }
-            Err(e) => tally.tick(&format!("newborn sub-step: {}", e.0)),
+            Err(e) => tally.lost("newborn sub-step", &e.0),
         }
     }
     casts

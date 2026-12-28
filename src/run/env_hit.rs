@@ -101,16 +101,9 @@ impl HitCalls for BattleEnv<'_> {
     fn ability_update(&mut self, ab: Ptr) -> R<()> {
         self.attempt(|e| crate::ability_update::update(e, ab))
     }
-    /// True when the attacker's `TriggerHeroAbilityOnDeath` setting is on, which is also the default when no settings
-    /// are available.
+    /// Whether the attacker's Auto Use Hero Abilities setting is on.
     fn auto_hero_abilities(&mut self, level: Ptr) -> R<bool> {
-        match self.attempt(|e| crate::death_input::auto_hero_abilities(e, level)) {
-            Ok(on) => Ok(on),
-            Err(_) => {
-                self.fallbacks.push("Auto Use Hero Abilities <- on (no attacker variables list)".into());
-                Ok(true)
-            }
-        }
+        crate::death_input::auto_hero_abilities(self, level)
     }
     /// What happens when a unit or building dies, such as death abilities, death spawns, death blasts and the
     /// destruction count.

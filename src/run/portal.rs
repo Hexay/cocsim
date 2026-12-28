@@ -150,7 +150,7 @@ pub fn run_portals(img: &mut Image, overlay: &Overlay, payload: &Payload, tally:
         match make_portal(img, overlay, ch, gid, payload, true) {
             Ok(true) => tally.tick("portal: built"),
             Ok(false) => {}
-            Err(e) => tally.tick(&format!("portal: {e}")),
+            Err(e) => tally.lost("portal", &e.to_string()),
         }
     }
 }
@@ -160,6 +160,6 @@ pub(super) fn run_place(img: &mut Image, overlay: &Overlay, cmd: &PlaceCmd, payl
     match place_portal(img, overlay, cmd, payload, true) {
         Ok(true) => tally.tick("place portal: built"),
         Ok(false) => tally.tick("place portal: nothing to place"),
-        Err(e) => tally.tick(&format!("place portal: {e}")),
+        Err(e) => tally.lost("place portal", &e.to_string()),
     }
 }

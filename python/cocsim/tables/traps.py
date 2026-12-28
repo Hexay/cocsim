@@ -15,7 +15,7 @@ from cocsim.tables.common import (
 )
 
 LEVEL_COLUMNS = {
-    **typed(num, {0x1B8: "NumSpawns", 0x208: "EjectHousingLimit", 0x278: "MaxProjectileCount"}),
+    **typed(num, {0x160: "DurationMS", 0x1B8: "NumSpawns", 0x208: "EjectHousingLimit", 0x278: "MaxProjectileCount"}),
     # the part of the damage that is left, in percent
     **typed(lambda v: min(100, max(0, 100 - num(v))), {
         0x2D0: "HeroDamageReductionPercent", 0x2D4: "PetDamageReductionPercent", 0x2D8: "SiegeDamageReductionPercent"}),
@@ -32,8 +32,8 @@ REPEATED_COLUMNS = {
 HAS_ABILITY, PICK_RANGE = 0x180, 0x280
 
 SCALAR_COLUMNS = {
-    **typed(num, {0xB8: "Width", 0xBC: "Height", 0xC4: "DirectionCount", 0x214: "DamageMod", 0x218: "HitCnt",
-                  0x21C: "HitDelayMS", 0x2A8: "TimeBetweenSpawnsMs", 0x2AC: "SpawnInitialDelayMs"}),
+    **typed(num, {0xB8: "Width", 0xBC: "Height", 0xC4: "DirectionCount", 0x210: "SpeedMod", 0x214: "DamageMod",
+                  0x218: "HitCnt", 0x21C: "HitDelayMS", 0x2A8: "TimeBetweenSpawnsMs", 0x2AC: "SpawnInitialDelayMs"}),
     **typed(flag, {0x1E0: "PenetratingProjectile", 0x1FE: "EjectVictims"}),
     **typed(gid_of("characters"), {0x298: "SpawnedCharGround", 0x2A0: "SpawnedCharAir"}),
     0xC0: ("TriggerRadius", tile_down), 0x228: ("Spell", gid_of("spells")),

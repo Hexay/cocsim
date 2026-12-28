@@ -59,7 +59,7 @@ pub(super) fn spent(img: &Image, overlay: &Overlay, writes: &Writes, tally: &mut
         match test {
             Ok(true) => out.push(a),
             Ok(false) => {}
-            Err(e) => tally.tick(&format!("free pool {}: {}", o.pool, e.0)),
+            Err(e) => tally.lost(&format!("free pool {}", o.pool), &e.0),
         }
     }
     out.iter().for_each(|_| tally.tick("freed object"));
@@ -85,7 +85,8 @@ fn over_limit(img: &Image, overlay: &Overlay, o: &Obj) -> Option<bool> {
     let data = u64_at(&o.bytes, 0x18);
     let gid = super::birth::def_gid(img, data)?;
     let th = overlay.home_town_hall?;
-    let allowed = *overlay.bdata.get(&(TOWN_HALL + th as u32))?.get(&(TH_TRAPS + (gid % 1_000_000) as u64))?;
+    // a trap without a count in the table (an event's) has a limit of 0
+    let allowed = overlay.bdata.get(&(TOWN_HALL + th as u32))?.get(&(TH_TRAPS + (gid % 1_000_000) as u64)).copied().unwrap_or(0);
     let present = img.objs.values().filter(|t| t.pool == TRAP && u64_at(&t.bytes, 0x18) == data).count() as i64;
     Some(present > allowed)
 }

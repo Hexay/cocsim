@@ -84,11 +84,11 @@ fn carried(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, p: Summon, t
     };
     let gid = def_gid(img, data);
     let (Some(gid), Some((level, mgr))) = (gid, level_mgr(img)) else {
-        tally.tick("carried: no data head / level / ObjMgr");
+        tally.lost("carried", "no data head / level / ObjMgr");
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: gid }) else {
-        tally.tick("carried: no birth record");
+        tally.lost("carried", "no birth record");
         return;
     };
     let pl = Place { data, level, lvl, x, y, team, release: true, th_pct: None };
@@ -113,11 +113,11 @@ fn carried(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, p: Summon, t
 fn child(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, k: &Child, team: i32, flag: i32,
          tally: &mut Tally, born: &mut Vec<Ptr>) {
     let Some((level, mgr)) = level_mgr(img) else {
-        tally.tick("summon: no level / ObjMgr");
+        tally.lost("summon", "no level / ObjMgr");
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: k.gid }) else {
-        tally.tick("summon: no birth record");
+        tally.lost("summon", "no birth record");
         return;
     };
     let p = child_place(k, level, team);

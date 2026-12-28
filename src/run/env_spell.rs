@@ -156,7 +156,7 @@ pub(super) fn build_killing(img: &mut Image, mut out: Option<StageOut>, casts: V
         // A very short-lived spell may never have had its data object loaded.
         add_head(img, h.data);
         let Some(gid) = def_gid(img, h.data) else {
-            tally.tick(&format!("hit spell: no data head {:#x} ({:?})", h.data, h.after));
+            tally.lost("hit spell", &format!("no data head {:#x} ({:?})", h.data, h.after));
             continue;
         };
         let Some(mgr) = img.objs.iter().find(|(_, o)| o.pool == OBJ_MGR).map(|(a, _)| *a) else { continue };
@@ -195,7 +195,7 @@ pub(super) fn build_killing(img: &mut Image, mut out: Option<StageOut>, casts: V
                     None => release(img, tally),
                 });
             }
-            Err(e) => tally.tick(&format!("{what}: {}", e.0)),
+            Err(e) => tally.lost(what, &e.0),
         }
     }
     born

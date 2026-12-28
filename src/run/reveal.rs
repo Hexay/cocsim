@@ -25,7 +25,7 @@ pub fn build_reveal(img: &mut Image, m: u32, cmds: &[(u32, Value)], alloc: &dyn 
     let mut born = Vec::new();
     for (_, cmd) in cmds.iter().filter(|c| c.0 == m) {
         let Some(lv) = lv_of(img) else {
-            tally.tick("reveal 7080: no level singletons");
+            tally.lost("reveal 7080", "no level singletons");
             continue;
         };
         let mut s = Setup::new(overlay, alloc, statics);
@@ -65,7 +65,7 @@ pub fn reveal_heroes(img: &mut Image, overlay: &Overlay, tally: &mut Tally) {
         let r = stage(img, overlay, |e| e.attempt(|e| flag_refresh(e, ch, overlay.home_town_hall)));
         match r {
             Ok(()) => tally.tick("reveal 7080: hero flag refresh"),
-            Err(e) => tally.tick(&format!("reveal 7080: hero flag refresh: {}", e.0)),
+            Err(e) => tally.lost("reveal 7080: hero flag refresh", &e.0),
         }
     }
 }

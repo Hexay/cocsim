@@ -1,7 +1,8 @@
-//! The hit of a triggered trap: area damage, single target, projectile or Tornado, by trap type. Area effect and eject
-//! branches are not handled.
+//! The hit of a triggered trap: area damage, slow, single target, projectile or spell, by trap type. The eject branch is
+//! not handled.
 use super::ability_arrow::ArrowCalls;
 use super::area_hit::{Area, AreaCalls, area_hit};
+use super::boost_aura::{Boost, area_boost};
 use super::hit_spell::{After, HitCast};
 use super::mem::{Ptr, R, missing};
 use super::trap_shots::trap_shots;
@@ -14,6 +15,8 @@ const AIR_TRIGGER: u64 = 0x1c8;
 const GROUND_TRIGGER: u64 = 0x1c9;
 const EJECT_VICTIMS: u64 = 0x1fe;
 const PREFERRED: u64 = 0x1f0;
+const DURATION: u64 = 0x160;
+const SPEED_MOD: u64 = 0x210;
 const DAMAGE_MOD: u64 = 0x214;
 const SPELL: u64 = 0x228;
 const PROJECTILE: u64 = 0x270;
@@ -43,7 +46,7 @@ pub fn trap_hit(c: &mut (impl TrapCalls + ArrowCalls), trap: Ptr) -> R<bool> {
     } else if projectile != 0 {
         return trap_shots(c, trap, d, tl, projectile as u32).map(|()| false);
     } else if c.def_word(d, DAMAGE_MOD, "TrapData+0x214 DamageMod")? != 0 {
-        "area effect"
+        return slow(c, trap, d, tl).map(|()| false);
     } else if c.def_word(d, EJECT_VICTIMS, "TrapData+0x1fe EjectVictims")? != 0 {
         "trap eject"
     } else if word(c, d, DAMAGE_RADIUS, tl, "TrapData+0x1d8 DamageRadius")? == 0 {
@@ -54,7 +57,7 @@ pub fn trap_hit(c: &mut (impl TrapCalls + ArrowCalls), trap: Ptr) -> R<bool> {
     missing(format!("unsupported trap hit: {branch}"))
 }
 
-/// l.195–206: the Spell (Tornado Trap) at the trap's level on its centre, for the defending team.
+/// The Spell (Tornado Trap) at the trap's level on its centre, for the defending team.
 fn cast(c: &mut impl ArrowCalls, trap: Ptr, gid: u32, lvl: i32) -> R<()> {
     let (x, y) = centre(c, trap)?;
     let level = c.ptr(trap, 8, "obj+0x8 level")?;
@@ -63,7 +66,18 @@ fn cast(c: &mut impl ArrowCalls, trap: Ptr, gid: u32, lvl: i32) -> R<()> {
     c.cast_hit_spell(HitCast { data, level, lvl, w28, w2c, x, y, words: vec![(0x150, 4, 1)], after: After::Nothing })
 }
 
-/// l.137–165: layer 2 for air-and-ground traps, else 1 unless an alt-mode trap picks it by its mode bytes.
+/// Slows and weakens the attackers in the radius (`DamageMod` is negative).
+fn slow(c: &mut (impl TrapCalls + ArrowCalls), trap: Ptr, d: Ptr, tl: i32) -> R<()> {
+    let speed = -(c.def_word(d, SPEED_MOD, "TrapData+0x210 SpeedMod")? as i32);
+    let b = Boost {
+        speed, speed2: speed, damage: c.def_word(d, DAMAGE_MOD, "TrapData+0x214 DamageMod")? as i32, attack_speed: 0,
+        ticks: word(c, d, DURATION, tl, "TrapData+0x160 DurationMS")? / 16, linked: false, mov_slot: 4, slot: -1,
+    };
+    let (at, r) = (centre(c, trap)?, word(c, d, DAMAGE_RADIUS, tl, "TrapData+0x1d8 DamageRadius")?);
+    area_boost(c, trap, at, r, &b, 0, 0, 0, 0)
+}
+
+/// Layer 2 for air-and-ground traps, else 1 unless an alt-mode trap picks it by its mode bytes.
 fn area(c: &mut impl TrapCalls, trap: Ptr, d: Ptr, tl: i32) -> R<bool> {
     let both = word(c, d, AIR_TRIGGER, tl, "TrapData+0x1c8 AirTrigger")? != 0
         && word(c, d, GROUND_TRIGGER, tl, "TrapData+0x1c9 GroundTrigger")? != 0;

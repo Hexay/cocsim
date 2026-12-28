@@ -15,6 +15,10 @@ use crate::memory::{Memory, data_ctx};
 use crate::target_forget::{CANDIDATES, ForgetCalls, forget, forget_targets};
 use crate::fast_hash::FastMap as HashMap;
 
+const TRAP: u8 = 2;
+/// The `freed_teams` entry of a trap: it has no hitpoints, so no list holds it.
+const FREED_TRAP: i32 = -1;
+
 impl ForgetCalls for BattleEnv<'_> {
     fn object_list(&mut self, combat: Ptr, base: u64) -> R<Vec<Ptr>> {
         // the group array is readable only where groups.rs laid a carried list (the sub-step seed)
@@ -41,8 +45,11 @@ impl ForgetCalls for BattleEnv<'_> {
     fn list_drop(&mut self, combat: Ptr, base: u64, obj: Ptr) -> R<()> {
         let n = self.i32(combat, base + 0xc, "combat+0x22c candidates")?;
         let tracked = self.cand_lists.get(&combat).is_some_and(|v| v.len() as i32 == n);
-        let team = self.freed_teams.as_ref().and_then(|t| t.get(&obj).copied());
-        let Some(team) = team.filter(|_| base == CANDIDATES && !tracked) else {
+        let freed = self.freed_teams.as_ref().and_then(|t| t.get(&obj).copied());
+        if freed == Some(FREED_TRAP) {
+            return Ok(());
+        }
+        let Some(team) = freed.filter(|_| base == CANDIDATES && !tracked) else {
             let items = self.object_list(combat, base)?;
             if items.contains(&obj) {
                 let kept: Vec<Ptr> = items.into_iter().filter(|&p| p != obj).collect();
@@ -94,6 +101,9 @@ pub fn forget_freed(s: &Step, list: &[Entry], img: &mut Image, heap: &mut PassHe
     }
     let mut m = Memory::new(s.img_t, s.overlay, None);
     let teams: HashMap<Ptr, i32> = gone.iter().filter_map(|&o| {
+        if s.img_t.objs.get(&o)?.pool == TRAP {
+            return Some((o, FREED_TRAP));
+        }
         let hp = hitpoint_getter(&mut m, o).ok().filter(|&h| h != 0)?;
         Some((o, m.i32(hp, 0x14, "hitpoint+0x14 team").ok()?))
     }).collect();
@@ -107,9 +117,9 @@ pub fn forget_freed(s: &Step, list: &[Entry], img: &mut Image, heap: &mut PassHe
         // object)
         for &o in &gone {
             if let Err(m) = env.attempt(|env| forget(env, e.combat, o)) {
-                tally.tick(&format!("target forget stopped: {}", m.0));
+                tally.lost("target forget stopped", &m.0);
                 if let Err(m) = env.attempt(|env| forget_targets(env, e.combat, o)) {
-                    tally.tick(&format!("target words stopped: {}", m.0));
+                    tally.lost("target words stopped", &m.0);
                 }
             }
         }
@@ -129,7 +139,7 @@ fn shots_forget(s: &Step, spells: &[Ptr], img: &mut Image, heap: &mut PassHeap, 
     let lent = heap.lend(&mut env.m.writes);
     for (&shot, &spell) in shots.iter().flat_map(|p| spells.iter().map(move |g| (p, g))) {
         if let Err(m) = env.attempt(|env| projectile_removed(env, shot, spell)) {
-            tally.tick(&format!("object forget stopped: {}", m.0));
+            tally.lost("object forget stopped", &m.0);
         }
     }
     let stores = heap.take_back(&mut env.m.writes, lent);
@@ -159,7 +169,7 @@ fn objects_forget(s: &Step, gone: &[Ptr], img: &mut Image, heap: &mut PassHeap, 
                 _ => continue,
             };
             if let Err(m) = r {
-                tally.tick(&format!("pool {pool} object removed stopped: {}", m.0));
+                tally.lost(&format!("pool {pool} object removed stopped"), &m.0);
             }
         }
     }

@@ -13,8 +13,8 @@ def flag_sizes():
 
 
 def hero_flags(doc):
-    """{"flags": [[hero id, tile x, tile y, width, height]], "town_hall_lvl": the defender's}, None without flags."""
+    """{"flags": [[hero id, tile x, tile y, width, height]]}, None without flags."""
     level, sizes = doc["level"], flag_sizes()
     rows = [[flag_hero(level, f), f["x"], f["y"], *sizes.get(f["data"], DEFAULT_SIZE)]
             for f in level.get("heroFlags") or [] if flag_hero(level, f)]
-    return {"flags": rows, "town_hall_lvl": doc["defender"].get("town_hall_lvl")} if rows else None
+    return {"flags": rows} if rows else None

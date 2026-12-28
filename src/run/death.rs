@@ -129,7 +129,7 @@ pub(super) fn newborn_pass(img: &mut Image, overlay: &Overlay, born: Vec<Ptr>, t
                 lay_paths(img, paths);
                 add_births(img, shots);
             }
-            Err(e) => tally.tick(&format!("newborn combat tick: {}", e.0)),
+            Err(e) => tally.lost("newborn combat tick", &e.0),
         }
     }
     for hp in components(img, &born, 0x48) {
@@ -143,7 +143,7 @@ pub(super) fn newborn_pass(img: &mut Image, overlay: &Overlay, born: Vec<Ptr>, t
             Ok(w) => w.into_iter().for_each(|(a, b)| {
                 img.poke(a & !SHADOW, b);
             }),
-            Err(e) => tally.tick(&format!("newborn hp tick: {}", e.0)),
+            Err(e) => tally.lost("newborn hp tick", &e.0),
         }
     }
     born
@@ -156,7 +156,7 @@ fn spawn_children(img: &mut Image, ch: Ptr, overlay: &Overlay, al: &dyn BirthAll
     let datas: HashMap<u32, Ptr> = img.defs.keys().filter_map(|&a| def_gid(img, a).map(|g| (g, a))).collect();
     let mut kids = Vec::new();
     if let Err(e) = stage(img, overlay, |c| c.attempt(|c| death_spawn(c, ch, &datas)).map(|k| kids = k)) {
-        tally.tick(&format!("death spawn: {}", e.0));
+        tally.lost("death spawn", &e.0);
         return born;
     }
     for k in &kids {
@@ -169,11 +169,11 @@ fn spawn_children(img: &mut Image, ch: Ptr, overlay: &Overlay, al: &dyn BirthAll
 pub(super) fn child(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, parent: Ptr, k: &Kid,
                     what: &str, tally: &mut Tally, born: &mut Vec<Ptr>) {
     let Some((level, mgr)) = level_mgr(img) else {
-        tally.tick(&format!("{what}: no level / ObjMgr"));
+        tally.lost(what, "no level / ObjMgr");
         return;
     };
     let Some(b) = al.object(img, overlay, Ask { pool: CHARACTER, data: k.gid }) else {
-        tally.tick(&format!("{what}: no birth record"));
+        tally.lost(what, "no birth record");
         return;
     };
     let pdata = img.objs.get(&parent).map_or(0, |o| u64_at(&o.bytes, 0x18));
@@ -182,7 +182,7 @@ pub(super) fn child(img: &mut Image, overlay: &Overlay, al: &dyn BirthAlloc, par
     let given = k.given.map(|g| (g, al.abilities(img, b.ch, &[g.gid]).into_iter()
         .find(|s| s.data == g.data || s.gid == g.gid)));
     if let Some((g, None)) = given {
-        tally.tick(&format!("{what}: no birth record of the given ability data={:#x}", g.data));
+        tally.lost(what, &format!("no birth record of the given ability data={:#x}", g.data));
         return;
     }
     let given = given.and_then(|(g, s)| Some((g, s?)));

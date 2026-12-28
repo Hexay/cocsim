@@ -86,8 +86,7 @@ pub fn building_spent(c: &mut impl Mem, b: Ptr) -> R<bool> {
     Ok(c.u8(b, 0x170, "bld+0x170")? != 0)
 }
 
-/// A spent trap fades out, then is removed only within the Town Hall's trap limit. `over` says whether that limit is
-/// exceeded, a case that is not implemented.
+/// A spent trap fades out, then is removed only if the base holds more of its kind than the Town Hall allows (`over`).
 pub fn trap_spent(c: &mut impl Mem, t: Ptr, over: Option<bool>) -> R<bool> {
     let since = c.i32(t, 0x130, "trap+0x130 since trigger")?;
     let data = c.ptr(t, 0x18, "obj+0x18 data")?;
@@ -95,9 +94,5 @@ pub fn trap_spent(c: &mut impl Mem, t: Ptr, over: Option<bool>) -> R<bool> {
     if since < 0 || since < fade {
         return Ok(false);
     }
-    match over {
-        Some(false) => Ok(false),
-        Some(true) => missing("unsupported trap over the Town Hall count (TrapData vt+0xa8)"),
-        None => missing("unsupported trap removal (home Town Hall trap count)"),
-    }
+    over.map_or_else(|| missing("no home Town Hall for a spent trap"), Ok)
 }

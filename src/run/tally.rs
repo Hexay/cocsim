@@ -4,6 +4,9 @@ use crate::image::Image;
 use crate::mem::Ptr;
 use std::collections::BTreeMap;
 
+/// Fallbacks that give the exact result by another route.
+const HARMLESS: [&str; 2] = ["path search A* <- rebuilt tile map", "battle-end tail <- the sub-step's end"];
+
 #[derive(Default)]
 pub struct Tally {
     pub ticks: BTreeMap<String, u64>,
@@ -58,8 +61,8 @@ impl Tally {
     /// Every stop of the battle with its count.
     pub fn stops(&self) -> BTreeMap<String, u64> {
         let mut causes = self.stopped.clone();
-        // a stop a caller swallowed (part of the stage skipped, the rest stands)
-        for (k, n) in self.fallbacks.iter().filter(|(k, _)| k.contains(" skipped") || k.contains("-> partial")) {
+        // a fallback skipped part of a stage or guessed an input
+        for (k, n) in self.fallbacks.iter().filter(|(k, _)| !HARMLESS.contains(&k.as_str())) {
             *causes.entry(format!("swallowed: {k}")).or_default() += n;
         }
         causes
