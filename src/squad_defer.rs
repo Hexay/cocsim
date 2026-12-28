@@ -1,6 +1,5 @@
 //! Squad hit limits for area damage: hits on limited squads are held back, sorted by distance, and only as many per
 //! squad as the limit allows take damage.
-use super::area_hit::Area;
 use super::mem::{Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter};
 use super::pierce_victim::pierce_group_limit;
@@ -14,12 +13,12 @@ pub struct Squads {
 
 impl Squads {
     /// Returns true when the hit on `obj` is deferred.
-    pub fn defer(&mut self, c: &mut impl Mem, a: &Area, obj: Ptr) -> R<bool> {
-        if a.damage < 1 || c.get_type(obj)? != 1 {
+    pub fn defer(&mut self, c: &mut impl Mem, at: (i32, i32), damage: i32, team: i32, obj: Ptr) -> R<bool> {
+        if damage < 1 || c.get_type(obj)? != 1 {
             return Ok(false);
         }
         let hp = hitpoint_getter(c, obj)?;
-        if hp == 0 || c.i32(hp, 0x14, "hp+0x14 team")? == a.team || pierce_group_limit(c, obj)? < 1 {
+        if hp == 0 || c.i32(hp, 0x14, "hp+0x14 team")? == team || pierce_group_limit(c, obj)? < 1 {
             return Ok(false);
         }
         let combat = combat_getter(c, obj)?;
@@ -28,7 +27,7 @@ impl Squads {
             return Ok(false);
         }
         let key = c.i32(obj, 0x30, "obj+0x30 gid")?;
-        let (dx, dy) = (a.x.wrapping_sub(x(c, obj)?), a.y.wrapping_sub(y(c, obj)?));
+        let (dx, dy) = (at.0.wrapping_sub(x(c, obj)?), at.1.wrapping_sub(y(c, obj)?));
         let d2 = dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy));
         let at = self.deferred.iter().rposition(|&(d, k, _)| d < d2 || (d == d2 && k < key)).map_or(0, |i| i + 1);
         self.deferred.insert(at, (d2, key, obj));

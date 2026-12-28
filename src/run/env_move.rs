@@ -43,6 +43,10 @@ pub fn lay_paths(img: &mut Image, laid: Vec<Laid>) {
     }
 }
 
+fn path_record(img: &Image, mov: Ptr) -> Option<&Obj> {
+    img.synth.get(&(mov | 1)).filter(|o| o.pool == PATH && o.bytes.len() >= 0x10)
+}
+
 impl MoveCalls for BattleEnv<'_> {
     fn patrol_leg(&mut self, mov: Ptr) -> R<()> {
         let owner = self.ptr(mov, 8, "mov+0x8 owner")?;
@@ -60,7 +64,8 @@ impl MoveCalls for BattleEnv<'_> {
                 None => missing("path node past the laid path"),
             };
         }
-        let Some(rec) = self.hp_t.and_then(|t| t.synth.get(&(mov | 1))).filter(|o| o.pool == PATH && o.bytes.len() >= 0x10) else {
+        // A path laid earlier in this step is only in the current image.
+        let Some(rec) = path_record(self.m.img, mov).or_else(|| path_record(self.hp_t?, mov)) else {
             return missing("path record of the movement at t");
         };
         let (count, kept) = (word(&rec.bytes, 0), word(&rec.bytes, 4));

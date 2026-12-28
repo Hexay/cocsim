@@ -3,12 +3,13 @@ use super::ability::{ability_active_with_property, immunity_check, shield_percen
 use super::fire_aim::set_length;
 use super::hit::{HitCalls, hit};
 use super::leap::{DATA_HOUSING, leap_start};
-use super::mem::{Mem, Ptr, R, missing};
+use super::mem::{Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter, modifier_lookup, movement_getter};
 use super::pierce_geom::V;
 use super::projectile_land::ProjCalls;
 use super::step::DEF_SIEGE;
 use super::target_tests::is_hero;
+use super::run_list::grow_words;
 
 pub const PUSH: u64 = 0x178;
 
@@ -85,15 +86,15 @@ pub fn group_hits(c: &mut impl ProjCalls, p: Ptr, i: u64) -> R<i32> {
     c.i32(hits, 4 * i, "proj+0x140 group hits")
 }
 
-/// Append an i32 to the client array {data +0, capacity +8, count +0xc} at `arr`.
-fn push_i32(c: &mut impl ProjCalls, arr: Ptr, v: i32, what: &str) -> R<()> {
-    let n = c.i32(arr, 0xc, what)?;
-    if n == c.i32(arr, 8, what)? {
-        return missing(format!("unsupported grow {what}"));
+/// Appends to the projectile's array {data +0, capacity +8, count +0xc} at +`off`.
+fn push_i32(c: &mut impl ProjCalls, p: Ptr, off: u64, v: i32, what: &str) -> R<()> {
+    let n = c.i32(p, off + 0xc, what)?;
+    if n == c.i32(p, off + 8, what)? {
+        grow_words(c, p, off, n, what)?;
     }
-    let data = c.ptr(arr, 0, what)?;
+    let data = c.ptr(p, off, what)?;
     c.set_i32(data, 4 * n as u64, v, what)?;
-    c.set_i32(arr, 0xc, n + 1, what)
+    c.set_i32(p, off + 0xc, n + 1, what)
 }
 
 pub fn count_group(c: &mut impl ProjCalls, p: Ptr, group: i32) -> R<()> {
@@ -102,8 +103,8 @@ pub fn count_group(c: &mut impl ProjCalls, p: Ptr, group: i32) -> R<()> {
         let hits = c.ptr(p, 0x140, "proj+0x140 group hits")?;
         return c.set_i32(hits, 4 * i, n.wrapping_add(1), "proj+0x140 group hits");
     }
-    push_i32(c, p + 0x130, group, "proj+0x130 group ids")?;
-    push_i32(c, p + 0x140, 1, "proj+0x140 group hits")
+    push_i32(c, p, 0x130, group, "proj+0x130 group ids")?;
+    push_i32(c, p, 0x140, 1, "proj+0x140 group hits")
 }
 
 /// The largest of the active damage reductions, including shield abilities.

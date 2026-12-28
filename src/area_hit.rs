@@ -96,7 +96,7 @@ pub fn area_hit(c: &mut impl AreaCalls, a: &Area) -> R<()> {
     let chars_only = (a.damage > 0 && a.team == 1) || (a.damage < 0 && a.team == 0);
     let mut squads = Squads::default();
     for obj in gather(c, (a.x, a.y), a.radius, chars_only, true)? {
-        if !squads.defer(c, a, obj)? {
+        if !squads.defer(c, (a.x, a.y), a.damage, a.team, obj)? {
             victim(c, a, obj, None)?;
         }
     }

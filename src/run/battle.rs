@@ -41,7 +41,7 @@ pub fn battle(mut img: Image, overlay: &Overlay, own: &OwnStatics, cmds: &mut Co
     let mut huts = HutTrack::seeded(&mut img, overlay);
     let owned = Owned::new();
     let (mut army, mut seen, mut ended, mut refused) = (cmds.army.clone(), Seen::default(), None, Vec::new());
-    let (mut end, mut hard, mut freed) = (0, None, crate::strict_read::Freed);
+    let (mut end, mut hard, mut freed) = (0, None, crate::strict_read::Freed::new());
     freed.see(&img, 0);
     crate::strict_read::enable(true);
     while end < stop.unwrap_or(u32::MAX) {

@@ -188,6 +188,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
             let mut ticks = run_object_ticks(&s, &l, &mut sweep, tally);
             n.lay_all(&ticks.writes, SHADOW);
             apply_slows(&mut n, std::mem::take(&mut ticks.slows));
+            hand_over(&mut n, std::mem::take(&mut ticks.recalls));
             bb.born.extend(ticks.build_early(&mut n, overlay, bb.al, bb.troops, tally));
             let ObjectTicks { deaths, hatched, evolved, released, .. } = ticks;
             casts.extend(deaths.casts);

@@ -133,17 +133,15 @@ fn holders(img: &Image, base: Ptr) -> String {
     if out.is_empty() { "none in the read's image".into() } else { out.join(", ") }
 }
 
-/// Every object the run has held, kept in this thread (the battle's); a new one forgets the last run's.
-pub struct Freed;
-
-impl Default for Freed {
-    fn default() -> Self {
-        LIVES.with(|l| l.borrow_mut().clear());
-        Freed
-    }
-}
+/// Every object the run has held, kept in this thread (the battle's). A new one forgets the last run's.
+pub struct Freed(());
 
 impl Freed {
+    pub fn new() -> Freed {
+        LIVES.with(|l| l.borrow_mut().clear());
+        Freed(())
+    }
+
     /// Takes in the image's objects at the end of sub-step `m`.
     pub fn see(&mut self, img: &Image, m: u32) {
         LIVES.with(|l| {

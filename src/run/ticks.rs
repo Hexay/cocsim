@@ -5,6 +5,7 @@ use super::env::BattleEnv;
 use super::env_hit::SHADOW;
 use super::env_slow::SlowAdd;
 use super::alloc::BirthAlloc;
+use super::recall::RecallOp;
 use super::spawn::{BornIn, build_spawns};
 use super::sweep::Sweep;
 use super::kill_order::Deaths;
@@ -29,6 +30,7 @@ pub(super) struct ObjectTicks {
     pub evolved: Vec<Ptr>,
     pub released: Vec<(Ptr, Kid)>,
     pub slows: Vec<SlowAdd>,
+    pub recalls: Vec<RecallOp>,
     /// how many casts and `released` the buildings' ticks made
     early: (usize, usize),
 }
@@ -38,7 +40,7 @@ pub(super) fn run_object_ticks(s: &Step, l: &Lists, sweep: &mut Sweep, tally: &m
     env.hp_t = Some(s.img_t);
     env.t1 = Some(s.t1);
     env.hit_casts = Some(Vec::new());
-    (env.hatch_births, env.frame_counted) = (true, true);
+    (env.hatch_births, env.frame_counted, env.recall_lists) = (true, true, true);
     // the end of 3b (component list 19): after the moves, before the characters' ages advance
     for e in l.clocks.chars.iter().chain(l.clocks.able_buildings()).filter(|e| s.t1.objs.contains_key(&e.owner)) {
         if let Err(m) = env.attempt(|c| proximity_tick(c, e.owner)) {
@@ -69,6 +71,7 @@ pub(super) fn run_object_ticks(s: &Step, l: &Lists, sweep: &mut Sweep, tally: &m
         evolved: std::mem::take(&mut env.evolves),
         released: std::mem::take(&mut env.spawns),
         slows: std::mem::take(&mut env.slows),
+        recalls: std::mem::take(&mut env.recalls),
         early,
     }
 }

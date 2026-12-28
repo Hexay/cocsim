@@ -32,7 +32,8 @@ impl HitCalls for BattleEnv<'_> {
         if self.m.writes.contains(a) {
             return self.m.read(a, n, what);
         }
-        let Some(b) = self.hp_t.and_then(|t| bytes(t, hp + off, n as u64)) else {
+        // An object born in this step has only its current words.
+        let Some(b) = self.hp_t.and_then(|t| bytes(t, hp + off, n as u64)).or_else(|| bytes(self.m.img, hp + off, n as u64)) else {
             return missing(format!("{what} (hitpoint word at t)"));
         };
         Ok(b.iter().rev().fold(0u64, |v, &x| v << 8 | x as u64))

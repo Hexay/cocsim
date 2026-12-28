@@ -154,6 +154,7 @@ pub const SPELL_FIELDS: &[Field] = &[
 
 pub const PROJ_FIELDS: &[Field] = &[
     f(0x20, 4, 2), // proj+0x20 position
+    f(0x130, 8, 4), // proj+0x130 group ids / +0x140 group hits
     f(0x168, 8, 1), // proj+0x168 target
     f(0x170, 4, 2), // proj+0x170 aim
     f(0x178, 4, 6), // proj+0x178 vector / +0x180 launch vector / +0x188 step
