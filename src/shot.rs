@@ -1,6 +1,6 @@
 //! Creates one shot of an attack: its damage, bounces, slow and aim.
 use super::bounce_queue::{bounce_list, bounces, points, queue};
-use super::ability::{ability_active_with_property, damage_radius, fixed_targeting, hero_percent_override, immunity_check, min_range_override, slow_overrides};
+use super::ability::{ability_active_with_property, damage_radius, fixed_targeting, hero_percent_override, immunity_check, min_range_override, penetrating_radius, penetrating_range, slow_overrides, stun_override};
 use super::damage2::attack_layer;
 use super::fire_aim::{Projectile, facing, reach};
 use super::hit::{HitCalls, heal_blocked};
@@ -22,13 +22,6 @@ pub trait ShotCalls: HitCalls {
     fn set_bunker_slots(&mut self, bk: Ptr, slots: Vec<super::bunker::Slot>) -> R<()>;
     /// The nearest walkable point within `r`.
     fn snap_passable(&mut self, x: i32, y: i32, r: i32) -> R<Option<(i32, i32)>>;
-}
-
-fn overridden(c: &mut impl ShotCalls, mods: Ptr, prop: i32, what: &str) -> R<()> {
-    if mods != 0 && immunity_check(c, mods, prop)? {
-        return missing(format!("unsupported {what} override (property={prop:#x})"));
-    }
-    Ok(())
 }
 
 pub(super) fn pdata(c: &mut impl ShotCalls, p: &Projectile) -> R<PData> {
@@ -138,9 +131,6 @@ fn wave_init(c: &mut impl ShotCalls, pr: &mut Proj, combat: Ptr, t: Ptr, team: i
 /// A penetrating shot aims at a point or tracks the target, and gets a hit radius and extra range.
 fn penetrating(c: &mut impl ShotCalls, pr: &mut Proj, pd: &PData, combat: Ptr, t: Ptr, p: &Projectile, team: i32,
                flyer: bool, pen_ability: bool) -> R<()> {
-    if pen_ability {
-        return missing("unsupported penetrating overrides (property=0x30)");
-    }
     let owner = c.ptr(combat, 8, "combat+0x8 owner")?;
     let data = c.ptr(combat, 0x18, "combat+0x18 data")?;
     let s = (x(c, owner)?, y(c, owner)?);
@@ -155,9 +145,15 @@ fn penetrating(c: &mut impl ShotCalls, pr: &mut Proj, pd: &PData, combat: Ptr, t
                   s.1.wrapping_add(c.i32(combat, 0xac, "combat+0xac aim y")?));
         aim_at(c, pr, pd, at, team, flyer)?;
     }
-    pr.set_i32(0x238, c.i32(data, 0x1c4, "data+0x1c4 PenetratingRadius")?);
+    let (radius, extra) = if pen_ability {
+        let mods = modifier_lookup(c, owner)?;
+        (penetrating_radius(c, mods)?, penetrating_range(c, mods)?)
+    } else {
+        (c.i32(data, 0x1c4, "data+0x1c4 PenetratingRadius")?, c.i32(data, 0x1c8, "data+0x1c8 PenetratingExtraRange")?)
+    };
+    pr.set_i32(0x238, radius);
     pr.set_u8(0x281, 1);
-    pr.set_i32(0x23c, c.i32(data, 0x1c8, "data+0x1c8 PenetratingExtraRange")?);
+    pr.set_i32(0x23c, extra);
     Ok(())
 }
 
@@ -242,7 +238,12 @@ pub fn shot(c: &mut impl ShotCalls, combat: Ptr, t: Ptr, p: Projectile, k: i32, 
         pr.set_i32(0x1f8, slow / 64);
         pr.set_i32(0x1fc, pct);
     }
-    overridden(c, mods, 0x3f, "no freeze word")?;
+    if mods != 0 && immunity_check(c, mods, 0x3f)? {
+        let stun = stun_override(c, mods)?;
+        if stun > 0 {
+            pr.set_i32(0x208, stun / 64);
+        }
+    }
     pr.set_i32(0x200, c.i32(data, 0x11c, "data+0x11c wave slow")?);
     pr.set_i32(0x204, c.i32(data, 0x120, "data+0x120 wave slow time")?);
     pr.set_i32(0x1c8, team);

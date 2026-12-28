@@ -1,12 +1,12 @@
 //! The rest of a live combat tick after its countdowns: group pruning, attacks, summons, boost timers and surfacing.
-//! The secondary attack is not implemented.
-use super::ability::{fixed_targeting, immunity_check};
+use super::ability::immunity_check;
 use super::attack_block::attack_block;
 use super::group_prune::group_prune;
-use super::mem::{Mem, Ptr, R, missing};
+use super::mem::{Mem, Ptr, R};
 use super::attack_range::attack_in_range;
 use super::object::{hp_0_test, modifier_lookup, movement_getter};
 use super::range::in_range;
+use super::secondary_attack::secondary;
 use super::step::{GOAL, LOCK, TARGET, set_u8};
 use super::tick_calls::TickCalls;
 
@@ -20,7 +20,7 @@ pub fn tail(c: &mut impl TickCalls, combat: Ptr, dt: i32, dtc: i32, alt: bool) -
         r = c.stage(|c| summon(c, combat, dtc));
     }
     if r.is_ok() {
-        r = c.stage(|c| secondary(c, combat));
+        r = c.stage(|c| secondary(c, combat, dtc, alt));
     }
     // its counters have no other writer in the tick: it runs past a stopped stage
     let b = c.stage(|c| boost_countdowns(c, combat));
@@ -153,16 +153,6 @@ fn end_hold(c: &mut impl TickCalls, combat: Ptr) -> R<()> {
     set_u8(c, combat, 0x282, 0, "+0x282 summon hold")?;
     c.set_i32(combat, LOCK, 0, "pick lock (summon)")?;
     c.summon_limit(combat)
-}
-
-/// Only units with fixed targeting run the secondary attack.
-fn secondary(c: &mut impl TickCalls, combat: Ptr) -> R<()> {
-    let owner = c.ptr(combat, 8, "combat+0x8 owner")?;
-    let mods = modifier_lookup(c, owner)?;
-    if mods != 0 && fixed_targeting(c, mods)? {
-        return missing("unsupported secondary attack (FixedTargeting)");
-    }
-    Ok(())
 }
 
 /// A hidden unit surfaces once it is still, free to act and has its target in reach.

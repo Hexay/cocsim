@@ -19,7 +19,8 @@ Names are the `Name` column of the game's tables (`~/.cocsim/<version>/logic/*.c
 | `troop_levels` | `{troop: level}` of the owner, needed only by Town Hall variants |
 
 A building can have `"alt_mode": true` (X-Bow aiming at air, single Inferno Tower) and a `client` object with the
-game's own fields for what has no key here, such as crafted defenses.
+game's own fields for what has no key here. A `Crafting Station` can have `"crafted": {"name", "modules": [1, 1, 1]}`:
+the crafted defense in use (`seasonal_defense_archetypes.csv`) and the levels of its three modules.
 
 ## Army
 

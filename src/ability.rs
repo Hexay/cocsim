@@ -238,6 +238,18 @@ pub fn extra_damage_target(m: &mut impl Mem, comp: Ptr) -> R<(Ptr, i32)> {
     Ok((0, 0))
 }
 
+pub fn retarget_after_hit(m: &mut impl Mem, comp: Ptr) -> R<bool> {
+    priority_flag(m, comp, 0x41, 0x3a0)
+}
+
+pub fn penetrating_range(m: &mut impl Mem, comp: Ptr) -> R<i32> {
+    priority_max(m, comp, 0x30, 0x200)
+}
+
+pub fn penetrating_radius(m: &mut impl Mem, comp: Ptr) -> R<i32> {
+    priority_max(m, comp, 0x30, 0x204)
+}
+
 pub fn hero_percent_override(m: &mut impl Mem, comp: Ptr) -> R<i32> {
     first_word(m, comp, 0x6e, 0x40c)
 }

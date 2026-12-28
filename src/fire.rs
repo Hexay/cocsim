@@ -1,5 +1,5 @@
 //! What firing an attack changes on the attacker: hit counters, aim, kill delay, ammo and pushback.
-use super::ability::{damage_radius, immunity_check, self_damage_per_hit};
+use super::ability::{damage_radius, immunity_check, retarget_after_hit, self_damage_per_hit};
 use super::ability_projectile::activation_projectile;
 use super::attack_volley::{ammo_count, burst, mods_of};
 use super::chain::chain_distance;
@@ -190,7 +190,7 @@ fn tail(c: &mut impl TickCalls, combat: Ptr, slot: u32, t: Ptr, alt: bool) -> R<
     }
     count_shot(c, combat)?;
     let retarget = if mods != 0 && immunity_check(c, mods, 0x41)? {
-        return missing("unsupported RetargetAfterHit override");
+        retarget_after_hit(c, mods)?
     } else {
         c.u8(data, 0x25c, "data+0x25c RetargetAfterHit")? != 0
     };

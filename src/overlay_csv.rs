@@ -17,6 +17,8 @@ pub struct Overlay {
     pub hero_flags: HashMap<u32, [i32; 4]>,
     /// Town Hall level of the home player.
     pub home_town_hall: Option<i32>,
+    /// Town Hall level of the attacking player, from 0, and the number of Town Hall levels.
+    pub attacker_town_hall: Option<(i32, i32)>,
     /// For each attacking hero, the DPS of each equipped item at its level.
     pub hero_gear: HashMap<u32, Vec<i32>>,
     /// The same items' main ability GlobalID and its heal on activation at that level.

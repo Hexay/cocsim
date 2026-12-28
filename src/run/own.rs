@@ -178,6 +178,7 @@ pub const SLEW_FIELDS: &[Field] = &[
 /// Logic step only (object ticks, trigger list).
 pub const BUILDING_CLOCK_FIELDS: &[Field] = &[
     f(0x160, 4, 1), // bld+0x160 timer
+    f(0x198, 4, 2), // bld+0x198 aura capacity / +0x19c count
     f(0x1a0, 4, 1), // bld+0x1a0 dead ms
 ];
 pub const CHAR_CLOCK_FIELDS: &[Field] = &[

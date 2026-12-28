@@ -1,4 +1,5 @@
 """Spell rows, with the troops a spell summons."""
+from cocsim.content import table
 from cocsim.tables.ability_ids import split_list
 from cocsim.tables.common import (
     entities,
@@ -23,7 +24,7 @@ LEVEL_COLUMNS = {
         0x118: "TroopDamagePermil", 0x120: "BuildingDamagePermil", 0x128: "ExecuteHealthPermil", 0x130: "DamagePermilMin",
         0x138: "PreferredDamagePermilMin", 0x140: "BoostTimeMS", 0x148: "SpeedBoost", 0x150: "SpeedBoost2",
         0x158: "DamageBoostPercent", 0x160: "DuplicateHousing", 0x178: "NumberOfHits", 0x188: "TimeBetweenHitsMS",
-        0x190: "JumpBoostMS", 0x198: "HousingLimit", 0x1A8: "BuildingDamageBoostPercent", 0x1B0: "ShieldProjectileSpeed",
+        0x190: "JumpBoostMS", 0x198: "HousingLimit", 0x238: "DebrisCountLimit", 0x1A8: "BuildingDamageBoostPercent", 0x1B0: "ShieldProjectileSpeed",
         0x1B8: "ShieldProjectileDamageMod", 0x1C0: "ChangeTeamTime", 0x1C8: "InvisibilityTime", 0x248: "FreezeTimeMS",
         0x250: "FreezeOuterTimeMS", 0x2B8: "ExtraHealthPermil", 0x2C0: "ExtraHealthMin", 0x2C8: "ExtraHealthMax",
         0x2D8: "AttackSpeedBoost", 0x2E8: "ImmortalTime", 0x2F0: "ShieldTime", 0x2F8: "ShieldProtectionPercent",
@@ -49,13 +50,16 @@ SCALAR_COLUMNS = {
         0x438: "GraveyardUnitHousing", 0x48C: "MasterAura", 0x498: "NoClipping", 0x10500: "HousingSpace"}),
     **typed(is_set, {
         0x218: "TargetedAgainEffect", 0x220: "DebrisProjectileFindNewTarget", 0x228: "DebrisProjectileCenterNearestBuilding",
-        0x230: "DebrisProjectileCenter", 0x280: "SpawnObstacle", 0x2E0: "PoisonIncreaseSlowly", 0x2E1: "PoisonAffectAir",
+        0x2E0: "PoisonIncreaseSlowly", 0x2E1: "PoisonAffectAir",
         0x478: "TombStone", 0x484: "Overgrowth", 0x499: "DoesNotAffectOwner"}),
     **typed(flag, {0x27D: "BoostLinkedToPoison", 0x408: "BoostDefenders"}),
     **typed(tile, {0x3E4: "MinRadius", 0x488: "TargetingRadius"}),
     **typed(or_100, {0x2A8: "PreferredTargetDamageMod", 0x2AC: "HeroDamageMultiplier"}),
-    0x210: ("TargetedProjectile", gid_of("projectiles")), 0x3F8: ("GiveSpecialAbility", gid_of("special_abilities")),
+    0x210: ("TargetedProjectile", gid_of("projectiles")), 0x230: ("DebrisProjectileCenter", gid_of("projectiles")),
+    0x3F8: ("GiveSpecialAbility", gid_of("special_abilities")),
     0x2A0: ("PreferredTarget", lambda v: 0 if not v else 2 if v == "Wall" else 1),
+    # only an obstacle that is in the way would matter to a battle
+    0x280: ("SpawnObstacle", lambda v: int(bool(v) and table("obstacles")[v][0].get("Passable") is not True)),
     # a 0 stays 0 here
     0x2B0: ("GuardianDamageMultiplier", lambda v: 100 if v in (None, "") else num(v)),
     0x3D4: ("DamageTHPercent", lambda v: max(num(v), 0) or 100)}

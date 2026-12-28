@@ -31,6 +31,10 @@ impl HitSpellCalls for BattleEnv<'_> {
         def_gid(self.m.img, data).unwrap_or(0)
     }
 
+    fn attacker_town_hall(&mut self) -> R<(i32, i32)> {
+        self.m.overlay.attacker_town_hall.map_or_else(|| missing("no attacker Town Hall"), Ok)
+    }
+
     fn spell_data(&mut self, gid: u32) -> Ptr {
         self.pdata_ptr(gid)
     }
@@ -67,6 +71,10 @@ impl HitSpellCalls for BattleEnv<'_> {
 
     fn targeted_projectile(&mut self, spell: Ptr, target: Ptr) -> R<()> {
         crate::spell_target::projectile(self, spell, target)
+    }
+
+    fn throw_debris(&mut self, spell: Ptr, damage: i32, radius: i32) -> R<()> {
+        crate::spell_debris::throw_debris(self, spell, damage, radius)
     }
 
     /// Troop summons are queued when the simulator creates units itself. Otherwise the tick stops here.

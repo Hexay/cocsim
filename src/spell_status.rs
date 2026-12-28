@@ -1,10 +1,11 @@
 //! The freeze and stun pulses of a spell.
+use super::area_hit::AreaCalls;
 use super::ability::immunity_check;
 use super::area_falloff::{curve, footprint_clamp};
 use super::area_hit::layer_ok;
 use super::grid::gather;
 use super::projectile_land::ProjCalls;
-use super::mem::{Mem, Ptr, R, missing};
+use super::mem::{Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter, modifier_lookup, movement_getter};
 use super::spell_tick::{lv, radius, scalar};
 use super::step::is_siege;
@@ -19,7 +20,7 @@ pub(super) fn prop_5f(c: &mut impl ProjCalls, obj: Ptr) -> R<bool> {
 }
 
 /// Adds a slow entry, unless the object is dashing.
-pub(super) fn apply_slow(c: &mut impl ProjCalls, obj: Ptr, ticks: i32, delay: i32, pct: i32) -> R<()> {
+pub(super) fn apply_slow(c: &mut impl AreaCalls, obj: Ptr, ticks: i32, delay: i32, pct: i32) -> R<()> {
     if c.u8(obj, 0x36, "obj+0x36 flags")? & 8 != 0 && dashing(c, obj)? {
         return Ok(());
     }
@@ -72,14 +73,13 @@ fn freeze_area(c: &mut impl ProjCalls, s: Ptr, ox: i32, oy: i32, t: i32, spread:
     // inside `Radius`.
     let min_r = scalar(c, s, 0x3e4, "SpellData+0x3e4 MinRadius")?;
     let falls = min != 0 && min != max && min_r < r;
-    if c.ptr(s, 0x1d8, "spell+0x1d8 target")? != 0 {
-        return missing("unsupported targeted freeze");
-    }
+    let target = c.ptr(s, 0x1d8, "spell+0x1d8 target")?;
     let mask = scalar(c, s, 0x40c, "SpellData+0x40c immunity mask")? as u32;
     let team = c.i32(s, 0x150, "spell+0x150 team")?;
     let (r2, min2) = (r.wrapping_mul(r) as u32, min_r.wrapping_mul(min_r) as u32);
     // Buildings with damage are matched by their footprint, everything else by centre.
-    for obj in gather(c, (cx, cy), r, false, has_damage)? {
+    let objs = if target != 0 { vec![target] } else { gather(c, (cx, cy), r, false, has_damage)? };
+    for obj in objs {
         if target_class(c, obj)? & mask != 0 {
             continue;
         }

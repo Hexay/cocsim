@@ -67,10 +67,10 @@ impl ForgetCalls for BattleEnv<'_> {
     }
 }
 
-/// Characters and traps that are gone, or replaced under another id, by the next sample.
-fn freed(s: &Step) -> Vec<Ptr> {
+/// Objects of `pools` that are gone, or replaced under another id, by the next sample.
+fn freed(s: &Step, pools: &[u8]) -> Vec<Ptr> {
     let gid = |b: &[u8]| b.get(0x30..0x34).map(|w| u32::from_le_bytes(w.try_into().unwrap()));
-    let mut v: Vec<Ptr> = s.img_t.objs.of_pools(&[0, 2])
+    let mut v: Vec<Ptr> = s.img_t.objs.of_pools(pools)
         .filter(|(a, o)| !s.t1.objs.shares(&s.img_t.objs, **a) && s.t1.objs.get(a).is_none_or(|n| gid(&n.bytes) != gid(&o.bytes)))
         .map(|(a, _)| *a).collect();
     v.sort_unstable();
@@ -81,7 +81,11 @@ fn freed(s: &Step) -> Vec<Ptr> {
 #[allow(clippy::too_many_arguments)]
 pub fn forget_freed(s: &Step, list: &[Entry], img: &mut Image, heap: &mut PassHeap, tally: &mut Tally,
                     cands: &mut HashMap<Ptr, Vec<Ptr>>, chains: &mut HashMap<Ptr, Vec<Chain>>) {
-    let gone = freed(s);
+    let spells = freed(s, &[LOGIC_SPELL]);
+    if !spells.is_empty() {
+        shots_forget(s, &spells, img, heap, tally);
+    }
+    let gone = freed(s, &[0, 2]);
     for &obj in &gone {
         cands.remove(&obj);
     }
@@ -116,6 +120,21 @@ pub fn forget_freed(s: &Step, list: &[Entry], img: &mut Image, heap: &mut PassHe
         heap.land(img, stores);
     }
     objects_forget(s, &gone, img, heap, tally);
+}
+
+/// The shots of ended spells lose their source.
+fn shots_forget(s: &Step, spells: &[Ptr], img: &mut Image, heap: &mut PassHeap, tally: &mut Tally) {
+    let shots: Vec<Ptr> = img.objs.of_pools(&[1]).map(|(a, _)| *a).collect();
+    let mut env = BattleEnv::new(Memory::new(img, s.overlay, None));
+    let lent = heap.lend(&mut env.m.writes);
+    for (&shot, &spell) in shots.iter().flat_map(|p| spells.iter().map(move |g| (p, g))) {
+        if let Err(m) = env.attempt(|env| projectile_removed(env, shot, spell)) {
+            tally.tick(&format!("object forget stopped: {}", m.0));
+        }
+    }
+    let stores = heap.take_back(&mut env.m.writes, lent);
+    drop(env);
+    heap.land(img, stores);
 }
 
 /// Other cleanup when an object is removed. A dead character leaves its summon lists on its first dead tick, but a

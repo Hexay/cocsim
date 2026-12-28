@@ -12,7 +12,8 @@ from cocsim.replay.commands import (
     UNIT_ABILITY,
     tick,
 )
-from cocsim.replay.layout import active_layout
+from cocsim.replay.layout import active_layout, layout_index
+from cocsim.replay.stations import crafted_fields
 
 SUB_MS = 16
 LAST = 1 << 30     # "order" of a row without one
@@ -102,6 +103,9 @@ def _level(base):
              for i, h in enumerate(base.get("heroes") or [])]
     kind = base.get("match_type", WAR)
     level = {"war": kind != REGULAR, "matchType": kind, "heroFlags": flags, **(base.get("client") or {})}
+    for o, r in zip(blds, base["buildings"]):
+        if "crafted" in r:
+            o.update(crafted_fields(r["crafted"]["name"], r["crafted"]["modules"], layout_index(level)))
     if kind == REGULAR:
         return {**level, "buildings": blds, "traps": traps}, None
     level.update(buildings=[b for b in blds if b["data"] not in hidden], traps=[t for t in traps if t["id"] in shown])

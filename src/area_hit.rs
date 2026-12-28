@@ -6,9 +6,10 @@ use super::bucket::{BucketCalls, prefer_helper};
 use super::grid::{Since, gather};
 use super::hit::{HP, HitCalls, heal_blocked, hit};
 use super::quake::prefers;
+use super::spell_status::apply_slow;
 use super::squad_defer::Squads;
 use super::step::is_siege;
-use super::mem::{Ptr, R, missing};
+use super::mem::{Ptr, R};
 use super::mover::atan2deg;
 use super::object::{combat_getter, hitpoint_getter, modifier_lookup, movement_getter};
 use super::strike::multipliers;
@@ -216,7 +217,12 @@ pub(super) fn damage_hit(c: &mut impl AreaCalls, a: &Area, obj: Ptr, hp: Ptr, mo
         reflects_damage(c, vc, a.src, d)?;
     }
     if a.slow > 0 {
-        return missing("unsupported area slow");
+        // One full stop for each of the two components.
+        for part in [vc, mov] {
+            if part != 0 {
+                apply_slow(c, obj, a.slow / 64, 0, 100)?;
+            }
+        }
     }
     // p17 `effect`: vt+0x1d8 on the view +0x10 (render)
     let level = c.ptr(obj, 8, "obj+0x8 level")?;

@@ -48,7 +48,7 @@ impl Tables {
         }
         let mut cmds = commands(&input["commands"]);
         let raid = self.overlay.clone().with_hero_flags(&input["flags"]).with_hero_gear(&input["gear"])
-            .with_weapons(&input["weapons"]).with_home_troops(doc);
+            .with_weapons(&input["weapons"]).with_avatars(doc);
         let overlay = Overlay { kits: cmds.kits.clone(), ..raid };
         let statics = OwnStatics::new(&self.statics, &overlay);
         let served = Some(&input["stations"]).filter(|s| s.is_object());

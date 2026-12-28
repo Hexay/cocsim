@@ -25,6 +25,20 @@ def _crafted(station, name):
             *[(modules[m][0]["SpecialAbility"], lv) for m, lv in zip(names, levels)]]
 
 
+def crafted_fields(name, levels, layout):
+    """A Crafting Station's own keys with the crafted defense `name` in use, its three modules at `levels` (from 1)."""
+    archetypes, ids = content.table("seasonal_defense_archetypes"), content.ids("seasonal_defense_modules")
+    season = next((s for s, rows in content.table("seasonal_defense").items() if name in [r["Archetypes"] for r in rows]), None)
+    if season is None:
+        raise ValueError("%s is not a crafted defense" % name)
+    modules = archetypes[name][0]["Modules"].split(";")
+    if len(levels) != len(modules):
+        raise ValueError("%s has %d modules" % (name, len(modules)))
+    return {"m_pSeasonalDefenseData": content.ids("seasonal_defense")[season],
+            "m_currentArchetype_%d" % layout: content.ids("special_abilities")[archetypes[name][0]["SpecialAbility"]],
+            "m_archetypes": [{"m_modules": [{"slot": {"id": ids[m], "cnt": lv - 1}} for m, lv in zip(modules, levels)]}]}
+
+
 class _Abilities:
     """Entries of the ability lists, and the data they point at."""
 

@@ -40,9 +40,8 @@ pub fn deactivate(c: &mut impl AbilityCalls, ab: Ptr) -> R<()> {
     if c.ptr(ab, 0x138, "ability+0x138 recall list")? != 0 {
         c.recall_shut(ab)?;
     }
-    // Removing an aura from a building is not handled, as no supported cast gives a building one.
     let sp = c.ptr(ab, 0x28, "ability+0x28 aura spell")?;
-    if sp != 0 && c.get_type(owner)? == 1 {
+    if sp != 0 {
         gear_auras::remove(c, owner, sp)?;
     }
     c.write(ab + 0x28, 8, 0, "ability+0x28")?;

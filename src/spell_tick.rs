@@ -4,6 +4,7 @@ use super::area_hit::{Area, area_hit};
 use super::mem::{Ptr, R, missing};
 use super::projectile_land::ProjCalls;
 use super::quake::quake;
+use super::spell_debris::throws_debris;
 use super::spell_deploy::{chain, sync};
 use super::spell_gates::effect_gates;
 use super::spell_status::{freeze, invisibility, stun};
@@ -156,7 +157,9 @@ fn charge(c: &mut impl ProjCalls, s: Ptr) -> R<()> {
 fn pulse(c: &mut impl ProjCalls, s: Ptr, team: i32, ox: i32, oy: i32) -> R<()> {
     let mut dmg = lv(c, s, 0x108, "SpellData+0x108 Damage")?;
     if dmg != 0 && scalar(c, s, 0x350, "SpellData+0x350 ScaleByTH")? != 0 {
-        return missing("unsupported ScaleByTH damage");
+        let (th, levels) = c.attacker_town_hall()?;
+        let pct = th.wrapping_mul(700) / (levels - 1).max(1) / 10 + 30;
+        dmg = (pct.wrapping_mul(dmg) / 100).max(1);
     }
     let boost = c.i32(s, 0x1bc, "spell+0x1bc damage boost")?;
     if boost != 0 {
@@ -183,11 +186,8 @@ fn pulse(c: &mut impl ProjCalls, s: Ptr, team: i32, ox: i32, oy: i32) -> R<()> {
     if boost != 0 {
         min = (boost.wrapping_mul(min) / 100).wrapping_add(min);
     }
-    let debris = ["DebrisProjectileCenter", "DebrisProjectileFindNewTarget", "DebrisProjectileCenterNearestBuilding"];
-    for (off, name) in [0x230, 0x220, 0x228].into_iter().zip(debris) {
-        if scalar(c, s, off, name)? != 0 {
-            return missing("unsupported spell projectile launches");
-        }
+    if throws_debris(c, s)? {
+        return c.throw_debris(s, dmg, r);
     }
     let min_r = scalar(c, s, 0x3e4, "SpellData+0x3e4 MinRadius")?;
     let falloff = min != 0 && min != dmg && min_r < r;

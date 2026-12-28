@@ -1,8 +1,11 @@
-//! A character's list of gear aura spells: adding, removing and clearing them when it dies.
+//! The aura spells a character or building carries: adding, removing and clearing them when it dies.
 use super::mem::{Mem, Ptr, R, missing};
 use super::object::modifier_lookup;
 
-const COUNT: u64 = 0x1c4;
+/// Offsets of the list's entries, capacity and count.
+fn list(c: &mut impl Mem, owner: Ptr) -> R<(u64, u64, u64)> {
+    Ok(if c.get_type(owner)? == 0 { (0x190, 0x198, 0x19c) } else { (0x1b8, 0x1c0, 0x1c4) })
+}
 
 /// Falls back to the abilities' aura spells, in ability order, when the list itself is unavailable and their number
 /// matches its count.
@@ -13,11 +16,12 @@ pub fn gear_auras(c: &mut impl Mem, ch: Ptr) -> R<Vec<Ptr>> {
 /// `gear_auras` where `pending(ability)` names a cast of this sub-step whose spell is not built yet: the client
 /// appended it at the cast, so it counts as a member, read as 0.
 pub fn members<C: Mem>(c: &mut C, ch: Ptr, pending: impl Fn(&mut C, Ptr) -> bool) -> R<Vec<Ptr>> {
-    let n = c.i32(ch, COUNT, "char+0x1c4 gear aura count")?;
+    let (entries, _, count) = list(c, ch)?;
+    let n = c.i32(ch, count, "carried aura count")?;
     if n < 1 {
         return Ok(Vec::new());
     }
-    match c.ptr_list(ch, 0x1b8, COUNT, "char+0x1b8 gear auras") {
+    match c.ptr_list(ch, entries, count, "carried auras") {
         Ok(l) => Ok(l),
         Err(e) => {
             let mut l = Vec::new();
@@ -45,14 +49,15 @@ fn abilities(c: &mut impl Mem, ch: Ptr) -> R<Vec<Ptr>> {
 
 /// vt+0x1e0's append: count + 1, capacity grown to max(2·n, 5) when full.
 pub fn push(c: &mut impl Mem, owner: Ptr) -> R<()> {
-    let n = c.i32(owner, COUNT, "char+0x1c4 gear aura count")?;
-    if n == c.i32(owner, 0x1c0, "char+0x1c0 gear aura capacity")? {
+    let (_, capacity, count) = list(c, owner)?;
+    let n = c.i32(owner, count, "carried aura count")?;
+    if n == c.i32(owner, capacity, "carried aura capacity")? {
         let grown = if n.wrapping_mul(2) != 0 { n.wrapping_mul(2) } else { 5 };
         if n < grown {
-            c.set_i32(owner, 0x1c0, grown, "char+0x1c0 gear aura capacity")?;
+            c.set_i32(owner, capacity, grown, "carried aura capacity")?;
         }
     }
-    c.set_i32(owner, COUNT, n.wrapping_add(1), "char+0x1c4 gear aura count")
+    c.set_i32(owner, count, n.wrapping_add(1), "carried aura count")
 }
 
 /// Removing a spell that is not in the list changes nothing.
@@ -60,22 +65,30 @@ pub fn remove(c: &mut impl Mem, ch: Ptr, spell: Ptr) -> R<()> {
     if !gear_auras(c, ch)?.contains(&spell) {
         return Ok(());
     }
-    let n = c.i32(ch, COUNT, "char+0x1c4 gear aura count")?;
-    c.set_i32(ch, COUNT, n - 1, "char+0x1c4 gear aura count")
+    let (_, _, count) = list(c, ch)?;
+    let n = c.i32(ch, count, "carried aura count")?;
+    c.set_i32(ch, count, n - 1, "carried aura count")
+}
+
+/// Removes every aura of the list.
+pub fn clear(c: &mut impl Mem, owner: Ptr) -> R<()> {
+    let auras = gear_auras(c, owner)?;
+    if auras.is_empty() {
+        return Ok(());
+    }
+    let abs = abilities(c, owner)?;
+    for sp in auras {
+        for &ab in &abs {
+            drop_spell(c, ab, sp)?;
+        }
+    }
+    let (_, _, count) = list(c, owner)?;
+    c.set_i32(owner, count, 0, "carried aura count")
 }
 
 /// Removes every gear aura, then the troop aura and any second aura that is due to end.
 pub fn teardown(c: &mut impl Mem, ch: Ptr) -> R<()> {
-    let list = gear_auras(c, ch)?;
-    if !list.is_empty() {
-        let abs = abilities(c, ch)?;
-        for sp in list {
-            for &ab in &abs {
-                drop_spell(c, ab, sp)?;
-            }
-        }
-        c.set_i32(ch, COUNT, 0, "char+0x1c4 gear aura count")?;
-    }
+    clear(c, ch)?;
     if c.ptr(ch, 0x1b0, "char+0x1b0 aura")? != 0 {
         c.write(ch + 0x1b0, 8, 0, "char+0x1b0 aura")?;
     }

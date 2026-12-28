@@ -1,5 +1,5 @@
 //! Aiming for a fired attack: which projectile is used, where each shot goes and how far piercing shots reach.
-use super::ability::immunity_check;
+use super::ability::{immunity_check, penetrating_range};
 use super::ability_projectile::ability_projectile;
 use super::gather_key::len2;
 use super::idle_walk::logic_rand;
@@ -155,7 +155,13 @@ pub fn shot_aim(c: &mut impl TickCalls, combat: Ptr, t: Ptr, p: Projectile, shot
 /// How far a piercing or wave shot reaches.
 pub fn reach(c: &mut impl Mem, combat: Ptr, pen: bool) -> R<i32> {
     let data = c.ptr(combat, 0x18, "combat+0x18 data")?;
-    let extra = if pen { return missing("unsupported penetrating range override") } else { c.i32(data, 0x1c8, "data+0x1c8 PenetratingExtraRange")? };
+    let extra = if pen {
+        let owner = c.ptr(combat, 8, "combat+0x8 owner")?;
+        let mods = modifier_lookup(c, owner)?;
+        penetrating_range(c, mods)?
+    } else {
+        c.i32(data, 0x1c8, "data+0x1c8 PenetratingExtraRange")?
+    };
     Ok(attack_range(c, combat, None, false)?.wrapping_add(0x100).wrapping_add(extra))
 }
 

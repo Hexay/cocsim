@@ -232,7 +232,9 @@ fn target_layer(c: &mut impl Mem, p: &mut Proj) -> R<bool> {
 
 /// Shooter combat data +0xd6 (both layers).
 fn shooter_both(c: &mut impl Mem, p: &Proj) -> R<bool> {
-    let sc = combat_getter(c, p.ptr(SHOOTER))?;
+    // A spell's shot is aimed before it has a shooter.
+    let shooter = p.ptr(SHOOTER);
+    let sc = if shooter != 0 { combat_getter(c, shooter)? } else { 0 };
     if sc == 0 {
         return Ok(false);
     }

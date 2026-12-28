@@ -186,7 +186,7 @@ impl InsertCalls for BattleEnv<'_> {
     fn pet_key(&mut self, flies: bool, cand: Ptr, master: Ptr) -> R<i32> { master_d2(self, flies, cand, master) }
     fn first_projectile_pulls(&mut self, _: Ptr, alt: bool) -> R<bool> { projectile_pulls(&self.m, alt) }
     fn pull_slot(&mut self, cand: Ptr) -> R<bool> {
-        if self.get_type(cand)? == 0 { Ok(false) } else { unsupported("character vt+0xd8") }
+        if self.get_type(cand)? == 0 { Ok(false) } else { crate::step::is_siege(self, cand) }
     }
     fn ability_projectile_pulls(&mut self, mods: Ptr) -> R<bool> {
         Ok(ability_projectile(self, mods, 0)?.is_some_and(|p| p.pull))

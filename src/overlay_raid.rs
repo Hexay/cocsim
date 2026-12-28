@@ -2,6 +2,9 @@
 use super::memory::Overlay;
 use serde_json::Value;
 
+/// GlobalID of the first Town Hall level.
+const TOWN_HALL: u32 = 14_000_000;
+
 fn ints(r: &Value) -> Vec<i64> {
     r.as_array().into_iter().flatten().map(|x| x.as_i64().unwrap_or(0)).collect()
 }
@@ -33,8 +36,10 @@ impl Overlay {
         self
     }
 
-    /// Adds the home avatar's troop levels of a replay document.
-    pub fn with_home_troops(mut self, replay: &Value) -> Overlay {
+    /// Adds what the replay document says of the avatars: the attacker's Town Hall and the home troop levels.
+    pub fn with_avatars(mut self, replay: &Value) -> Overlay {
+        let count = (0..).take_while(|i| self.bdata.contains_key(&(TOWN_HALL + i))).count() as i32;
+        self.attacker_town_hall = replay["attacker"]["town_hall_lvl"].as_i64().map(|t| (t as i32, count));
         let levels = replay["defender"]["unit_upgrades"].as_array().into_iter().flatten();
         self.home_troops = levels.filter_map(|u| Some((u["id"].as_u64()? as u32, u["cnt"].as_i64()? as i32))).collect();
         self

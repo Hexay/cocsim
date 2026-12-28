@@ -91,7 +91,7 @@ fn turret_offset(c: &mut impl Mem, b: Ptr, combat: Ptr) -> R<i32> {
 }
 
 /// `TurnSpeed`, or the ability override.
-fn turn_speed(c: &mut impl Mem, b: Ptr) -> R<i32> {
+pub fn turn_speed(c: &mut impl Mem, b: Ptr) -> R<i32> {
     let mods = modifier_lookup(c, b)?;
     if mods != 0 && immunity_check(c, mods, 0x4c)? {
         return ability_turn_speed(c, mods);

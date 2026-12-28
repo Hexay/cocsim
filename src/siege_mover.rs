@@ -1,9 +1,10 @@
 //! The straight-order movement of the Wall Wrecker and Log Launcher: trace a line toward the goal up to the first
 //! building in the way, path to that point, and attack the building if the path has no walls.
-use super::mem::{Ptr, R, missing};
+use super::mem::{Ptr, R};
 use super::object::hp_0_test;
 use super::path_plan::{PlanCalls, pathfinder_flags};
 use super::step::is_siege;
+use super::target_tests::is_wall;
 
 /// Trace step along the major axis, 1/512 tile.
 const STEP: i32 = 0x20;
@@ -44,22 +45,31 @@ fn line_trace(c: &mut impl PlanCalls, from: (i32, i32), to: (i32, i32), walls: b
     if n <= 0 {
         return Ok((0, to));
     }
-    if walls {
-        return missing("unsupported wall branch (non-siege straight mover, building vt+0xc8)");
-    }
     let (w, h) = c.map_tiles()?;
     let (mut x, mut y) = (from.0.wrapping_add(sx), from.1.wrapping_add(sy));
     let mut last = (-1, -1);
+    // the first wall of an unbroken row under a Jump spell, and the point before it
+    let mut row: Option<(Ptr, (i32, i32))> = None;
     for _ in 0..n {
         let t = (x >> 9, y >> 9);
         if t != last {
             last = t;
             if t.0 < w && (x | y) >> 9 >= 0 && t.1 < h && c.tile_mask(t.0, t.1)? & 0xf != 0 {
+                let before = (x.wrapping_sub(sx), y.wrapping_sub(sy));
                 for o in c.tile_list(t.0, t.1)? {
-                    if c.get_type(o)? == 0 && hp_0_test(c, o)? {
-                        return Ok((o, (x.wrapping_sub(sx), y.wrapping_sub(sy))));
+                    if c.get_type(o)? != 0 || !hp_0_test(c, o)? {
+                        continue;
                     }
+                    if walls && is_wall(c, o)? && c.i32(o, 0x120, "wall+0x120 jumped")? > 0 {
+                        row.get_or_insert((o, before));
+                        continue;
+                    }
+                    let Some(first) = row else { return Ok((o, before)) };
+                    let open = c.tile_mask(t.0, t.1)? >> ((x >> 8 & 1) + (y >> 8 & 1) * 2) & 1 == 0;
+                    return Ok(if open { (o, (x, y)) } else { first });
                 }
+            } else {
+                row = None;
             }
         }
         x = x.wrapping_add(sx);

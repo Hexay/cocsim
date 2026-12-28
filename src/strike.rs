@@ -9,6 +9,7 @@ use super::reflect::reflects_damage;
 use super::range::level_index;
 use super::hit::{HitCalls, hit};
 use super::hit_poison::ability_on_hit;
+use super::leap::blast_push;
 use super::projectile_land::ProjCalls;
 use super::bucket::prefer_helper;
 use super::mem::{Mem, Ptr, R, missing};
@@ -269,8 +270,12 @@ pub fn strike(c: &mut impl ProjCalls, combat: Ptr, t: Ptr) -> R<()> {
     if c.u8(data, 0x106, "data+0x106")? != 0 {
         return missing("unsupported hit stun (hp+0x118)");
     }
-    if c.i32(data, 0xe0, "data+0xe0 pushback")? > 0 {
-        return missing("unsupported hit pushback");
+    let push = c.i32(data, 0xe0, "data+0xe0 pushback")?;
+    if push > 0 {
+        let at = (x(c, owner)?, y(c, owner)?);
+        let time = c.i32(data, 0xe4, "data+0xe4 PushbackTime")?;
+        let limit = c.i32(data, 0xe8, "data+0xe8 PushbackHousingLimit")?;
+        blast_push(c, t, at, push, time, limit)?;
     }
     Ok(())
 }

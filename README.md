@@ -47,11 +47,12 @@ The goal is the same battle as the game, step for step. All 92 war battles recor
 to 19, play the same from the first step to the last: every unit's and building's position and health, the end time, the
 stars and the percentage. They were recorded on content 19.32.12 to 19.32.26.
 
-A battle that needs something cocsim cannot play raises `cocsim.Unsupported` instead of returning a guess. Known gaps:
+A battle that needs something cocsim cannot play raises `cocsim.Unsupported` instead of returning a guess.
+[`tests/test_coverage.py`](tests/test_coverage.py) plays one battle with each troop, spell, equipment, pet, defense and
+trap of the game's tables. Known limits:
 
-- Event troops, spells and traps, and crafted defenses of past seasons, are not supported.
-- Some rarely seen troops, squads, equipment and guardian levels are implemented but were never compared with a recorded
-  battle.
+- Event items, crafted defenses of past seasons and some rarely seen troops, squads, equipment and guardian levels are
+  implemented but were never compared with a recorded battle.
 - Only the home village is simulated.
 
 ## Development

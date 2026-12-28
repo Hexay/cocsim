@@ -89,7 +89,8 @@ pub fn building_clocks(c: &mut impl ProjCalls, b: Ptr) -> R<()> {
     }
     let v = c.i32(b, 0x1a0, "bld+0x1a0 dead ms")?;
     c.set_i32(b, 0x1a0, v.wrapping_add(64), "bld+0x1a0 dead ms")?;
-    death_blast(c, b, v)
+    death_blast(c, b, v)?;
+    gear_auras::clear(c, b)
 }
 
 /// Advances a character's age and waits while alive, or its death timer and death damage once dead.

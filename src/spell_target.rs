@@ -1,6 +1,6 @@
 //! Targeted spells such as Revive: the first update picks a target and throws a projectile at it, and the pulse raises
 //! a dead hero.
-use super::grid::characters as gather;
+use super::grid::{buildings, characters};
 use super::ability_arrow::ArrowCalls;
 use super::area_hit::targetable;
 use super::fire_aim::Projectile;
@@ -11,7 +11,7 @@ use super::object::{combat_getter, hitpoint_getter, hp_0_test, movement_getter};
 use super::override_end::override_end;
 use super::projectile_land::ProjCalls;
 use super::shot::pdata;
-use super::shot_object::{PData, aim_track, construct, launch};
+use super::shot_object::{PData, Proj, aim_track, construct, launch};
 use super::spell_tick::{lv, scalar};
 use super::target_tests::{disabled, is_hero};
 use super::trap_tick::snap_passable;
@@ -26,13 +26,12 @@ pub fn first_update(c: &mut impl ProjCalls, s: Ptr) -> R<()> {
     if revive && c.i32(s, 0x1e0, "spell+0x1e0 preset target")? != -1 {
         return missing("unsupported preset target +0x1e0");
     }
-    if defenders {
-        return missing("unsupported BoostDefenders gather (mode 1)");
-    }
     let at = (c.i32(s, 0x20, "spell+0x20 x")?, c.i32(s, 0x24, "spell+0x24 y")?);
     let skip_team = defenders as i32 ^ 1;
     let (mut best, mut pick) = (r.wrapping_mul(r), 0);
-    for o in gather(c, at, r)? {
+    let mut near = if defenders { buildings(c, at, r, true)? } else { Vec::new() };
+    near.extend(characters(c, at, r)?);
+    for o in near {
         if !is_hero(c, o)? && c.get_type(o)? != 0 || !targetable(c, o)? || revive == hp_0_test(c, o)? {
             continue;
         }
@@ -70,6 +69,18 @@ pub fn projectile(c: &mut (impl ArrowCalls + ProjCalls), s: Ptr, t: Ptr) -> R<()
     let gid = scalar(c, s, 0x210, "SpellData+0x210 TargetedProjectile")? as u32;
     let pd = pdata(c, &Projectile { tracks: true, spread: 0, pull: false, gid, drawn: (0, 0) })?;
     let mut pr = construct(c, &pd, s)?;
+    hit_overrides(c, s, &mut pr)?;
+    let (sx, sy) = (c.i32(s, 0x20, "spell+0x20 x")?, c.i32(s, 0x24, "spell+0x24 y")?);
+    launch(c, &mut pr, &pd, s, sx, sy)?;
+    let aim = PData { random_hit: false, ..pd };
+    let to = (x(c, t)?, y(c, t)?);
+    aim_track(c, &mut pr, &aim, to, 0, t)?;
+    c.add_projectile(pr);
+    Ok(())
+}
+
+/// The HitSpell and level a spell passes on to its projectiles.
+pub(super) fn hit_overrides(c: &mut impl ProjCalls, s: Ptr, pr: &mut Proj) -> R<()> {
     let hit = c.ptr(s, 0x1f8, "spell+0x1f8 HitSpell override")?;
     if hit != 0 {
         pr.set_ptr(0x1a0, hit);
@@ -78,12 +89,6 @@ pub fn projectile(c: &mut (impl ArrowCalls + ProjCalls), s: Ptr, t: Ptr) -> R<()
     if c.u8(s, 0x204, "spell+0x204 HitSpell level set").unwrap_or(0) != 0 {
         pr.set_i32(0x1a8, c.i32(s, 0x200, "spell+0x200 HitSpell level")?);
     }
-    let (sx, sy) = (c.i32(s, 0x20, "spell+0x20 x")?, c.i32(s, 0x24, "spell+0x24 y")?);
-    launch(c, &mut pr, &pd, s, sx, sy)?;
-    let aim = PData { random_hit: false, ..pd };
-    let to = (x(c, t)?, y(c, t)?);
-    aim_track(c, &mut pr, &aim, to, 0, t)?;
-    c.add_projectile(pr);
     Ok(())
 }
 

@@ -25,6 +25,9 @@ COLUMNS = {
 HIT_SPELL_COLUMNS = {0xA8: ("HitSpellLevel", minus_1), 0x95: ("HitSpellInheritAffectType", flag),
                      0x96: ("HitSpellEffectAtAirTargetHeight", flag)}
 
+# ScaleDamageByDistance: one value per step; + 0xC: their count
+SCALE_STEPS = {0xF0: "ScaleDamageByDistanceTimePercents", 0x100: "ScaleDamageByDistanceScalePercents"}
+
 # A shooter's lists, entry k of `Projectile`; those of its second column are 0x100 further on.
 LIST = 0x10100          # + 4k: present, tracks its target, TargetPosRandomRadius, PullTarget; + 0xF0: the count
 LIST_GIDS = 0x10600     # + k: the projectile's id
@@ -42,6 +45,9 @@ def level_rows():
         row[0xDC] = radius
         row[0xE0] = num(first.get("RetargetTimer")) if radius >= 1 else 0
         out[gid] = {off: [v] for off, v in row.items()}
+        for off, col in SCALE_STEPS.items():
+            steps = [num(s) for s in split_list(first.get(col))]
+            out[gid].update({off: steps or [0], off + 0xC: [len(steps)]})
     return out
 
 

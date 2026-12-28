@@ -43,9 +43,6 @@ pub fn aura_spell(c: &mut impl ArrowCalls, ab: Ptr) -> R<()> {
     if sp != 0 {
         return boost.map_or(Ok(()), |v| c.set_i32(sp, 0x1bc, v, "spell+0x1bc boost"));
     }
-    if c.get_type(owner)? != 1 {
-        return missing("unsupported aura of a non-character owner (vt+0x1e0)");
-    }
     let data = c.ptr(d, 0x148, "ability data+0x148 AuraSpell")?;
     if data == 0 {
         return Ok(());
@@ -55,7 +52,11 @@ pub fn aura_spell(c: &mut impl ArrowCalls, ab: Ptr) -> R<()> {
     gear_auras::push(c, owner)?;
     words.extend(team_flip(c, ab, d)?);
     words.extend(boost.map(|v| (0x1bc, 4, v as u32 as u64)));
-    let at = (c.i32(owner, 0x20, "char+0x20 x")?, c.i32(owner, 0x24, "char+0x24 y")?);
+    let at = if c.get_type(owner)? == 1 {
+        (c.i32(owner, 0x20, "char+0x20 x")?, c.i32(owner, 0x24, "char+0x24 y")?)
+    } else {
+        (x(c, owner)?, y(c, owner)?)
+    };
     let cast = cast_at(c, owner, data, lvl, at, words, After::AuraSlot(ab))?;
     c.cast_hit_spell(cast)
 }

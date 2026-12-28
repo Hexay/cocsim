@@ -31,7 +31,8 @@ pub fn effect_gates(c: &mut impl ProjCalls, s: Ptr, team: i32, ox: i32, oy: i32)
     }
     if scalar(c, s, 0x3d8, "SpellData+0x3d8 ShrinkReduceSpeedRatio")? != 0
         || scalar(c, s, 0x3dc, "SpellData+0x3dc ShrinkHitpointsRatio")? != 0 {
-        return missing("unsupported shrink");
+        let at = (c.i32(s, 0x20, "spell+0x20 x")?.wrapping_add(ox), c.i32(s, 0x24, "spell+0x24 y")?.wrapping_add(oy));
+        super::spell_shrink::shrink(c, s, at)?;
     }
     if set(c, 0x1a8, "SpellData+0x1a8 BuildingDamageBoostPercent")? {
         building_boost(c, s, team, ox, oy)?;
@@ -45,7 +46,7 @@ pub fn effect_gates(c: &mut impl ProjCalls, s: Ptr, team: i32, ox: i32, oy: i32)
         c.summon_troops(Summon { spell: s, x, y, kind: Kind::Carried })?;
     }
     if scalar(c, s, 0x280, "SpellData+0x280 SpawnObstacle")? != 0 {
-        return missing("unsupported SpawnObstacle");
+        return missing("unsupported SpawnObstacle in the way");
     }
     if set(c, 0x2b8, "SpellData+0x2b8 ExtraHealthPermil")? {
         super::extra_health::extra_health(c, s, ox, oy)?;

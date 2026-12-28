@@ -26,6 +26,28 @@ pub(super) const WAVE: u64 = 0x20c;
 pub trait ProjCalls: TickCalls + AreaCalls + HitSpellCalls + ShotCalls {}
 impl<T: TickCalls + AreaCalls + HitSpellCalls + ShotCalls> ProjCalls for T {}
 
+/// The damage percent at the share of `MaxTravelTime` flown, interpolated between the table's steps.
+fn flight_percent(c: &mut impl ProjCalls, p: Ptr, def: Ptr) -> R<i32> {
+    let n = c.level_word(def, 0xfc, 0, "ProjectileData+0xfc time percent count")? as i32;
+    if n < 2 || n != c.level_word(def, 0x10c, 0, "ProjectileData+0x10c scale percent count")? as i32 {
+        return Ok(100);
+    }
+    let max = c.i32(def, 0xb4, "ProjectileData+0xb4 MaxTravelTime")?;
+    let at = (c.i32(p, 0x240, "proj+0x240 age")?.wrapping_mul(100) / max).clamp(0, 100);
+    let mut step = None;
+    for i in 0..n - 1 {
+        let end = c.level_word(def, 0xf0, i + 1, "ProjectileData+0xf0 time percent")? as i32;
+        if end >= at && step.is_none_or(|(_, e)| end < e) {
+            step = Some((i, end));
+        }
+    }
+    let Some((i, end)) = step else { return Ok(100) };
+    let start = c.level_word(def, 0xf0, i, "ProjectileData+0xf0 time percent")? as i32;
+    let a = c.level_word(def, 0x100, i, "ProjectileData+0x100 scale percent")? as i32;
+    let b = c.level_word(def, 0x100, i + 1, "ProjectileData+0x100 scale percent")? as i32;
+    Ok(((b - a).wrapping_mul(at - start) / (end - start).max(1) + a).clamp(0, 100))
+}
+
 /// Returns -1 without smooth damage, 0 without a hit spell, else that spell's damage raised by `boost` percent.
 fn smooth_floor(c: &mut impl ProjCalls, def: Ptr, boost: i32) -> R<i32> {
     if c.u8(def, 0x97, "ProjectileData+0x97 SmoothDamage")? == 0 {
@@ -223,7 +245,7 @@ pub(crate) fn unit_impact(c: &mut impl ProjCalls, p: Ptr, t: Ptr, dmg: i32) -> R
     }
     let def = c.ptr(p, 0x18, "proj+0x18 data")?;
     if c.i32(def, 0xb4, "ProjectileData+0xb4 MaxTravelTime")? != 0 && c.u8(def, 0xe8, "ProjectileData+0xe8 ScaleDamageByDistance")? != 0 {
-        return missing("unsupported ScaleDamageByDistance");
+        dmg = flight_percent(c, p, def)?.wrapping_mul(dmg) / 100;
     }
     let src = c.ptr(p, 0x158, "proj+0x158 source")?;
     if src != 0 && c.get_type(src)? == 4 {

@@ -1,13 +1,9 @@
-"""Everything of the home village, attacking and defending, one battle each: it must play, or be on the list of known gaps
-and raise `Unsupported`."""
+"""Everything of the home village, attacking and defending, one battle each: none may raise `Unsupported`."""
 import copy
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from cocsim import Unsupported, content
-
-KNOWN_GAPS = {"ShrinkTrap_SinglePlayer", "ShrinkTrap", "SantaTrap", "KANE", "Santas Surprise", "Birthday2017",
-              "Yellow Card", "Debris Explosion 2"}
 
 
 def _battle(scenario, army, plan):
@@ -89,6 +85,13 @@ def _buildings(scenario):
         yield name, _defended(scenario, buildings=[{"name": name, "level": len(rows), "x": 9, "y": 21}])
 
 
+def _crafted(scenario):
+    modules, archetypes = content.table("seasonal_defense_modules"), content.table("seasonal_defense_archetypes")
+    for name in [r["Archetypes"] for season in content.table("seasonal_defense").values() for r in season]:
+        crafted = {"name": name, "modules": [len(modules[m]) for m in archetypes[name][0]["Modules"].split(";")]}
+        yield name, _defended(scenario, buildings=[{"name": "Crafting Station", "level": 1, "x": 9, "y": 21, "crafted": crafted}])
+
+
 def _traps(scenario, event=False):
     for name, rows in content.table("traps").items():
         if not name.startswith("BB ") and _available(rows[0], event):
@@ -113,9 +116,9 @@ def _events(scenario):
         yield from items(scenario, event=True)
 
 
-@pytest.mark.parametrize("battles", [_troops, _spells, _gear, _pets, _buildings, _traps, _defending_heroes,
+@pytest.mark.parametrize("battles", [_troops, _spells, _gear, _pets, _buildings, _crafted, _traps, _defending_heroes,
                                      _defending_castle, _events])
-def test_everything_plays_or_is_a_known_gap(simulator, scenario, battles):
+def test_everything_plays(simulator, scenario, battles):
     with content.using(simulator.version):
         rows = list(battles(scenario))
 
@@ -129,4 +132,4 @@ def test_everything_plays_or_is_a_known_gap(simulator, scenario, battles):
         failed = dict(filter(None, pool.map(play, rows)))
     names = {name for name, _ in rows}
     assert names, "the tables list nothing"
-    assert set(failed) == KNOWN_GAPS & names, failed
+    assert not failed

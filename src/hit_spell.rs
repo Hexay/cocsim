@@ -67,6 +67,8 @@ pub trait HitSpellCalls {
     fn poison_spell_gid(&mut self, ab: Ptr) -> R<u32>;
     /// A spell data column looked up by id, for spell data not otherwise loaded.
     fn spell_column(&mut self, gid: u32, off: u64, level: i32, what: &str) -> R<i32>;
+    /// Town Hall level of the attacking player, from 0, and the number of Town Hall levels.
+    fn attacker_town_hall(&mut self) -> R<(i32, i32)>;
     /// The allocator and add of a cast spell. Without one the arrive stops here.
     fn cast_hit_spell(&mut self, cast: HitCast) -> R<()>;
     /// True when the caller finishes the arrival after adding what the hit released, so that a bounce can pick the
@@ -76,6 +78,8 @@ pub trait HitSpellCalls {
     fn aura_pending(&mut self, ab: Ptr) -> bool;
     /// The targeted spell's TargetedProjectile at its pick (spell_target.rs `projectile`).
     fn targeted_projectile(&mut self, spell: Ptr, target: Ptr) -> R<()>;
+    /// Throws the debris around the spell (spell_debris.rs `throw_debris`).
+    fn throw_debris(&mut self, spell: Ptr, damage: i32, radius: i32) -> R<()>;
     fn summon_troops(&mut self, pulse: super::spell_summon::Summon) -> R<()>;
     /// The characters a Recall pulse held, in order (the spell +0x178 list, heap; spell_recall.rs `recall`).
     fn recall_held(&mut self, spell: Ptr, held: Vec<Ptr>);
