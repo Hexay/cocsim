@@ -49,7 +49,7 @@ impl Tables {
         let mut cmds = commands(&input["commands"]);
         let raid = self.overlay.clone().with_hero_flags(&input["flags"]).with_hero_gear(&input["gear"])
             .with_weapons(&input["weapons"]).with_avatars(doc);
-        let overlay = Overlay { kits: cmds.kits.clone(), ..raid };
+        let overlay = Overlay { kits: cmds.kits.clone(), troops: cmds.troops.clone(), ..raid };
         let statics = OwnStatics::new(&self.statics, &overlay);
         let served = Some(&input["stations"]).filter(|s| s.is_object());
         let (img, setup) = start_image(doc, &overlay, &PoolAlloc::default(), &statics, served);

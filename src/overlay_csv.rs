@@ -29,6 +29,8 @@ pub struct Overlay {
     pub weapons: HashMap<u32, u32>,
     /// The attacking avatar's hero kits (the plan's `kits`), for a hero the run copies (copies.rs).
     pub kits: Vec<super::hero_kit::HeroKit>,
+    /// The attacking player's troop levels, for units a spell's first tick releases.
+    pub troops: Vec<(u32, i32)>,
     /// The home player's troop levels, used by defenders' abilities.
     pub home_troops: Vec<(u32, i32)>,
 }

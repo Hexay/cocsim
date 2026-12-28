@@ -7,11 +7,13 @@ use super::alloc::{Ask, BirthAlloc};
 use super::birth::{SPELL, def_gid, stage};
 use super::grant::build_grants;
 use super::recall::{RecallOp, hand_over};
+use super::spawn::{BornIn, build_spawns};
 use super::summon::build_summons;
 use super::sub::SubOut;
 use super::tally::Tally;
 use crate::ability_grant::Grant;
 use crate::ability_spell::first_tick;
+use crate::check_spawning::Kid;
 use crate::spell_tick::spell_tick;
 use crate::image::{Image, Obj};
 use crate::hit_spell::{After, HitCast, HitSpellCalls, build};
@@ -185,10 +187,13 @@ pub(super) fn build_killing(img: &mut Image, mut out: Option<StageOut>, casts: V
                     None => build_summons(img, then.summons, al, overlay, tally),
                 });
                 born.extend(build_grants(img, then.grants, al, overlay, tally));
-                if then.releases > 0 {
-                    // TODO: release a unit killed in a spell's first tick. The builder has no avatar levels here.
-                    tally.lost(what, "unsupported release in a spell's first tick");
-                }
+                let release = |img: &mut Image, tally: &mut Tally| {
+                    build_spawns(img, then.releases, BornIn::Stage, overlay, al, &overlay.troops, tally)
+                };
+                born.extend(match &mut out {
+                    Some((_, o)) => with_stage_laid(img, &mut o.writes, SHADOW, |img| release(img, tally)),
+                    None => release(img, tally),
+                });
             }
             Err(e) => tally.tick(&format!("{what}: {}", e.0)),
         }
@@ -206,7 +211,7 @@ struct Then {
     casts: Vec<HitCast>,
     summons: Vec<Summon>,
     grants: Vec<Grant>,
-    releases: usize,
+    releases: Vec<(Ptr, Kid)>,
     kills: Vec<Ptr>,
 }
 
@@ -238,7 +243,7 @@ fn after(img: &mut Image, out: Option<StageOut>, overlay: &Overlay, sp: Ptr, the
         (std::mem::take(&mut env.m.writes), std::mem::take(&mut env.slows), std::mem::take(&mut env.born),
          std::mem::take(&mut env.recalls),
          Then { casts: env.hit_casts.take().unwrap_or_default(), summons: std::mem::take(&mut env.summons),
-                grants: env.grants.take().unwrap_or_default(), releases: env.spawns.len(), kills: std::mem::take(&mut env.kills) })
+                grants: env.grants.take().unwrap_or_default(), releases: std::mem::take(&mut env.spawns), kills: std::mem::take(&mut env.kills) })
     };
     if let Some((t, o)) = out {
         for (a, b) in writes.iter().filter(|(a, _)| *a & SHADOW == 0 && (own(*a) || t.holding(*a).is_none())) {
