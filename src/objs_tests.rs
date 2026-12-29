@@ -33,6 +33,8 @@ fn matches_an_ordered_map() {
         let want = below.filter(|(b, o)| a - *b < o.bytes.len() as u64);
         assert_eq!(ours.holding(a).map(|h| h.0), want.map(|w| *w.0), "{a:#x}");
         assert_eq!(ours.contains_key(&k), map.contains_key(&k));
+        let line = a & !63;
+        assert_eq!(ours.touches(line, 64), (line..line + 64).any(|a| ours.holding(a).is_some()), "{line:#x}");
     }
     for p in [3, 200] {
         assert!(ours.of_pool(p).map(|(k, _)| k).eq(map.iter().filter(|(_, o)| o.pool == p).map(|(k, _)| k)));

@@ -11,7 +11,7 @@ the game's own data tables. The same input always gives the same battle.
 
 | Speed, one core | Real time | Typical war battle | Memory |
 | :---: | :---: | :---: | :---: |
-| **3,000 steps/s** | **48× faster** | **2.5 s** | **170 MB** |
+| **4,200 steps/s** | **67× faster** | **1.8 s** | **173 MB** |
 
 ## Install
 
@@ -69,18 +69,18 @@ The 92 recorded war battles on a Ryzen 7 9700X that was also running other work,
 
 | | |
 | --- | --- |
-| Steps per second, per core | 3,000 (one step is 16 ms of battle) |
-| CPU time per battle | 2.5 s median, 0.2 to 5.9 s |
+| Steps per second, per core | 4,200 (one step is 16 ms of battle) |
+| CPU time per battle | 1.8 s median, 0.2 to 4.1 s |
 | Battle length | 137 s median |
-| Peak memory | 170 MB, mostly the game's tables |
+| Peak memory | 173 MB, mostly the game's tables |
 
 Small battles are much faster. The example battle, 93 s on a small Town Hall 9 base, shows how threads scale:
 
 | Threads | Battles/s | Steps/s | Peak memory |
 | ---: | ---: | ---: | ---: |
-| 1 | 2.8 | 16,000 | 183 MB |
-| 4 | 9.9 | 58,000 | 254 MB |
-| 8 | 14.2 | 83,000 | 349 MB |
+| 1 | 3.5 | 20,000 | 186 MB |
+| 4 | 12.9 | 75,000 | 258 MB |
+| 8 | 17.4 | 101,000 | 353 MB |
 
 Loading the tables takes 0.8 s, once per `Simulator`. Measure your own machine or battle with
 `python examples/benchmark.py [BATTLE.json]`.

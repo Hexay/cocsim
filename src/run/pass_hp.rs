@@ -50,7 +50,8 @@ fn idle_tick(s: &Step, img: &mut Image, e: &Entry, heap: &Writes) -> bool {
         return false;
     }
     let n = i32::from_le_bytes(hp[SINCE_HIT..SINCE_HIT + 4].try_into().unwrap()).wrapping_add(1);
-    img.set_i32(e.combat + SINCE_HIT as u64, n);
+    // neither a wall's price nor an object's phase reads it, and no view does (`Image::stored`)
+    img.objs.nth_unwatched(at).bytes[SINCE_HIT..SINCE_HIT + 4].copy_from_slice(&n.to_le_bytes());
     true
 }
 

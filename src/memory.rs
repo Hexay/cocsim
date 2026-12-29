@@ -27,13 +27,14 @@ pub(crate) fn word(img: &Image, a: u64, n: usize) -> Option<u64> {
 
 /// (data pointer, owner GlobalID, level index) for overlay reads of the combat's AttackerItemData.
 pub fn data_ctx(img: &Image, combat: Ptr) -> DataCtx {
-    let data = word(img, combat + 0x18, 8)? & ADDR_MASK;
-    let owner = word(img, combat + 8, 8)? & ADDR_MASK;
-    let def = word(img, owner + 0x18, 8)? & ADDR_MASK;
-    let gid = img.defs.gid_at(def)?;
-    let pool = img.objs.get(&owner)?.pool;
-    let level = word(img, owner + if pool == 0 { 0x140 } else { 0x158 }, 4)? as usize;
-    Some((data, gid, level))
+    let ptr = |b: &[u8], o: usize| Some(u64::from_le_bytes(*b.get(o..)?.first_chunk()?) & ADDR_MASK);
+    let (at, _, c) = img.holding(combat)?;
+    let at = (combat - at) as usize;
+    let (data, owner) = (ptr(c, at + 0x18)?, ptr(c, at + 8)?);
+    let o = img.objs.get(&owner)?;
+    let gid = img.defs.gid_at(ptr(&o.bytes, 0x18)?)?;
+    let level = o.bytes.get(if o.pool == 0 { 0x140 } else { 0x158 }..)?.first_chunk()?;
+    Some((data, gid, u32::from_le_bytes(*level) as usize))
 }
 
 /// Maps each recorded weapon's data pointer to its owner's or weapon mode's GlobalID and level index.

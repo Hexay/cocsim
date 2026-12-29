@@ -61,12 +61,15 @@ pub fn characters(c: &mut impl AreaCalls, at: (i32, i32), r: i32) -> R<Vec<Ptr>>
     if r < 1 {
         return Ok(Vec::new());
     }
-    let since = c.grid_since()?;
     let mut list = Vec::new();
     for obj in c.area_objects(true)? {
         let p = (c.i32(obj, 0x20, "obj+0x20 x")?, c.i32(obj, 0x24, "obj+0x24 y")?);
         list.push((c.i32(obj, 0x30, "obj+0x30 gid")?, obj, p));
     }
+    if !list.iter().any(|e| near(e.2, at, r)) {
+        return Ok(Vec::new());
+    }
+    let since = c.grid_since()?;
     if r <= WIDE && !since.stale {
         list = sorted(list, &since);
     }

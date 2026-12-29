@@ -26,10 +26,8 @@ pub struct Groups {
 
 /// The combats whose +0x380 array is not allocated.
 pub(super) fn no_array(img: &Image) -> Vec<Ptr> {
-    let mut v: Vec<Ptr> = [12, 17].iter().flat_map(|&p| img.objs.of_pool(p))
-        .filter(|(_, o)| o.bytes.len() >= 0x390 && o.bytes[0x380..0x388] == [0; 8]).map(|(c, _)| *c).collect();
-    v.sort_unstable();
-    v
+    img.objs.of_pools(&[12, 17]).filter(|(_, o)| o.bytes.len() >= 0x390 && o.bytes[0x380..0x388] == [0; 8])
+        .map(|(c, _)| *c).collect()
 }
 
 pub(super) fn set_array(img: &mut Image, combat: Ptr, a: u64) {

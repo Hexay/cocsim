@@ -87,7 +87,7 @@ fn over_limit(img: &Image, overlay: &Overlay, o: &Obj) -> Option<bool> {
     let th = overlay.home_town_hall?;
     // a trap without a count in the table (an event's) has a limit of 0
     let allowed = overlay.bdata.get(&(TOWN_HALL + th as u32))?.get(&(TH_TRAPS + (gid % 1_000_000) as u64)).copied().unwrap_or(0);
-    let present = img.objs.values().filter(|t| t.pool == TRAP && u64_at(&t.bytes, 0x18) == data).count() as i64;
+    let present = img.objs.of_pool(TRAP).filter(|(_, t)| u64_at(&t.bytes, 0x18) == data).count() as i64;
     Some(present > allowed)
 }
 

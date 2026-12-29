@@ -3,8 +3,6 @@
 //! their length while they are held.
 use super::image::Obj;
 use super::objs_order::Order;
-use std::iter::{Map, Zip};
-use std::ops::Index;
 use std::sync::Arc;
 
 #[derive(Default, Clone)]
@@ -129,6 +127,11 @@ impl Objs {
         Arc::make_mut(&mut self.vals[i])
     }
 
+    /// The object at position `i`, for a store no `Watch` is there for: it does not count as written.
+    pub fn nth_unwatched(&mut self, i: usize) -> &mut Obj {
+        Arc::make_mut(&mut self.vals[i])
+    }
+
     /// How often an object was handed out to write, or replaced.
     pub fn direct(&self) -> u64 {
         self.direct
@@ -173,11 +176,13 @@ impl Objs {
     /// Pool `p`'s objects, by address.
     pub fn of_pool(&self, p: u8) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> {
         let keys = self.order.pools.iter().find(|e| e.0 == p).map_or(&[][..], |e| &e.1[..]);
-        keys.iter().map(|k| (k, &self[k]))
+        // a large pool in one walk over the tags, a small one by address
+        let (few, many) = if keys.len() * 16 < self.len() { (keys, None) } else { (&[][..], Some(self.of_pools(&[p]))) };
+        few.iter().map(|k| (k, &self[k])).chain(many.into_iter().flatten())
     }
 
     /// The objects of several pools, by address.
-    pub fn of_pools(&self, pools: &[u8]) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> {
+    pub fn of_pools(&self, pools: &[u8]) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> + use<'_> {
         let mut any = [false; 256];
         pools.iter().for_each(|&p| any[p as usize] = true);
         self.order.of.iter().zip(self.order.keys.iter().zip(&self.vals)).filter(move |e| any[*e.0 as usize]).map(|(_, (k, o))| (k, &**o))
@@ -270,40 +275,9 @@ impl Objs {
     }
 }
 
-impl Index<&u64> for Objs {
-    type Output = Obj;
-    fn index(&self, k: &u64) -> &Obj {
-        self.get(k).expect("an object at this address")
-    }
-}
-
-type Held<'a> = Map<std::slice::Iter<'a, Arc<Obj>>, fn(&'a Arc<Obj>) -> &'a Obj>;
-pub type Iter<'a> = Zip<std::slice::Iter<'a, u64>, Held<'a>>;
-
-impl<'a> IntoIterator for &'a Objs {
-    type Item = (&'a u64, &'a Obj);
-    type IntoIter = Iter<'a>;
-    fn into_iter(self) -> Iter<'a> {
-        self.iter()
-    }
-}
-
-impl Extend<(u64, Obj)> for Objs {
-    fn extend<I: IntoIterator<Item = (u64, Obj)>>(&mut self, it: I) {
-        for (k, o) in it {
-            self.insert(k, o);
-        }
-    }
-}
-
-impl IntoIterator for Objs {
-    type Item = (u64, Obj);
-    type IntoIter = std::vec::IntoIter<(u64, Obj)>;
-    fn into_iter(self) -> Self::IntoIter {
-        let vals = self.vals.into_iter().map(Arc::unwrap_or_clone);
-        self.order.keys.iter().copied().zip(vals).collect::<Vec<_>>().into_iter()
-    }
-}
+#[path = "objs_iter.rs"]
+mod iter;
+pub use iter::Iter;
 
 #[cfg(test)]
 #[path = "objs_tests.rs"]
