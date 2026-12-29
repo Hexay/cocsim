@@ -130,7 +130,7 @@ impl BattleEnv<'_> {
 impl Mem for BattleEnv<'_> {
     #[inline(always)]
     fn view<'s, V: View<'s>>(&'s self, a: Ptr) -> Option<V> {
-        self.m.clean(a, V::SIZE).and_then(V::of)
+        self.m.clean_in(a, V::SIZE, V::LINES).and_then(V::of)
     }
     #[inline(always)]
     fn read(&mut self, a: Ptr, n: usize, w: &str) -> R<u64> {
@@ -158,6 +158,9 @@ impl Mem for BattleEnv<'_> {
             return self.ptr_list(comp, 0x18, 0x24, "abilities+0x18 list")?.into_iter()
                 .try_fold(false, |any, a| Ok(any || self.ability_has(a, prop)?));
         };
+        if !self.m.may_have(comp, o, prop) {
+            return Ok(false);
+        }
         for a in ability_ptrs(o) {
             if self.ability_has(a, prop)? {
                 return Ok(true);

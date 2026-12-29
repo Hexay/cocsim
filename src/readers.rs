@@ -59,7 +59,14 @@ impl<'a> Memory<'a> {
     /// The object's bytes from `a` on, `n` of them in one page at least, when none has been stored over.
     #[inline(always)]
     pub fn clean(&self, a: Ptr, n: u64) -> Option<&'a [u8]> {
-        if (a ^ (a + n - 1)) >> 12 != 0 || !self.writes.page_clear(a) {
+        self.clean_in(a, n, u64::MAX)
+    }
+
+    /// `clean` when only the 64-byte `lines` from `a`, a multiple of 64, matter.
+    #[inline(always)]
+    pub fn clean_in(&self, a: Ptr, n: u64, lines: u64) -> Option<&'a [u8]> {
+        let lines = if a % 64 == 0 { lines << (a >> 6 & 63) } else { u64::MAX };
+        if (a ^ (a + n - 1)) >> 12 != 0 || !self.writes.lines_clear(a, lines) {
             return None;
         }
         let (mut base, mut by) = self.near[(a >> 12) as usize % NEAR].get();

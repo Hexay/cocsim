@@ -3,9 +3,11 @@
 //! whose count the views compare.
 use super::image::{Image, Obj};
 use super::data_names::{self, Names, Roster};
+use super::bytes::Bytes;
 use super::fast_hash::FastMap;
 use super::footprints::Footprints;
 use super::mem::{ADDR_MASK, Mem, R};
+use super::memory::ability_ptrs;
 use super::shot_object::run_list_of;
 use super::tile_map::TileMap;
 use super::unit_lists::UnitLists;
@@ -134,6 +136,18 @@ impl Image {
         }
         let key = self.views.ability_lists.borrow().1.get(&comp).copied()?;
         self.synth.get(&key)
+    }
+
+    /// `UnitLists::properties`; a component is left out when a word is not in the image.
+    pub fn properties(&self) -> FastMap<u64, (Bytes, u128)> {
+        let word = |a: u64| self.holding(a).and_then(|(b, _, by)| Some(u64::from_le_bytes(*by.get(((a & ADDR_MASK) - b) as usize..)?.first_chunk()?)));
+        let of = |o: &Obj| ability_ptrs(o).try_fold(0u128, |all, ab| {
+            let data = word(ab + 0x18)? & ADDR_MASK;
+            Some(all | word(data + 0xe0)? as u128 | (word(data + 0xe8)? as u128) << 64)
+        });
+        let comps = self.synth.of_pool(ABILITY_LIST).filter(|(_, o)| o.bytes.len() >= 0x10)
+            .map(|(_, o)| u64::from_le_bytes(o.bytes[8..16].try_into().unwrap()) & ADDR_MASK);
+        comps.filter_map(|c| self.ability_list(c).and_then(|o| Some((c, (o.bytes.clone(), of(o)?))))).collect()
     }
 
     /// The characters and buildings with hitpoints; None: one lacks its component or a building its data.

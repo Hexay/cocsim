@@ -5,6 +5,7 @@ use super::data_names::Names;
 use super::mem::{ADDR_MASK, Mem, Ptr, R, missing};
 use super::readers::{NEAR, Near, OwnItem};
 pub use super::overlay_csv::Overlay;
+use super::unit_lists::UnitLists;
 use super::writes::Writes;
 use std::sync::Arc;
 use std::cell::{Cell, OnceCell};
@@ -64,6 +65,7 @@ pub struct Memory<'a> {
     /// the objects read last, by page: (start, bytes)
     pub(super) near: Near<'a>,
     names: OnceCell<Arc<Names>>,
+    units: OnceCell<Arc<UnitLists>>,
     /// the static rows read last, by data address
     rows: [Cell<(Ptr, Option<&'a Columns<i64>>)>; ROWS],
     /// `own_item` (readers.rs) of the context it was looked up for
@@ -71,9 +73,19 @@ pub struct Memory<'a> {
 }
 
 impl<'a> Memory<'a> {
+    /// False: no ability of component `comp`, whose list is `list`, has property `prop`, active or not.
+    #[inline]
+    pub fn may_have(&self, comp: Ptr, list: &Obj, prop: i32) -> bool {
+        let units = self.units.get_or_init(|| self.img.units());
+        match units.properties.get_or_init(|| self.img.properties()).get(&comp) {
+            Some((of, all)) if of.same(&list.bytes) && (0..128).contains(&prop) => all >> prop & 1 != 0,
+            _ => true,
+        }
+    }
+
     pub fn new(img: &'a Image, overlay: &'a Overlay, data: DataCtx) -> Self {
         Memory { img, overlay, data, writes: Writes::default(),
-                 near: [const { Cell::new((0, &[])) }; NEAR], names: OnceCell::new(),
+                 near: [const { Cell::new((0, &[])) }; NEAR], names: OnceCell::new(), units: OnceCell::new(),
                  rows: [const { Cell::new((0, None)) }; ROWS],
                  own: Cell::new(None) }
     }

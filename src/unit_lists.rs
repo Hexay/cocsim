@@ -1,5 +1,6 @@
 //! The lists the passes walk (run/pass_order.rs, run/clocks.rs, run/pass_hp.rs, run/sub.rs), kept with the image until an
 //! object they hold joins or leaves, or a word they were read from is stored (data_names.rs `read_from`).
+use super::bytes::Bytes;
 use super::defs::Defs;
 use super::fast_hash::FastMap;
 use super::mem::Ptr;
@@ -25,6 +26,8 @@ pub struct UnitLists {
     pub abilities: OnceLock<Arc<FastMap<Ptr, Vec<Ptr>>>>,
     /// the weapon data context of each combat component in `order` (memory.rs `data_ctx`)
     pub contexts: OnceLock<FastMap<Ptr, (DataCtx, Option<Weapon>)>>,
+    /// ability component → its AbilityList record and every property its abilities have, active or not
+    pub properties: OnceLock<FastMap<Ptr, (Bytes, u128)>>,
     /// the buildings that may hold guardians
     pub guarded: OnceLock<Vec<Ptr>>,
     of: [Arc<Vec<Ptr>>; POOLS.len()],

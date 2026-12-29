@@ -4,7 +4,13 @@ use super::mem::{ADDR_MASK, Ptr};
 /// An object read as a whole.
 pub trait View<'a>: Sized {
     const SIZE: u64;
+    /// the 64-byte lines its fields lie in, bit 0 the first
+    const LINES: u64;
     fn of(bytes: &'a [u8]) -> Option<Self>;
+}
+
+const fn lines(at: usize, n: usize) -> u64 {
+    1 << (at / 64) | 1 << ((at + n - 1) / 64)
 }
 
 macro_rules! layout {
@@ -15,6 +21,7 @@ macro_rules! layout {
 
         impl<'a> View<'a> for $name<'a> {
             const SIZE: u64 = $size;
+            const LINES: u64 = 0 $(| lines($at, size_of::<$ty>()))*;
             #[inline(always)]
             fn of(bytes: &'a [u8]) -> Option<Self> {
                 bytes.first_chunk().map($name)

@@ -98,6 +98,12 @@ impl Writes {
         self.pages.as_ref().is_none_or(|p| p.any[page(a).0] == 0)
     }
 
+    /// `page_clear` for the `lines` (bit 0 the first) of the page.
+    #[inline(always)]
+    pub fn lines_clear(&self, a: u64, lines: u64) -> bool {
+        self.pages.as_ref().is_none_or(|p| p.any[page(a).0] & lines == 0)
+    }
+
     /// False: nothing is stored in the line of `a` under a higher bit of it.
     #[inline]
     pub fn near_high(&self, a: u64) -> bool {

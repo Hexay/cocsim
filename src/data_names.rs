@@ -69,7 +69,7 @@ impl Roster {
 }
 
 /// Whether the names or the unit lists (unit_lists.rs) are read from byte `off` of an object of `pool`: data and component pointers, GlobalIDs, levels,
-/// a projectile's shooter and class, and an ability's owner.
+/// a projectile's shooter and class, and an ability's data and owner.
 pub fn read_from(pool: u8, off: u64) -> bool {
     match pool {
         0 => matches!(off, 0x18..0x20 | 0x30..0x38 | 0x40..0x50 | 0x58..0x60 | 0x140..0x144),
@@ -78,7 +78,7 @@ pub fn read_from(pool: u8, off: u64) -> bool {
         13 | 18 => matches!(off, 0x14..0x18),
         12 | 17 => matches!(off, 0x8..0x20 | 0x230..0x23c),
         14 => matches!(off, 0x170..0x178),
-        38 => matches!(off, 0x38..0x40),
+        38 => matches!(off, 0x18..0x20 | 0x38..0x40),
         _ => false,
     }
 }
