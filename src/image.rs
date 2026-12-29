@@ -21,7 +21,7 @@ pub struct Obj {
 }
 
 /// A wall's cached tile cost and its state at the last sub-step. The stream does not record it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct WallCost {
     pub selected: bool,
     pub jumped: bool,

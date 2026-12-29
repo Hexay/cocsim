@@ -1,4 +1,5 @@
 //! Buffers bytes written but not yet applied to the image, so that a stage can be rolled back or committed.
+use super::mem::ADDR_MASK;
 use super::page_table::{PageTable, Pages, page};
 
 const LINE: u64 = 64;
@@ -11,6 +12,11 @@ struct Line {
     bytes: [u8; LINE as usize],
     /// the recording this line was last saved in
     saved_in: u32,
+}
+
+/// The line of an address, whatever its higher bits.
+pub fn line_of(a: u64) -> u64 {
+    (a & ADDR_MASK) / LINE
 }
 
 /// What a range of addresses holds.
@@ -40,6 +46,8 @@ pub struct Writes {
     open: u32,
     last: u32,
     pages: Option<Box<Pages>>,
+    /// the lines stored to since the last `take_touches`, when asked for
+    touches: Option<Vec<u64>>,
 }
 
 fn bits(off: u64, n: usize) -> u64 {
@@ -63,6 +71,11 @@ impl Writes {
             i
         });
         let l = &mut self.lines[i as usize];
+        if l.saved_in != self.open || self.open == 0 {
+            if let Some(t) = &mut self.touches {
+                t.push(line_of(a));
+            }
+        }
         if l.saved_in != self.open {
             if self.open != 0 {
                 self.saved.push((i, *l));
@@ -86,6 +99,26 @@ impl Writes {
         self.pages.as_ref().is_some_and(|p| p.high[w] & bit != 0)
     }
 
+    /// `n` (1 to 8) bytes at `a`, a multiple of `n`; None: some are stored and some not, or an address with a higher bit
+    /// may hold them.
+    #[inline(always)]
+    pub fn aligned(&self, a: u64, n: usize) -> Option<Cover> {
+        if !self.near(a) {
+            return Some(Cover::Nothing);
+        }
+        if self.near_high(a) {
+            return None;
+        }
+        let Some(l) = self.line(a) else { return Some(Cover::Nothing) };
+        let o = a % LINE;
+        let want = bits(o, n);
+        match l.mask & want {
+            0 => Some(Cover::Nothing),
+            m if m == want => Some(Cover::All(u64::from_le_bytes(*l.bytes[(o & !7) as usize..].first_chunk()?) >> (8 * (o & 7)) & u64::MAX >> (64 - 8 * n))),
+            _ => None,
+        }
+    }
+
     /// Drops the lines made since there were `n`, empty again.
     fn forget_lines(&mut self, n: usize) {
         if self.lines.len() == n {
@@ -105,6 +138,11 @@ impl Writes {
 
     pub fn contains(&self, a: u64) -> bool {
         self.get(a).is_some()
+    }
+
+    /// The lines (`line_of`) stored to since the last call; None on the first one.
+    pub fn take_touches(&mut self) -> Option<Vec<u64>> {
+        self.touches.replace(Vec::new())
     }
 
     /// Whether a line of the `n` bytes from `a` holds anything.
@@ -199,7 +237,7 @@ impl Writes {
             if out.iter().any(|p| p.at == l.key * LINE) {
                 continue;
             }
-            let kept = (0..LINE as usize).filter(|&o| old.bytes[o] == l.bytes[o]).fold(0, |m, o| m | 1 << o) & old.mask;
+            let kept = same_bytes(&old.bytes, &l.bytes) & old.mask;
             out.push(Patch { at: l.key * LINE, mask: l.mask & !kept, bytes: l.bytes });
         }
         self.rollback(m);
@@ -239,6 +277,17 @@ impl Patch {
             Some(o)
         })
     }
+}
+
+/// Bit i: byte i of both is the same.
+fn same_bytes(a: &[u8; LINE as usize], b: &[u8; LINE as usize]) -> u64 {
+    let mut m = 0;
+    for (i, (x, y)) in a.as_chunks::<8>().0.iter().zip(b.as_chunks::<8>().0).enumerate() {
+        let d = u64::from_le_bytes(*x) ^ u64::from_le_bytes(*y);
+        let one = if d == 0 { 0xff } else { (0..8).filter(|k| d >> (8 * k) & 0xff == 0).fold(0, |m, k| m | 1u64 << k) };
+        m |= one << (8 * i);
+    }
+    m
 }
 
 fn word(b: &[u8]) -> u64 {

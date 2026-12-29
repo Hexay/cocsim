@@ -112,7 +112,9 @@ fn follow_written(img: &mut Image, overlay: &Overlay) {
     let laid = img.repriced.take();
     for (i, b) in watch.changed(&img.objs) {
         let seen = img.wall_costs.get(&b).copied().flatten();
-        if let Ok(c) = cached_cost(&mut Memory::new(img, overlay, None), b, seen, true, laid.get(&b).copied()) {
+        let now = cached_cost(&mut Memory::new(img, overlay, None), b, seen, true, laid.get(&b).copied());
+        // most were written elsewhere (the clocks of their hitpoints)
+        if let Some(c) = now.ok().filter(|c| Some(*c) != seen) {
             Arc::make_mut(&mut img.wall_costs).insert(b, Some(c));
         }
         watch.rebind(i, hp_of(img, b));

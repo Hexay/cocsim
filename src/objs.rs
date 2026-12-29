@@ -57,7 +57,7 @@ impl Objs {
     pub fn of(it: impl Iterator<Item = (u64, Obj)>) -> Self {
         let (keys, vals): (Vec<u64>, Vec<Arc<Obj>>) = it.map(|(k, o)| (k, Arc::new(o))).unzip();
         let written = vec![0; keys.len()];
-        let mut s = Objs { order: Arc::new(Order { keys, ..Default::default() }), vals, written, ..Default::default() };
+        let mut s = Objs { order: Arc::new(Order { of: vals.iter().map(|o| o.pool).collect(), keys, ..Default::default() }), vals, written, ..Default::default() };
         for i in 0..s.vals.len() {
             let (k, o) = (s.order.keys[i], s.vals[i].clone());
             Arc::make_mut(&mut s.order).join(o.pool, k);
@@ -70,6 +70,17 @@ impl Objs {
     pub fn before(&self, a: u64) -> Option<u64> {
         let i = self.at(a).or_else(|| self.order.keys.partition_point(|&k| k <= a).checked_sub(1))?;
         Some(self.order.keys[i])
+    }
+
+    /// Whether an object holds a byte of the line of `n` bytes at `a`, a multiple of `n`; `n` divides a page.
+    pub fn touches(&self, a: u64, n: u64) -> bool {
+        self.at(a + n - 1).is_some_and(|i| self.order.keys[i] + self.vals[i].bytes.len() as u64 > a)
+    }
+
+    /// The object at position `i`.
+    #[inline]
+    pub fn nth(&self, i: usize) -> &Obj {
+        &self.vals[i]
     }
 
     /// (start, object) of the object holding `a`.
@@ -167,9 +178,9 @@ impl Objs {
 
     /// The objects of several pools, by address.
     pub fn of_pools(&self, pools: &[u8]) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> {
-        let mut v: Vec<&u64> = self.order.pools.iter().filter(|e| pools.contains(&e.0)).flat_map(|e| e.1.iter()).collect();
-        v.sort();
-        v.into_iter().map(|k| (k, &self[k]))
+        let mut any = [false; 256];
+        pools.iter().for_each(|&p| any[p as usize] = true);
+        self.order.of.iter().zip(self.order.keys.iter().zip(&self.vals)).filter(move |e| any[*e.0 as usize]).map(|(_, (k, o))| (k, &**o))
     }
 
     /// Whether both hold one unwritten copy of the object at `k`.
@@ -197,6 +208,7 @@ impl Objs {
                     let order = Arc::make_mut(&mut self.order);
                     order.leave(old.pool, k);
                     order.join(pool, k);
+                    order.of[i] = pool;
                 }
                 self.repage(k, len.max(old.bytes.len()));
                 Some(old)
@@ -207,6 +219,7 @@ impl Objs {
                 self.written.insert(i, self.clock);
                 let order = Arc::make_mut(&mut self.order);
                 order.keys.insert(i, k);
+                order.of.insert(i, pool);
                 order.pages.shift(i as u32, 1);
                 order.join(pool, k);
                 self.vals.insert(i, o);
@@ -224,6 +237,7 @@ impl Objs {
         let old = self.vals.remove(i);
         let order = Arc::make_mut(&mut self.order);
         order.keys.remove(i);
+        order.of.remove(i);
         order.pages.shift(i as u32 + 1, -1);
         order.leave(old.pool, *k);
         self.repage(*k, old.bytes.len());

@@ -19,7 +19,8 @@ struct Life {
     gid: u32,
     data: u32,
     born: u32,
-    last: u32,
+    /// the last sub-step that ended with it; None: held at the last look
+    last: Option<u32>,
 }
 
 struct Read {
@@ -33,6 +34,8 @@ thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
     static READS: RefCell<Vec<Read>> = const { RefCell::new(Vec::new()) };
     static LIVES: RefCell<BTreeMap<Ptr, Life>> = const { RefCell::new(BTreeMap::new()) };
+    /// the sub-step of the last look
+    static SEEN: Cell<u32> = const { Cell::new(0) };
     static SHELLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -108,7 +111,7 @@ pub fn note(img: &Image, addr: Ptr, what: &str) {
     }
     let detail = if n < DETAILED { format!("; holders {}", holders(img, base)) } else { String::new() };
     let detail = format!("pool {} gid {} data {}, born sub-step {}, last held at sub-step {}{detail}", life.pool,
-                         life.gid, life.data, life.born, life.last);
+                         life.gid, life.data, life.born, life.last.unwrap_or(SEEN.get()));
     READS.with(|r| r.borrow_mut().push(Read { addr, base, what: what.to_string(), detail }));
 }
 
@@ -134,27 +137,48 @@ fn holders(img: &Image, base: Ptr) -> String {
 }
 
 /// Every object the run has held, kept in this thread (the battle's). A new one forgets the last run's.
-pub struct Freed(());
+pub struct Freed {
+    /// `Objs::moves` and the objects at the last look
+    moves: Option<u64>,
+    held: Vec<Ptr>,
+}
 
 impl Freed {
     pub fn new() -> Freed {
         LIVES.with(|l| l.borrow_mut().clear());
-        Freed(())
+        Freed { moves: None, held: Vec::new() }
     }
 
     /// Takes in the image's objects at the end of sub-step `m`.
     pub fn see(&mut self, img: &Image, m: u32) {
-        LIVES.with(|l| {
-            let mut l = l.borrow_mut();
-            for (&a, o) in img.objs.iter() {
-                if let Some(life) = l.get_mut(&a) {
-                    life.last = m;
-                    continue;
+        let before = SEEN.replace(m);
+        if self.moves.replace(img.objs.moves()) == Some(img.objs.moves()) {
+            return;
+        }
+        LIVES.with_borrow_mut(|l| {
+            let mut held = self.held.iter().copied().peekable();
+            let mut left = |a: Ptr| {
+                l.get_mut(&a).expect("seen before").last = Some(before);
+            };
+            let mut new = Vec::new();
+            for &a in img.objs.keys() {
+                while let Some(gone) = held.next_if(|&h| h < a) {
+                    left(gone);
                 }
+                if held.next_if_eq(&a).is_none() {
+                    new.push(a);
+                }
+            }
+            held.for_each(left);
+            for a in new {
+                let o = &img.objs[&a];
                 let (gid, data) = ids(img, o.pool, &o.bytes);
-                l.insert(a, Life { len: o.bytes.len(), pool: o.pool, gid, data, born: m, last: m });
+                let life = Life { len: o.bytes.len(), pool: o.pool, gid, data, born: m, last: None };
+                l.entry(a).and_modify(|l| l.last = None).or_insert(life);
             }
         });
+        self.held.clear();
+        self.held.extend(img.objs.keys());
     }
 
     /// The sub-step's reads inside an object seen before and gone now (the first one), cleared.

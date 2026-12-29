@@ -8,7 +8,7 @@ use std::cell::Cell;
 
 /// The objects read last, by page: (start, bytes).
 pub type Near<'a> = [Cell<(u64, &'a [u8])>; NEAR];
-pub const NEAR: usize = 16;
+pub const NEAR: usize = 64;
 
 /// bytes of an AttackerItemData served from the overlay
 const ITEM: u64 = 0x300;
@@ -22,12 +22,17 @@ pub struct OwnItem<'a> {
 }
 
 impl<'a> Memory<'a> {
-    /// `read` of an object's word that no store is near: what most reads are.
+    /// `read` of an aligned word that is wholly stored, or of an object and not stored: what most reads are.
     #[inline(always)]
     pub fn quick(&self, a: Ptr, n: usize) -> Option<u64> {
-        let v = self.held(a, n)?;
-        // an aligned word lies in one page
-        (a % n as u64 == 0 && !self.writes.near(a) && (n != 8 || v >> 48 & 0xff != 0xff)).then_some(v)
+        if a % n as u64 != 0 {
+            return None;
+        }
+        let v = match self.writes.aligned(a, n)? {
+            Cover::All(v) => v,
+            _ => self.held(a, n)?,
+        };
+        (n != 8 || v >> 48 & 0xff != 0xff).then_some(v)
     }
 
     /// Reads the recorded object's word, ignoring anything stored there since.
@@ -46,12 +51,18 @@ impl<'a> Memory<'a> {
         })
     }
 
-    /// Puts the object holding `a` at hand.
+    /// Puts the object or data head holding `a` at hand.
     #[inline(never)]
     fn fetch(&self, a: Ptr) -> Option<(u64, &'a [u8])> {
-        let (b, o) = self.img.objs.holding(a)?;
-        self.near[(a >> 12) as usize % NEAR].set((b, &o.bytes));
-        Some((b, &o.bytes))
+        // no object holds a word of the context's own item (`own_item`), nor its head one past its end
+        if let Some(((at, ..), Some(own))) = self.own.get() {
+            if (own.head..ITEM).contains(&a.wrapping_sub(at)) {
+                return None;
+            }
+        }
+        let at = self.img.objs.holding(a).map(|(b, o)| (b, &o.bytes[..])).or_else(|| self.img.defs.holding(a))?;
+        self.near[(a >> 12) as usize % NEAR].set(at);
+        Some(at)
     }
 
     fn own_item(&self) -> Option<OwnItem<'a>> {

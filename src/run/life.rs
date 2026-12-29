@@ -1,14 +1,9 @@
 //! Rules for which objects are born and freed, including how dead summons leave their parent's list.
 use crate::image::Image;
 use crate::mem::ADDR_MASK;
+use crate::memory::word;
 
 const CHARACTER: u8 = 0;
-
-fn word(fr: &Image, a: u64, n: usize) -> Option<u64> {
-    let (b, _, by) = fr.holding(a)?;
-    let o = (a - b) as usize;
-    (o + n <= by.len()).then(|| by[o..o + n].iter().rev().fold(0u64, |v, x| v << 8 | *x as u64))
-}
 
 fn poke(fr: &mut Image, a: u64, v: u64, n: usize) {
     for i in 0..n {

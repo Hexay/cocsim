@@ -4,7 +4,6 @@ use super::env::BattleEnv;
 use super::env_hit::SHADOW;
 use super::env_move::lay_paths;
 use super::alloc::BirthAlloc;
-use super::birth::def_gid;
 use super::death::{child, newborn_pass};
 use super::tally::Tally;
 use crate::ability_boost::updates;
@@ -24,12 +23,13 @@ use crate::subtick::subtick;
 
 const CHARACTER: u8 = 0;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Overlay column holding the id of the summoned troop.
 const DATA_SUMMON_GID: u64 = 0x11000;
 
-fn datas(img: &Image) -> HashMap<u32, Ptr> {
-    img.defs.keys().filter_map(|&a| def_gid(img, a).map(|g| (g, a))).collect()
+fn datas(img: &Image) -> Arc<HashMap<u32, Ptr>> {
+    img.defs.last_heads()
 }
 
 impl BattleEnv<'_> {

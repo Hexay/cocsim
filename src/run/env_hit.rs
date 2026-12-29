@@ -12,6 +12,7 @@ use crate::grid::Since;
 use crate::forced_drop::forced_drop;
 use crate::hit::HitCalls;
 use crate::mem::{Mem, Ptr, R, missing};
+use crate::memory::word;
 use crate::object::{combat_getter, hitpoint_getter};
 use crate::step::{COOL, TARGET};
 use crate::target_tests::is_wall;
@@ -33,10 +34,8 @@ impl HitCalls for BattleEnv<'_> {
             return self.m.read(a, n, what);
         }
         // An object born in this step has only its current words.
-        let Some(b) = self.hp_t.and_then(|t| bytes(t, hp + off, n as u64)).or_else(|| bytes(self.m.img, hp + off, n as u64)) else {
-            return missing(format!("{what} (hitpoint word at t)"));
-        };
-        Ok(b.iter().rev().fold(0u64, |v, &x| v << 8 | x as u64))
+        self.hp_t.and_then(|t| word(t, hp + off, n)).or_else(|| word(self.m.img, hp + off, n))
+            .map_or_else(|| missing(format!("{what} (hitpoint word at t)")), Ok)
     }
     fn hp_write(&mut self, hp: Ptr, off: u64, n: usize, v: u64, what: &str) -> R<()> {
         self.write((hp + off) | SHADOW, n, v, what)

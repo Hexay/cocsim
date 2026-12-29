@@ -60,7 +60,11 @@ impl PassHeap {
     pub fn land(&mut self, img: &mut Image, stores: Vec<Patch>) {
         if self.joined != Some(img.objs.joined()) {
             self.joined = Some(img.objs.joined());
-            self.held = self.bytes.iter().filter(|(a, _)| a & SHADOW == 0 && img.holding(*a).is_some()).collect();
+            self.held.clear();
+            for p in self.bytes.patches().filter(|p| p.at & SHADOW == 0 && img.objs.touches(p.at, 64)) {
+                let at = p.offsets().map(|i| (p.at + i as u64, p.bytes[i]));
+                self.held.extend(at.filter(|(a, _)| img.objs.holding(*a).is_some()));
+            }
         }
         for &(a, b) in &self.held {
             img.poke(a, b);

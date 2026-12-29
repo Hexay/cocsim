@@ -5,6 +5,8 @@ use std::sync::Arc;
 #[derive(Default, Clone)]
 pub struct Order {
     pub keys: Vec<u64>,
+    /// the pool of each
+    pub of: Vec<u8>,
     /// page → position of the last object that starts at or before its end
     pub pages: PageTable,
     /// the addresses of each pool's objects, in order

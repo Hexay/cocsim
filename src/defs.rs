@@ -4,7 +4,7 @@
 use super::image::Obj;
 use super::fast_hash::FastMap;
 use super::objs::Objs;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, OnceLock};
 
@@ -13,6 +13,8 @@ struct Index {
     gids: FastMap<u64, u32>,
     /// the lowest head of each GlobalID
     first: FastMap<u32, u64>,
+    /// the highest
+    last: Arc<HashMap<u32, u64>>,
     held: Objs,
 }
 
@@ -38,10 +40,13 @@ impl Defs {
     fn index(&self) -> &Index {
         self.0.index.get_or_init(|| {
             let mut ix = Index { held: Objs::of(self.0.heads.iter().map(|(a, h)| (*a, Obj { pool: HEAD, bytes: h.clone() }))), ..Default::default() };
+            let mut last = HashMap::new();
             for (a, g) in self.0.heads.iter().filter_map(|(a, h)| Some((*a, head_gid(h)?))) {
                 ix.gids.insert(a, g);
                 ix.first.entry(g).or_insert(a);
+                last.insert(g, a);
             }
+            ix.last = Arc::new(last);
             ix
         })
     }
@@ -68,6 +73,11 @@ impl Defs {
     #[inline]
     pub fn gid_at(&self, a: u64) -> Option<u32> {
         self.index().gids.get(&a).copied()
+    }
+
+    /// The last head of each GlobalID, in address order.
+    pub fn last_heads(&self) -> Arc<HashMap<u32, u64>> {
+        self.index().last.clone()
     }
 
     /// The first head of data `gid`, in address order.

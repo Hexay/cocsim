@@ -40,9 +40,10 @@ const SINCE_HIT: usize = 0x2c;
 
 /// The tick of a component with nothing running (hitpoint.rs `idle`: most walls, every tick); false: not such a one.
 fn idle_tick(s: &Step, img: &mut Image, e: &Entry, heap: &Writes) -> bool {
-    let (Some(hp), Some(t), Some(owner)) = (img.objs.get(&e.combat), s.img_t.objs.get(&e.combat), img.objs.get(&e.owner)) else {
-        return false;
-    };
+    let (now, old) = (&img.objs, &s.img_t.objs);
+    let Some(at) = now.position(e.combat) else { return false };
+    let t = if now.moves() == old.moves() { Some(old.nth(at)) } else { old.get(&e.combat) };
+    let (hp, Some(t), Some(owner)) = (now.nth(at), t, now.get(&e.owner)) else { return false };
     let (hp, owner) = (&hp.bytes, &owner.bytes);
     let own = hp.get(8..15) == Some(&e.owner.to_le_bytes()[..7]);
     if e.pool == 0 || !own || hp.len() < 0x128 || heap.any_in(e.combat | SHADOW, 0x128) || !idle(hp, &t.bytes, owner) {

@@ -1,4 +1,5 @@
 //! The memory a mechanic works on: the battle image, its own writes on top, and the game's tables.
+use super::fast_hash::FastMap;
 use super::image::Image;
 use super::data_names::Names;
 use super::mem::{ADDR_MASK, Mem, Ptr, R, missing};
@@ -12,11 +13,16 @@ use std::collections::{BTreeMap, HashMap};
 /// The data object a case may read past its head: (data address, owner GlobalID, level index).
 pub type DataCtx = Option<(Ptr, u32, usize)>;
 
-fn word(img: &Image, a: u64, n: usize) -> Option<u64> {
-    img.holding(a).and_then(|(b, _, by)| {
-        let o = (a - b) as usize;
-        (o + n <= by.len()).then(|| by[o..o + n].iter().rev().fold(0u64, |v, x| v << 8 | *x as u64))
-    })
+/// `n` (1 to 8) little-endian bytes of one object.
+#[inline]
+pub(crate) fn word(img: &Image, a: u64, n: usize) -> Option<u64> {
+    let (b, _, by) = img.holding(a)?;
+    let s = by.get((a - b) as usize..)?;
+    match n {
+        8 => s.first_chunk().map(|w| u64::from_le_bytes(*w)),
+        4 => s.first_chunk().map(|w| u32::from_le_bytes(*w) as u64),
+        _ => s.get(..n).map(|w| w.iter().rev().fold(0, |v, x| v << 8 | *x as u64)),
+    }
 }
 
 /// (data pointer, owner GlobalID, level index) for overlay reads of the combat's AttackerItemData.
@@ -46,6 +52,8 @@ fn combat_data(img: &Image, weapons: &HashMap<u32, u32>) -> BTreeMap<Ptr, (u32, 
     out
 }
 
+const ROWS: usize = 16;
+
 /// `Mem` over the recorded image, the CSV overlay and the simulation's own writes.
 pub struct Memory<'a> {
     pub img: &'a Image,
@@ -55,6 +63,8 @@ pub struct Memory<'a> {
     /// the objects read last, by page: (start, bytes)
     pub(super) near: Near<'a>,
     names: OnceCell<Arc<Names>>,
+    /// the static rows read last, by data address
+    rows: [Cell<(Ptr, Option<&'a FastMap<u64, i64>>)>; ROWS],
     /// `own_item` (readers.rs) of the context it was looked up for
     pub(super) own: Cell<Option<((Ptr, u32, usize), Option<OwnItem<'a>>)>>,
 }
@@ -63,11 +73,23 @@ impl<'a> Memory<'a> {
     pub fn new(img: &'a Image, overlay: &'a Overlay, data: DataCtx) -> Self {
         Memory { img, overlay, data, writes: Writes::default(),
                  near: [const { Cell::new((0, &[])) }; NEAR], names: OnceCell::new(),
+                 rows: [const { Cell::new((0, None)) }; ROWS],
                  own: Cell::new(None) }
     }
 
     pub(super) fn prefs(&self) -> &BTreeMap<Ptr, u32> {
         self.names().prefs.get_or_init(|| super::preferences::pref_objects(self.img, self.overlay))
+    }
+
+    fn row(&self, def: Ptr) -> Option<&'a FastMap<u64, i64>> {
+        let slot = &self.rows[(def >> 6 ^ def >> 12) as usize % ROWS];
+        let (at, row) = slot.get();
+        if at == def && row.is_some() {
+            return row;
+        }
+        let row = self.img.defs.gid_at(def).and_then(|gid| self.overlay.bdata.get(&gid));
+        slot.set((def, row));
+        row
     }
 
     fn names(&self) -> &Names {
@@ -96,9 +118,11 @@ impl Mem for Memory<'_> {
 
     /// Static data by the GlobalID at the def head +0x18.
     fn def_word(&mut self, def: Ptr, off: u64, what: &str) -> R<i64> {
+        if let Some(v) = self.row(def).and_then(|r| r.get(&off)) {
+            return Ok(*v);
+        }
         let Some(gid) = self.img.defs.gid_at(def) else { return missing(format!("{what} (no def head)")) };
-        let v = self.overlay.bdata.get(&gid).and_then(|r| r.get(&off)).copied();
-        v.map_or_else(|| missing(format!("{what} (no static column for gid {gid})")), Ok)
+        missing(format!("{what} (no static column for gid {gid})"))
     }
 
     fn level_word(&mut self, def: Ptr, off: u64, level: i32, what: &str) -> R<i64> {

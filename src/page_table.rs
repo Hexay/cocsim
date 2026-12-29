@@ -1,15 +1,22 @@
 //! A small open-addressing table from a number (a memory page, a line) to a position, for tables that are probed far
-//! more often than they change. At most a quarter full, so that a miss mostly ends at its first probe. `Pages`: the
-//! pages a write map (writes.rs) touches.
+//! more often than they change. At most half full; neighbouring
+//! keys start in one cache line. `Pages`: the pages a write map (writes.rs) touches.
 use super::mem::ADDR_MASK;
 
 const FREE: u64 = u64::MAX;
 const NONE: u32 = u32::MAX;
 
+#[derive(Clone, Copy)]
+struct Slot {
+    key: u64,
+    val: u32,
+}
+
+const EMPTY: Slot = Slot { key: FREE, val: NONE };
+
 #[derive(Default, Clone)]
 pub struct PageTable {
-    keys: Vec<u64>,
-    vals: Vec<u32>,
+    slots: Vec<Slot>,
     /// slots taken, those set back to None included
     used: usize,
 }
@@ -18,38 +25,38 @@ impl PageTable {
     /// Where the probe for `k` starts.
     #[inline]
     fn home(&self, k: u64) -> usize {
-        (k.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize & (self.keys.len() - 1)
+        ((k >> 2).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32 << 2 | k & 3) as usize & (self.slots.len() - 1)
     }
 
     /// Takes `k` out; the entries whose probe passed its slot move up.
     pub fn remove(&mut self, k: u64) {
         let mut hole = self.slot(k);
-        if self.keys[hole] != k {
+        if self.slots[hole].key != k {
             return;
         }
-        let mask = self.keys.len() - 1;
+        let mask = self.slots.len() - 1;
         let mut j = hole;
         loop {
             j = (j + 1) & mask;
-            if self.keys[j] == FREE {
+            if self.slots[j].key == FREE {
                 break;
             }
-            let home = self.home(self.keys[j]);
+            let home = self.home(self.slots[j].key);
             if (j.wrapping_sub(home) & mask) >= (j.wrapping_sub(hole) & mask) {
-                (self.keys[hole], self.vals[hole]) = (self.keys[j], self.vals[j]);
+                self.slots[hole] = self.slots[j];
                 hole = j;
             }
         }
-        self.keys[hole] = FREE;
+        self.slots[hole] = EMPTY;
         self.used -= 1;
     }
 
     /// The slot of `k`, or the free one that ends its probe. The table has free slots.
     #[inline]
     fn slot(&self, k: u64) -> usize {
-        let mask = self.keys.len() - 1;
+        let mask = self.slots.len() - 1;
         let mut i = self.home(k);
-        while self.keys[i] != k && self.keys[i] != FREE {
+        while self.slots[i].key != k && self.slots[i].key != FREE {
             i = (i + 1) & mask;
         }
         i
@@ -57,44 +64,43 @@ impl PageTable {
 
     #[inline]
     pub fn get(&self, k: u64) -> Option<u32> {
-        if self.keys.is_empty() {
+        if self.slots.is_empty() {
             return None;
         }
-        let i = self.slot(k);
-        (self.keys[i] == k && self.vals[i] != NONE).then(|| self.vals[i])
+        // a free slot holds NONE
+        let v = self.slots[self.slot(k)].val;
+        (v != NONE).then_some(v)
     }
 
     pub fn set(&mut self, k: u64, v: Option<u32>) {
-        if 4 * (self.used + 1) > self.keys.len() {
+        if 2 * (self.used + 1) > self.slots.len() {
             self.grow();
         }
         let i = self.slot(k);
-        if self.keys[i] == FREE {
+        if self.slots[i].key == FREE {
             if v.is_none() {
                 return;
             }
-            self.keys[i] = k;
+            self.slots[i].key = k;
             self.used += 1;
         }
-        self.vals[i] = v.unwrap_or(NONE);
+        self.slots[i].val = v.unwrap_or(NONE);
     }
 
     fn grow(&mut self) {
-        let live: Vec<(u64, u32)> = self.keys.iter().copied().zip(self.vals.iter().copied())
-            .filter(|&(k, v)| k != FREE && v != NONE).collect();
-        let n = (8 * (live.len() + 1)).next_power_of_two().max(16);
-        self.keys = vec![FREE; n];
-        self.vals = vec![NONE; n];
+        let live: Vec<Slot> = self.slots.iter().copied().filter(|s| s.val != NONE).collect();
+        let n = (4 * (live.len() + 1)).next_power_of_two().max(16);
+        self.slots = vec![EMPTY; n];
         self.used = live.len();
-        for (k, v) in live {
-            let i = self.slot(k);
-            (self.keys[i], self.vals[i]) = (k, v);
+        for s in live {
+            let i = self.slot(s.key);
+            self.slots[i] = s;
         }
     }
 
     /// Adds `by` to every position from `from` on (an entry joined or left before them).
     pub fn shift(&mut self, from: u32, by: i32) {
-        for v in &mut self.vals {
+        for Slot { val: v, .. } in &mut self.slots {
             *v = if *v >= from && *v != NONE { v.wrapping_add_signed(by) } else { *v };
         }
     }

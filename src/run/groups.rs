@@ -2,9 +2,9 @@
 //! matches the recorded count is dropped.
 use super::env_shot::RUN_HEAP;
 use super::pass::Entry;
-use super::tally::bytes;
 use crate::image::Image;
 use crate::mem::{ADDR_MASK, Ptr};
+use crate::memory::word;
 use crate::writes::{Cover, Writes};
 use crate::fast_hash::{FastMap as HashMap, FastSet as HashSet};
 
@@ -22,10 +22,6 @@ pub struct Groups {
     /// dropped.
     pub unlist_next: Vec<Ptr>,
     pub unlisted: HashSet<(Ptr, u32)>,
-}
-
-fn word(img: &Image, a: u64, n: u64) -> Option<u64> {
-    bytes(img, a, n).map(|b| b.iter().rev().fold(0u64, |v, x| v << 8 | *x as u64))
 }
 
 /// The combats whose +0x380 array is not allocated.
