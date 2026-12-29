@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Placeable } from "./api";
 import type { Shows } from "./Arena";
-import { circle, drawPatch } from "./drawField";
+import { circle, drawPatch, sector } from "./drawField";
 import { Field, type Grip } from "./Field";
 import type { Camera } from "./projection";
 import type { VillageState } from "./useVillage";
@@ -36,7 +36,7 @@ export function VillageMap({ state, village, brush, shows }: VillageMapProps) {
   const corner = (thing: Placeable, x: number, y: number): [number, number] =>
     [Math.round(x - thing.w / 2), Math.round(y - thing.h / 2)];
   const fits = useCallback((thing: Placeable, x: number, y: number) => {
-    const tried = { id: -1, table: thing.table, name: thing.name, level: 1, x, y, other: false, rest: {} };
+    const tried = { id: -1, table: thing.table, name: thing.name, level: 1, x, y, other: false, settings: {}, rest: {} };
     return countOf(village, thing.name) < thing.count && !clashes({ ...village, pieces: [...village.pieces, tried] }, things).has(-1);
   }, [village, things]);
   const paint = (x: number, y: number) => {
@@ -79,7 +79,9 @@ export function VillageMap({ state, village, brush, shows }: VillageMapProps) {
       drawPatch(g, c, p.x, p.y, thing.w, thing.h, wrong.has(p.id) ? BAD : CHOSEN);
       const range = p.other ? thing.otherRange : thing.range;
       if (p.id !== chosen || !range) continue;
-      circle(g, c, p.x + thing.w / 2, p.y + thing.h / 2, range);
+      const [x, y] = [p.x + thing.w / 2, p.y + thing.h / 2];
+      if (thing.cone === null) circle(g, c, x, y, range);
+      else sector(g, c, x, y, range, p.settings.aim ?? 0, thing.cone);
       [g.strokeStyle, g.lineWidth] = ["#fffc", 2];
       g.stroke();
     }

@@ -106,8 +106,12 @@ def kinds(brought: dict) -> list[Kind]:
 
 
 def left(cards: list[Kind], seen: dict) -> list[int]:
-    """How many of each card are still to be placed, from an observation."""
+    """How many of each card can still be placed, from an observation. The first siege machine placed is the only one."""
     brought = seen["army"]
     own = dict(brought["units"]) | dict(brought["sieges"]) | dict(brought["spells"]) | {h: 1 for h in brought["heroes"]}
     castle = {id: count for id, _, count in brought["cc"]}
-    return [0 if k.method in (None, "ability") else (castle if k.castle else own).get(k.id, 0) for k in cards]
+    counts = [0 if k.method in (None, "ability") else (castle if k.castle else own).get(k.id, 0) for k in cards]
+    sieges = [i for i, k in enumerate(cards) if k.method == "deploy" and _is_siege(k.id)]
+    if any(counts[i] < cards[i].count for i in sieges):
+        counts = [0 if i in sieges else n for i, n in enumerate(counts)]
+    return counts

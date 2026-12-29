@@ -1,19 +1,20 @@
 const FRAMES = 30;
 const FORMATS = [
-  { type: "video/mp4;codecs=avc1.640033", ending: "mp4" },
-  { type: "video/webm;codecs=vp9", ending: "webm" },
+  { type: "video/mp4;codecs=avc1.640033,mp4a.40.2", ending: "mp4" },
+  { type: "video/mp4;codecs=avc1.640033,opus", ending: "mp4" },
+  { type: "video/webm;codecs=vp9,opus", ending: "webm" },
   { type: "video/webm", ending: "webm" },
 ];
 
-/** Films the canvases inside `stage`, each with a caption, until it is stopped. */
-export function film(stage: HTMLElement, captions: () => string[]) {
+/** Films the canvases inside `stage`, each with a caption, and `sounds`, until it is stopped. */
+export function film(stage: HTMLElement, captions: () => string[], sounds: MediaStreamTrack[]) {
   const format = FORMATS.find((f) => MediaRecorder.isTypeSupported(f.type));
   if (!format) throw new Error("This browser can't record video.");
   const [canvas, ratio, whole] = [document.createElement("canvas"), window.devicePixelRatio || 1, stage.getBoundingClientRect()];
   // video formats want even sizes
   [canvas.width, canvas.height] = [Math.floor((whole.width * ratio) / 2) * 2, Math.floor((whole.height * ratio) / 2) * 2];
   const g = canvas.getContext("2d")!;
-  const recorder = new MediaRecorder(canvas.captureStream(FRAMES), { mimeType: format.type, videoBitsPerSecond: 12_000_000 });
+  const recorder = new MediaRecorder(new MediaStream([...canvas.captureStream(FRAMES).getTracks(), ...sounds]), { mimeType: format.type, videoBitsPerSecond: 12_000_000 });
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => parts.push(e.data);
   let handle = 0;

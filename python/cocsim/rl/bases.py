@@ -30,12 +30,14 @@ def load(split, town_hall=TOWN_HALL):
 def symmetric(base, k):
     """`base` under map symmetry `k`: a mirror for k >= 4, then k % 4 quarter turns."""
     def move(row, w, h):
-        x, y = row["x"], row["y"]
+        x, y, aim = row["x"], row["y"], row.get("aim", 0)
         if k >= 4:
             x = MAP - x - w
+            aim = 180 - aim
         for _ in range(k % 4):
             x, y, w, h = MAP - y - h, x, h, w
-        return {**row, "x": x, "y": y}
+            aim += 90
+        return {**row, "x": x, "y": y, **({"aim": aim % 360} if "aim" in row else {})}
     out = dict(base)
     for table, key in (("buildings", "name"), ("traps", "name"), ("heroes", "hero")):
         out[table] = [move(r, *footprint("hero_flags" if table == "heroes" else table, r[key])) for r in base.get(table) or []]
@@ -46,6 +48,12 @@ def _row(row):
     out = {k: row[k] for k in ("name", "level", "x", "y") if k in row}
     if row.get("alt_mode"):
         out["alt_mode"] = True
+    if "facing_deg" in row:     # counted from -x, the game's from +x
+        out["aim"] = (row["facing_deg"] + 180) % 360
+    if row.get("weapon"):
+        out["weapon"] = row["weapon"]
+    if row.get("crafted"):      # the source doesn't say its modules' levels
+        out["crafted"] = {"name": row["crafted"], "modules": [1, 1, 1]}
     if row.get("air_mode"):
         out["client"] = {"air_mode": True}
     return out

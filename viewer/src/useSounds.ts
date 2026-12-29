@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
 import type { Art } from "./art";
 import { heard } from "./events";
 import type { Battle } from "./useGame";
@@ -18,14 +18,28 @@ function expected(art: Art, battle: Battle): string[] {
   }).flatMap(([, files]) => files);
 }
 
-/** Plays the battle's sounds as `sub` moves forward. Browsers stay silent until the page's first click. */
+interface Audio {
+  context: AudioContext;
+  /** what everything plays into */
+  out: GainNode;
+  /** the same sound, for a recording */
+  stream: MediaStream;
+  buffers: Map<string, AudioBuffer | undefined>;
+}
+
+/** Plays the battle's sounds as `sub` moves forward. Browsers stay silent until the page's first click. Returns where a
+ * recording gets them from. */
 export function useSounds(battle: Battle | null, sub: RefObject<number>, art: Art | undefined, on: boolean) {
-  const audio = useRef<{ context: AudioContext; buffers: Map<string, AudioBuffer | undefined> } | null>(null);
+  const audio = useRef<Audio | null>(null);
 
   useEffect(() => {
     if (!art) return;
     const context = new AudioContext();
-    audio.current = { context, buffers: new Map() };
+    const [out, copy] = [context.createGain(), context.createMediaStreamDestination()];
+    out.gain.value = VOLUME;
+    out.connect(context.destination);
+    out.connect(copy);
+    audio.current = { context, out, stream: copy.stream, buffers: new Map() };
     const wake = () => void context.resume();
     window.addEventListener("pointerdown", wake);
     return () => {
@@ -37,7 +51,7 @@ export function useSounds(battle: Battle | null, sub: RefObject<number>, art: Ar
 
   useEffect(() => {
     if (!battle || !art || !on || !audio.current) return;
-    const { context, buffers } = audio.current;
+    const { context, out, buffers } = audio.current;
     const fetched = (file: string) => {
       if (!buffers.has(file)) {
         buffers.set(file, undefined);
@@ -54,10 +68,9 @@ export function useSounds(battle: Battle | null, sub: RefObject<number>, art: Ar
       const buffer = takes && fetched(takes[Math.floor(Math.random() * takes.length)]!);
       if (!buffer || performance.now() - (started.get(event) ?? -APART_MS) < APART_MS) return;
       started.set(event, performance.now());
-      const [source, gain] = [context.createBufferSource(), context.createGain()];
+      const source = context.createBufferSource();
       source.buffer = buffer;
-      gain.gain.value = VOLUME;
-      source.connect(gain).connect(context.destination);
+      source.connect(out);
       source.start();
     };
     let [last, handle] = [sub.current, 0];
@@ -75,4 +88,5 @@ export function useSounds(battle: Battle | null, sub: RefObject<number>, art: Ar
     listen();
     return () => cancelAnimationFrame(handle);
   }, [battle, sub, art, on]);
+  return useCallback(() => audio.current?.stream.getAudioTracks() ?? [], []);
 }

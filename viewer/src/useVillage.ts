@@ -9,12 +9,13 @@ interface Steps {
 }
 
 const KEPT = 200;
+const NOTHING = { things: [], guards: { units: [], space: [] } };
 
 /** The village being built, with everything that was done to it. */
 export function useVillage() {
   const [{ past, now, future }, setSteps] = useState<Steps>({ past: [], now: null, future: [] });
   const [name, setName] = useState("");
-  const [placeable, setPlaceable] = useState<api.Placeable[]>([]);
+  const [{ things: placeable, guards }, setOffer] = useState<{ things: api.Placeable[]; guards: api.GuardsOffer }>(NOTHING);
   const [chosen, setChosen] = useState<number | null>(null);
   const [error, setError] = useState("");
   const townHall = now?.townHall;
@@ -36,20 +37,22 @@ export function useVillage() {
 
   useEffect(() => {
     if (townHall === undefined) return;
-    api.getThings(townHall).then((r) => setPlaceable(r.things)).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    api.getThings(townHall).then(setOffer).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [townHall]);
   const things: Things = useMemo(() => new Map(placeable.map((t) => [keyOf(t), t])), [placeable]);
 
   /** `joined`: part of the step before, as when a wall is drawn. */
-  const change = useCallback((make: (pieces: Piece[]) => Piece[], joined = false) => {
+  const step = useCallback((make: (now: Village) => Partial<Village>, joined = false) => {
     setSteps((s) => (s.now
-      ? { past: joined ? s.past : [...s.past.slice(-KEPT), s.now], now: { ...s.now, pieces: make(s.now.pieces) }, future: [] }
+      ? { past: joined ? s.past : [...s.past.slice(-KEPT), s.now], now: { ...s.now, ...make(s.now) }, future: [] }
       : s));
   }, []);
+  const change = useCallback((make: (pieces: Piece[]) => Piece[], joined = false) => step((now) => ({ pieces: make(now.pieces) }), joined), [step]);
+  const setGuards = useCallback((defending: api.Guard[]) => step(() => ({ guards: defending })), [step]);
   const alter = useCallback((id: number, more: Partial<Piece>) => change((all) => all.map((p) => (p.id === id ? { ...p, ...more } : p))), [change]);
   const add = useCallback((thing: api.Placeable, x: number, y: number, joined = false) => {
     if (!now) return;
-    const piece = { id: nextId(now), table: thing.table, name: thing.name, level: thing.top, x, y, other: false, rest: {} };
+    const piece = { id: nextId(now), table: thing.table, name: thing.name, level: thing.top, x, y, other: false, settings: thing.fresh, rest: {} };
     change((all) => [...all, piece], joined);
   }, [change, now]);
   const remove = useCallback((id: number) => {
@@ -63,7 +66,7 @@ export function useVillage() {
     ? { past: [...s.past, s.now], now: s.future[0]!, future: s.future.slice(1) } : s)), []);
 
   return {
-    village: now, things, placeable, name, setName, chosen, setChosen, error, setError, open, show, change, alter, add, remove, undo, redo,
+    village: now, things, placeable, guards, setGuards, name, setName, chosen, setChosen, error, setError, open, show, change, alter, add, remove, undo, redo,
     canUndo: past.length > 0, canRedo: future.length > 0,
   };
 }

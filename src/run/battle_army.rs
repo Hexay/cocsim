@@ -59,12 +59,15 @@ impl Army {
         overlay.bdata.get(&gid).and_then(|r| r.get(&DEF_SIEGE)).is_some_and(|v| *v != 0)
     }
 
-    /// One deploy command's unit leaves the avatar; false when it has none (the client refuses the command).
+    /// One deploy command's unit leaves the avatar; false when it has none, or it is a second siege machine (the client
+    /// refuses the command).
     pub fn deploy(&mut self, overlay: &Overlay, c: &PlaceCmd) -> bool {
         match c.ct {
-            DEPLOY if self.is_siege(overlay, c.data) => {
-                self.siege_out = true;
-                take(&mut self.sieges, c.data)
+            _ if c.ct.abs() == DEPLOY && self.is_siege(overlay, c.data) => {
+                let taken = !self.siege_out
+                    && if c.ct == DEPLOY { take(&mut self.sieges, c.data) } else { self.take_given(c.data) };
+                self.siege_out |= taken;
+                taken
             }
             DEPLOY => take(&mut self.units, c.data),
             SPELL => take(&mut self.spells, c.data),
@@ -73,12 +76,13 @@ impl Army {
                 self.heroes.retain(|h| *h != c.data);
                 self.heroes.len() < n
             }
-            _ if c.ct == -DEPLOY || c.ct == -SPELL => {
-                self.siege_out |= self.is_siege(overlay, c.data);
-                self.cc.iter_mut().find(|u| u.0 == c.data && u.2 > 0).map(|u| u.2 -= 1).is_some()
-            }
+            _ if c.ct == -DEPLOY || c.ct == -SPELL => self.take_given(c.data),
             _ => true,
         }
+    }
+
+    fn take_given(&mut self, gid: u32) -> bool {
+        self.cc.iter_mut().find(|u| u.0 == gid && u.2 > 0).map(|u| u.2 -= 1).is_some()
     }
 
     /// The Clan Castle troops left are those of the bunker holding them: the portal's, else a carrier siege's.

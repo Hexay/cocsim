@@ -17,8 +17,8 @@ def footprint(table, name):
 
 
 def deployable(base):
-    """[x, y] -> whether troops can be placed there at the start, for all the attacker can tell: a Hidden Tesla does not
-    block. Later more tiles open, none close."""
+    """[x, y] -> whether troops can be placed there. It stays so all battle: a fallen building still blocks, and a Hidden
+    Tesla never does."""
     free = np.ones((MAP, MAP), bool)
 
     def block(row, w, h):

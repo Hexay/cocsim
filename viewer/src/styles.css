@@ -90,10 +90,12 @@ form .tabs button[aria-pressed="true"] { background: var(--ink); border-color: v
 .picker p { margin: 0; }
 .picker h3, .picker summary { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 .picker summary { cursor: pointer; }
+.modules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.guards h3 { margin: 0 0 6px; font-size: 14px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 5px; }
-form .cards .card { position: relative; padding: 0; min-height: 54px; overflow: hidden; border: 2px solid #b9bfae; background: #e9e8dc; color: var(--ink);
+.cards .card { position: relative; padding: 0; min-height: 54px; overflow: hidden; border: 2px solid #b9bfae; background: #e9e8dc; color: var(--ink);
   font-size: 10px; line-height: 1.15; }
-form .cards .card[aria-pressed="true"] { border-color: var(--blue); }
+.cards .card[aria-pressed="true"] { border-color: var(--blue); }
 .cards .card img { width: 100%; height: 50px; object-fit: cover; display: block; }
 .cards .card b { position: absolute; top: 0; left: 3px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-size: 14px; }
 .timeline { display: flex; gap: 14px; align-items: center; }

@@ -4,9 +4,10 @@ import { film, save } from "./clip";
 interface ClipButtonProps {
   stage: RefObject<HTMLElement | null>;
   captions: () => string[];
+  sounds: () => MediaStreamTrack[];
 }
 
-export function ClipButton({ stage, captions }: ClipButtonProps) {
+export function ClipButton({ stage, captions, sounds }: ClipButtonProps) {
   const filming = useRef<ReturnType<typeof film> | null>(null);
   const latest = useRef(captions);
   latest.current = captions;
@@ -19,7 +20,7 @@ export function ClipButton({ stage, captions }: ClipButtonProps) {
         filming.current = null;
         save(file, name);
       } else if (stage.current) {
-        filming.current = film(stage.current, () => latest.current());
+        filming.current = film(stage.current, () => latest.current(), sounds());
       }
       setOn(filming.current !== null);
     } catch (e) {

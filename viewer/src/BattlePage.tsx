@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type Menu, type Named, type Tap, replayUrl } from "./api";
 import { Arena, type Shows } from "./Arena";
 import { ArmyBar } from "./ArmyBar";
 import { ClipButton } from "./ClipButton";
 import { EditPanel } from "./EditPanel";
 import { MindPanel } from "./MindPanel";
-import { momentAt } from "./playback";
+import { TILE, momentAt } from "./playback";
+import { isOpen, redGround } from "./redGround";
 import { MINDS, StartForm } from "./StartForm";
 import { Timeline } from "./Timeline";
 import { type Battle, RECORDED, firstSub, reach, type useGame } from "./useGame";
@@ -27,10 +28,11 @@ export function BattlePage({ menu, game, shows, icons, sound, draft, onMenu }: B
   const [watched, setWatched] = useState<number | "chosen">("chosen");
   const [troop, setTroop] = useState(FIRST_TROOP);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [refusedAt, setRefusedAt] = useState(-Infinity);
   const stage = useRef<HTMLElement>(null);
   const { editing, setEditing } = game;
   const [battle, rival] = game.state.type === "playing" ? [game.state.battle, game.state.rival] : [null, null];
-  useSounds(battle, game.sub, shows.art, sound);
+  const sounds = useSounds(battle, game.sub, shows.art, sound);
   useEffect(() => setChosen(null), [editing]);
 
   const moment = battle && momentAt(battle.frames, battle.decisions, game.shownSub);
@@ -40,8 +42,16 @@ export function BattlePage({ menu, game, shows, icons, sound, draft, onMenu }: B
   const add = (kind: number, where: [number, number] | null) => {
     if (battle) change([...battle.taps, { sub: Math.max(Math.round(game.sub.current), firstSub(battle)), kind, where, refused: null }]);
   };
+  const { method } = battle?.layout.kinds[troop] ?? {};
+  const placing = (person || editing) && (method === "deploy" || method === "hero") && moment?.frame.over === null
+    && (moment.frame.left[troop] ?? 0) > 0;
+  const closed = battle?.layout.closed;
+  const ground = useMemo(() => redGround(closed ?? []), [closed]);
   const tap = (x: number, y: number) => {
-    if (editing) add(troop, [Math.round(x), Math.round(y)]);
+    if (placing && closed && !isOpen(closed, x / TILE, y / TILE)) {
+      setRefusedAt(performance.now());
+      game.refuse("tile");
+    } else if (editing) add(troop, [Math.round(x), Math.round(y)]);
     else if (person) void game.tap(troop, x, y);
   };
   const beside = rival && rival !== battle ? rival : null;
@@ -58,7 +68,7 @@ export function BattlePage({ menu, game, shows, icons, sound, draft, onMenu }: B
         {battle && (
           <Arena
             battle={battle} sub={game.sub} shownSub={game.shownSub} shows={shows} title={beside ? "Now" : undefined}
-            thought={person || editing ? undefined : watched} onTap={tap}
+            thought={person || editing ? undefined : watched} onTap={tap} red={placing ? { ground, refusedAt } : null}
             taps={editing ? { chosen, onChoose: setChosen, onChange: change } : undefined}
           />
         )}
@@ -77,7 +87,7 @@ export function BattlePage({ menu, game, shows, icons, sound, draft, onMenu }: B
               <button type="button" aria-pressed={rival !== null} onClick={() => game.compare(rival === null)}>
                 {rival === null ? "Compare with the next battle" : beside ? "Stop comparing" : "Kept for comparing"}
               </button>
-              {!editing && <ClipButton stage={stage} captions={() => [...(beside ? [caption(beside, game.rivalSub.current)] : []), caption(battle, game.sub.current)]} />}
+              {!editing && <ClipButton stage={stage} sounds={sounds} captions={() => [...(beside ? [caption(beside, game.rivalSub.current)] : []), caption(battle, game.sub.current)]} />}
               {!editing && <a href={replayUrl(battle.id)} download="battle.json">Save replay</a>}
             </div>
             {editing && (

@@ -16,9 +16,9 @@ Then open http://localhost:8790. Only this machine can connect.
 - **Change an attack**: drag a troop, spell or hero to another place, give it another time, take it out or add one. The battle is
   played again from just before the change, with undo and redo. A tap the game refuses is struck out and says why.
 - **Compare** two battles side by side on one clock: the attack before and after a change, or any two.
-- **Record a clip** of what is on screen as a video file.
+- **Record a clip** of what is on screen as a video file, with the battle's sounds.
 - **Take over** either at any moment, or hand it to the automatic attacker. It goes on from exactly there; the first battle is
-  kept.
+  kept. The ground is red where no troop can be put. An attack places one siege machine, however many it brings.
 - **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
 - **See what a policy weighs**: the odds of each kind of action, where it would put it, and the result it expects. Policies are
   trained for Town Hall 9 ([rl.md](rl.md)).
@@ -32,8 +32,10 @@ your Town Hall still allows. Save it, export it as a file, or attack it right aw
 
 Your villages and armies are kept in `~/.cocsim/own/`. An exported village is the `base` of a [scenario](scenarios.md).
 
-Not in the editor yet: which way an Air Sweeper points, a Town Hall's weapon level, defending Clan Castle troops and crafted
-defenses. Villages that have them keep them. Defending heroes below Town Hall 6 can't be simulated.
+Some buildings have more to set: which way an Air Sweeper or Firespitter points, a Spell Tower's spell, the crafted defense on a
+Crafting Station with the levels of its modules, and the troops that defend from the Clan Castle. Those come at the level a Town
+Hall two higher would train, as in recorded battles. A Town Hall's weapon has one level in this version of the game, so there is
+nothing to set. Defending heroes below Town Hall 6 can't be simulated.
 
 ## Importing villages
 
@@ -62,7 +64,8 @@ matched by eye and ear.
 
 ## Moving around
 
-Drag to move the map and scroll to zoom. Hidden traps and Teslas can be shown; the policy never sees them.
+Drag to move the map and scroll to zoom; with the game's art, zooming out ends where its scenery does. Hidden
+traps and Teslas can be shown; the policy never sees them.
 
 ## Changing it
 

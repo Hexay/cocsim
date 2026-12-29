@@ -3,7 +3,8 @@ import { type Batch, type Matrix, PLAIN, type Tint } from "./batch";
 import { type Scene, makeBrush } from "./brush";
 import { COLLAPSE_MS, drawCollapse } from "./particles";
 import { type Moment, TILE } from "./playback";
-import { type Camera, MAP } from "./projection";
+import { type Camera, MAP, SCENE, scaleOf } from "./projection";
+import { layRedGround } from "./redGround";
 import { drawOver, drawUnder } from "./spells";
 import { type Playing, type Weapon, compose, drawSprite } from "./sprite";
 import { act, drawUnit } from "./units";
@@ -36,8 +37,13 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
   const look = (b: Building) => art.building(b.name, b.level, b.other);
 
   const [scenery, ground] = [art.part("backdrop", "scenery"), art.part("backdrop", "ground")];
+  const [middleX, middleY, tile] = [camera.width / 2 + camera.panX, camera.height / 2 + camera.panY, scaleOf(camera)];
+  const [across, down] = [SCENE.right - SCENE.left, SCENE.bottom - SCENE.top];
+  batch.clip({ x: middleX + SCENE.left * tile, y: middleY + SCENE.top * tile, width: across * tile, height: down * tile });
   drawSprite(batch, scenery, scenery?.entry.sprite, { type: "loop", ms }, compose(at(MAP / 2, MAP / 2), SCENERY));
   drawSprite(batch, ground, ground?.entry.sprite, { type: "loop", ms }, at(MAP / 2, MAP / 2));
+  batch.clip(null);
+  if (scene.red) layRedGround(batch, camera, scene.red.ground, scene.red.strength);
   for (const b of layout.buildings) {
     const part = look(b);
     if (standing(b) && !hidden.has(b.id)) drawSprite(batch, part, part?.entry.base, { type: "loop", ms }, at(b.x, b.y));

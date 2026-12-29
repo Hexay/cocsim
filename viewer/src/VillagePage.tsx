@@ -4,7 +4,7 @@ import type { Shows } from "./Arena";
 import { Palette } from "./Palette";
 import { PiecePanel } from "./PiecePanel";
 import type { VillageState } from "./useVillage";
-import { keyOf, toBase } from "./village";
+import { atLevel, keyOf, toBase } from "./village";
 import { VillageFiles } from "./VillageFiles";
 import { VillageMap } from "./VillageMap";
 import { VillagePicker, type Picked } from "./VillagePicker";
@@ -13,11 +13,12 @@ interface VillagePageProps {
   menu: Menu;
   state: VillageState;
   shows: Shows;
+  icons: Record<string, string>;
   onMenu: (menu: Menu) => void;
   onAttack: (village: Named) => void;
 }
 
-export function VillagePage({ menu, state, shows, onMenu, onAttack }: VillagePageProps) {
+export function VillagePage({ menu, state, shows, icons, onMenu, onAttack }: VillagePageProps) {
   const { village, things, placeable, name, setName, chosen, setChosen, error, setError, open, change, remove: take, undo, redo } = state;
   const [picked, setPicked] = useState<Picked>({ townHall: village?.townHall ?? 9, ref: { type: "starter", townHall: village?.townHall ?? 9 } });
   const [brush, setBrush] = useState<Placeable | null>(null);
@@ -77,7 +78,10 @@ export function VillagePage({ menu, state, shows, onMenu, onAttack }: VillagePag
             <div className="row">
               <button type="button" disabled={!state.canUndo} onClick={undo}>Undo</button>
               <button type="button" disabled={!state.canRedo} onClick={redo}>Redo</button>
-              <button type="button" onClick={() => change((all) => all.map((p) => ({ ...p, level: things.get(keyOf(p))?.top ?? p.level })))}>
+              <button type="button" onClick={() => change((all) => all.map((p) => {
+                const own = things.get(keyOf(p));
+                return own ? atLevel(p, own, own.top) : p;
+              }))}>
                 All to the highest level
               </button>
             </div>
@@ -85,7 +89,7 @@ export function VillagePage({ menu, state, shows, onMenu, onAttack }: VillagePag
             <button type="button" className="main" onClick={() => onAttack({ name: name.trim() || "Your village", base: toBase(village) })}>Attack this village</button>
           </section>
         )}
-        {piece && thing && <PiecePanel state={state} piece={piece} thing={thing} />}
+        {village && piece && thing && <PiecePanel state={state} village={village} piece={piece} thing={thing} guards={state.guards} icons={icons} />}
         <p className="quiet">Drag a building to move it. Delete removes it, Ctrl+Z undoes. With walls, hold and drag to draw a line.</p>
       </aside>
       {village && (

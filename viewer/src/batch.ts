@@ -7,6 +7,7 @@ export type Tint = readonly number[];
 
 export const PLAIN: Tint = [1, 1, 1, 1, 0, 0, 0, 1];
 
+const SAME: Matrix = [1, 0, 0, 1, 0, 0];
 const FLOATS = 12;
 const VERTICES = 65_536;
 /** A page and its smaller versions. */
@@ -47,6 +48,7 @@ export class Batch {
   private vertexCount = 0;
   private cornerCount = 0;
   private page = -1;
+  private height = 1;
 
   constructor(canvas: HTMLCanvasElement, private readonly atlas: Atlas) {
     const gl = canvas.getContext("webgl2", { alpha: false, preserveDrawingBuffer: true });
@@ -114,10 +116,28 @@ export class Batch {
   begin(width: number, height: number, background: readonly [number, number, number]) {
     this.copyNew();
     const gl = this.gl;
+    this.height = height;
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     gl.clearColor(...background, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(this.size, width, height);
+  }
+
+  /** A plain four-sided patch: corners on screen, the last two as in a strip. */
+  fill(corners: readonly (readonly [number, number])[], tint: Tint) {
+    const { page, x, y } = this.atlas.white;
+    const at = [(x + 4) / PAGE, (y + 4) / PAGE];
+    this.strip(page, corners.flatMap(([px, py]) => [px, py, ...at]), SAME, tint);
+  }
+
+  /** Draws only inside this part of the window from here on, or everywhere. */
+  clip(box: { x: number; y: number; width: number; height: number } | null) {
+    this.flush();
+    const gl = this.gl;
+    if (!box) return gl.disable(gl.SCISSOR_TEST);
+    const ratio = gl.canvas.height / this.height;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(box.x * ratio, (this.height - box.y - box.height) * ratio, box.width * ratio, box.height * ratio);
   }
 
   strip(page: number, points: readonly number[], m: Matrix, tint: Tint) {

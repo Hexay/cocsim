@@ -10,7 +10,7 @@ POST /api/tap      {"id", "kind", "x", "y"}             -> {"refused", "taps"}
 POST /api/edit     {"id", "taps": [{"sub", "kind", "where"}]} -> as start, the battle with these taps
 POST /api/fork     {"id", "sub", "mind"}                -> as start
 POST /api/village  {"type", ...} (shelves.Shelves.village) -> {"name", "base"}
-POST /api/things   {"townHall"}                         -> {"things": village.things}
+POST /api/things   {"townHall"}                         -> {"things": village.things, "guards": guards.offered}
 POST /api/save     {"shelf", "name", "value"}           -> as menu; shelf "villages": a base, "armies": {"attacker", "choice"}
 POST /api/delete   {"shelf", "name"}                    -> as menu
 POST /api/readlink {"link"}                             -> {"choice"}

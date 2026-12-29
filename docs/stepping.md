@@ -27,8 +27,9 @@ stepped through and forked at any moment.
 
 Things are named by GlobalID and positions are in 1/512 tile (`session.TILE`).
 
-**Refusals.** `"tile"`: the ground is not deployable. `"army"`: none left. `"ability"`: no live hero that can use one now.
-`"start"`: the base is not revealed yet. `"over"`: the battle has ended. A refused action changes nothing.
+**Refusals.** `"tile"`: the ground is not deployable. `"army"`: none left, or a second siege machine.
+`"ability"`: no live hero that can use one now. `"start"`: the base is not revealed yet. `"over"`: the battle has ended.
+A refused action changes nothing.
 
 **Observations.** A dict of rows; `session.FIELDS` names the columns. Hitpoints are x100, levels are indexes from 0, and
 team 0 attacks. `time_left` is in sub-steps, None until the first deploy starts the clock. Traps appear once triggered

@@ -4,6 +4,7 @@ import itertools
 from cocsim import content
 from cocsim.geometry import MAP, footprint
 from cocsim.replay.build import WAR
+from cocsim.viewer import guards, settings
 from cocsim.viewer.layout import described
 
 HIGHEST = 19
@@ -11,8 +12,10 @@ EDGE = 3                # tiles around the map without buildings
 TABLES = {"buildings": "name", "traps": "name", "heroes": "hero"}
 OTHER_VILLAGE = "BB "
 WALL, HALL = "Wall", "Town Hall"
+STATION_SINCE = 11      # Town Hall with a Crafting Station, as in recorded battles; the tables say 17 and 19
 ABSORBED = {"Eagle Artillery": 17}      # Town Hall that takes it in; no table says so
 FLAG = "hero_flags"
+PLAIN = {"cone": None, "turn": settings.TURN, "weapons": [], "crafted": []}
 EVENT = ("FreezeBomb", "ShrinkTrap")     # traps few villages have
 CORE = 9                # buildings inside the first ring of a starting village
 ORDER = ("Town Hall", "Defense", "Resource", "Army", "Other")
@@ -30,24 +33,28 @@ def _allowed(town_hall: int) -> dict[str, int]:
             if made_of in counts:
                 counts[made_of] -= counts.get(name) or 0
     counts.update({n: 0 for n, level in ABSORBED.items() if town_hall >= level})
-    return {**counts, HALL: 1}
+    return {**counts, HALL: 1, settings.STATION: int(town_hall >= STATION_SINCE)}
 
 
 def _top(table: str, name: str, town_hall: int) -> int:
     """The highest level a Town Hall allows, 0 for what belongs to none."""
+    if name == settings.STATION:
+        return int(town_hall >= STATION_SINCE)
     column = "RequiredTownHallLevel" if table == "heroes" else "TownHallLevel"
     return sum((r.get(column) or HIGHEST + 1) <= town_hall for r in content.table(table)[name])
 
 
 def things(town_hall: int) -> list[dict]:
-    """[{"table", "count", "top", "otherRange", ...layout.described}]: how many of each thing a Town Hall allows and up to
-    which level. The count is 0 for what it doesn't have; an imported village may."""
+    """[{"table", "count", "top", "otherRange", "fresh": settings of a new one, ...settings.options, ...layout.described}]: how
+    many of each thing a Town Hall allows and up to which level. The count is 0 for what it doesn't have; an imported
+    village may."""
     allowed, out = _allowed(town_hall), []
 
     def add(table, name, count, top):
         count, top = (count, top) if count > 0 and top else (0, len(content.table(table)[name]))
         other = described(table, name, top, True)["range"]
-        out.append({"table": table, "count": count, "top": top, "otherRange": other, **described(table, name, top)})
+        more = {**settings.options(name), "fresh": settings.fresh(name)} if table == "buildings" else {**PLAIN, "fresh": {}}
+        out.append({"table": table, "count": count, "top": top, "otherRange": other, **more, **described(table, name, top)})
     for table in ("buildings", "traps"):
         for name in content.table(table):
             if not name.startswith(OTHER_VILLAGE):
@@ -75,6 +82,8 @@ def check(base: dict) -> dict:
                 raise ValueError("there is no %s" % name)
             if not 1 <= row["level"] <= len(content.table(table)[name]):
                 raise ValueError("%s has no level %s" % (name, row["level"]))
+            if table == "buildings":
+                settings.check(row)
             for tile in _tiles(table, row):
                 if not all(0 < v < MAP - 1 for v in tile):
                     raise ValueError("%s is off the map" % name)
@@ -83,6 +92,7 @@ def check(base: dict) -> dict:
                 taken[tile] = name
     if sum(b["name"] == HALL for b in base["buildings"]) != 1:
         raise ValueError("a village needs one Town Hall")
+    guards.check(base)
     return base
 
 
@@ -102,7 +112,8 @@ def starter(town_hall: int) -> dict:
             around = itertools.product(range(x - gap, x + w + gap), range(y - gap, y + h + gap))
             if x + w <= MAP - EDGE and y + h <= MAP - EDGE and taken.isdisjoint(around):
                 taken.update(itertools.product(range(x, x + w), range(y, y + h)))
-                base[thing["table"]].append({TABLES[thing["table"]]: thing["name"], "level": thing["top"], "x": x, "y": y})
+                base[thing["table"]].append({TABLES[thing["table"]]: thing["name"], "level": thing["top"], "x": x, "y": y,
+                                             **thing["fresh"]})
                 return
 
     def ring(count):

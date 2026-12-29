@@ -1,0 +1,63 @@
+"""What a building has beside its level and mode: where an Air Sweeper points, a Spell Tower's spell and the crafted
+defense on a Crafting Station. The keys are those of docs/scenarios.md."""
+from cocsim import content
+from cocsim.replay.stations import crafted_of
+from cocsim.tables.common import gids
+
+SETTINGS = ("aim", "weapon", "crafted")
+STATION = "Crafting Station"
+TURN = 45               # degrees; the game turns an aimed building by this much
+FIRST_CRAFTED = "Headhunter Tower"      # on a new station; the most used in recorded battles
+
+
+def crafted() -> list[dict]:
+    """[{"name", "tops": the highest level of each of its modules}], the latest season first."""
+    archetypes, modules = content.table("seasonal_defense_archetypes"), content.table("seasonal_defense_modules")
+    names = [r["Archetypes"] for rows in reversed(content.table("seasonal_defense").values()) for r in rows]
+    return [{"name": n, "tops": [len(modules[m]) for m in archetypes[n][0]["Modules"].split(";")]} for n in names]
+
+
+def options(name: str) -> dict:
+    """{"cone": degrees an aimed building covers, or None, "turn", "weapons": [{"name", "level" that brings it}], "crafted"}."""
+    rows = content.table("buildings")[name]
+    return {"cone": rows[0].get("TargetingConeAngle") or None, "turn": TURN,
+            "weapons": [{"name": r["UnlockWeaponMode"], "level": i + 1} for i, r in enumerate(rows) if r.get("UnlockWeaponMode")],
+            "crafted": crafted() if name == STATION else []}
+
+
+def fresh(name: str) -> dict:
+    """The settings of a new building."""
+    has = options(name)
+    first = next((c for c in has["crafted"] if c["name"] == FIRST_CRAFTED), None)
+    return {**({"aim": 0} if has["cone"] else {}), **({"weapon": has["weapons"][0]["name"]} if has["weapons"] else {}),
+            **({"crafted": {"name": first["name"], "modules": first["tops"]}} if first else {})}
+
+
+def opened(base: dict) -> dict:
+    """`base` with the settings its buildings have in the game's own fields under their own keys."""
+    return {**base, "buildings": [{**_stored(r["name"], r.get("client") or {}), **r} for r in base["buildings"]]}
+
+
+def _stored(name, client):
+    if not client:
+        return {}
+    weapon = next((n for n, id in gids("weapons").items() if id == client.get("attack_mode_weapon")), None)
+    made = crafted_of(client) if name == STATION else None
+    return {**({"aim": client["aim_angle"]} if "aim_angle" in client else {}), **({"weapon": weapon} if weapon else {}),
+            **({"crafted": made} if made else {})}
+
+
+def check(row: dict):
+    """Raises a ValueError that says what a building can't have."""
+    if not any(k in row for k in SETTINGS):
+        return
+    name, has = row["name"], options(row["name"])
+    if "aim" in row and (not has["cone"] or row["aim"] not in range(0, 360)):
+        raise ValueError("%s can't point at %s degrees" % (name, row["aim"]))
+    if "weapon" in row and row["weapon"] not in [w["name"] for w in has["weapons"] if w["level"] <= row["level"]]:
+        raise ValueError("%s has no %s at level %d" % (name, row["weapon"], row["level"]))
+    if "crafted" in row:
+        tops = next((c["tops"] for c in has["crafted"] if c["name"] == row["crafted"]["name"]), None)
+        levels = row["crafted"]["modules"]
+        if tops is None or len(levels) != len(tops) or not all(lv in range(1, top + 1) for lv, top in zip(levels, tops)):
+            raise ValueError("%s has no %s with modules of levels %s" % (name, row["crafted"]["name"], levels))

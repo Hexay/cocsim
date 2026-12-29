@@ -34,10 +34,18 @@ const Menu = z.object({
 });
 
 /** A village as docs/scenarios.md describes it; what is not named here is kept as it is. */
+const Settings = z.object({
+  /** degrees from +x towards +y */
+  aim: z.number().optional(),
+  weapon: z.string().optional(),
+  crafted: z.object({ name: z.string(), modules: z.array(int) }).optional(),
+});
+const Guard = z.object({ unit: z.string(), level: int, count: int });
 const Placed = z.object({ level: int, x: int, y: int, alt_mode: z.boolean().optional() }).passthrough();
 export const Base = z.object({
   town_hall: int,
-  buildings: z.array(Placed.extend({ name: z.string() }).passthrough()),
+  buildings: z.array(Placed.merge(Settings).extend({ name: z.string() }).passthrough()),
+  clan_castle: z.array(Guard).default([]),
   traps: z.array(Placed.extend({ name: z.string() }).passthrough()).default([]),
   heroes: z.array(Placed.extend({ hero: z.string() }).passthrough()).default([]),
 }).passthrough();
@@ -74,7 +82,18 @@ const Placeable = z.object({
   air: z.boolean(),
   /** has another mode */
   modes: z.boolean(),
+  /** degrees it covers if it is turned by hand, and by how many it turns */
+  cone: z.number().nullable(),
+  turn: int,
+  /** what it can shoot, and the level that brings it */
+  weapons: z.array(z.object({ name: z.string(), level: int })),
+  /** what can be crafted on it, and each module's highest level */
+  crafted: z.array(z.object({ name: z.string(), tops: z.array(int) })),
+  /** a new one's */
+  fresh: Settings,
 });
+/** What can defend from a Clan Castle, and its room per level. */
+const GuardsOffer = z.object({ units: z.array(z.object({ name: z.string(), level: int, space: int })), space: z.array(int) });
 
 const Kind = z.object({
   label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability", "carried"]), table: z.string(), name: z.string(),
@@ -89,6 +108,8 @@ const Layout = z.object({
   buildings: z.array(Building),
   traps: z.array(z.object({ id: int, name: z.string(), level: int, x: z.number(), y: z.number(), w: z.number() })),
   kinds: z.array(Kind),
+  /** tiles where no troop can be put, as x * MAP + y */
+  closed: z.array(int),
   ring: z.array(z.tuple([z.number(), z.number()])),
 });
 
@@ -144,6 +165,9 @@ export type Counts = z.infer<typeof Counts>;
 export type Base = z.infer<typeof Base>;
 export type Named = z.infer<typeof Named>;
 export type Placeable = z.infer<typeof Placeable>;
+export type Settings = z.infer<typeof Settings>;
+export type Guard = z.infer<typeof Guard>;
+export type GuardsOffer = z.infer<typeof GuardsOffer>;
 export type VillageRef =
   | { type: "imported"; townHall: number; index: number }
   | { type: "own"; name: string }
@@ -185,7 +209,7 @@ export const fork = (id: number, sub: number, mind: string) => call(Started, "fo
 export const play = (name: string, replay: unknown) => call(Started, "play", { name, replay });
 export const edit = (id: number, taps: Pick<Tap, "sub" | "kind" | "where">[]) => call(Started, "edit", { id, taps });
 export const getVillage = (ref: VillageRef) => call(Named, "village", ref);
-export const getThings = (townHall: number) => call(z.object({ things: z.array(Placeable) }), "things", { townHall });
+export const getThings = (townHall: number) => call(z.object({ things: z.array(Placeable), guards: GuardsOffer }), "things", { townHall });
 export const saveVillage = (name: string, value: Base) => call(Menu, "save", { shelf: "villages", name, value });
 export const saveArmy = (name: string, value: { attacker: number; choice: Choice }) =>
   call(Menu, "save", { shelf: "armies", name, value });

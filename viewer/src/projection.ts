@@ -24,6 +24,24 @@ export function scaleOf(c: Camera): number {
   return fit * 0.96 * c.zoom;
 }
 
+/** The clean part of the scenery, in tiles across from the middle of the map: beyond it the art has loose edges. */
+export const SCENE = { left: -57, right: 55, top: -35, bottom: 42 };
+/** Zooming out ends where the scenery fills the window, or in a long one where this much of the map is in it. */
+const [WIDE, HIGH] = [88, 56];
+
+const clamp = (value: number, low: number, high: number) => (low > high ? (low + high) / 2 : Math.min(Math.max(value, low), high));
+
+/** Moves the camera so that it doesn't show what is beyond the scenery. */
+export function keepInScene(c: Camera) {
+  const { left, right, top, bottom } = SCENE;
+  const fills = Math.max(c.width / (right - left), c.height / (bottom - top));
+  const least = Math.min(fills, c.width / WIDE, c.height / HIGH);
+  c.zoom = Math.max(c.zoom, least / scaleOf({ ...c, zoom: 1 }));
+  const s = scaleOf(c);
+  c.panX = clamp(c.panX, c.width / 2 - right * s, -left * s - c.width / 2);
+  c.panY = clamp(c.panY, c.height / 2 - bottom * s, -top * s - c.height / 2);
+}
+
 /** Tiles to pixels; `up` raises the point. */
 export function toScreen(c: Camera, x: number, y: number, up = 0): [number, number] {
   const s = scaleOf(c);

@@ -4,6 +4,7 @@ import type { Batch, Matrix, Tint } from "./batch";
 import type { History } from "./history";
 import { type Moment, SUB_MS } from "./playback";
 import { type Camera, scaleOf, toScreen } from "./projection";
+import type { RedGround } from "./redGround";
 import { type Playing, drawSprite } from "./sprite";
 
 /** The art's units per half tile across. */
@@ -16,6 +17,8 @@ export interface Scene {
   hiddenThings: boolean;
   /** ids of everything that flies */
   flying: ReadonlySet<number>;
+  /** the ground no troop can be put on, when it is shown */
+  red: { ground: RedGround; strength: number } | null;
 }
 
 /** What every part of the scene is drawn with. */

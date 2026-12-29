@@ -4,7 +4,8 @@ import { Batch } from "./batch";
 import { drawBattle, drawGround } from "./drawField";
 import { History } from "./history";
 import { TILE, momentAt } from "./playback";
-import { type Camera, type View, makeCamera, toMap } from "./projection";
+import { type Camera, type View, keepInScene, makeCamera, toMap } from "./projection";
+import { type RedGround, drawRedGround, strengthOf } from "./redGround";
 import { drawStage } from "./stage";
 import type { Battle } from "./useGame";
 
@@ -28,36 +29,35 @@ interface FieldProps {
   grip?: Grip;
   /** where the pointer is when it holds nothing */
   onHover?: (x: number, y: number) => void;
+  /** the ground no troop can be put on, and when one was last refused */
+  red?: { ground: RedGround; refusedAt: number } | null;
   /** drawn over everything */
   overlay?: (g: CanvasRenderingContext2D, c: Camera) => void;
 }
 
 const DRAG = 5;
-/** Fills the window with the scenery, whose edges the game never shows; more is cut off in a narrow or a flat one. */
-const CLOSE = 1.12;
-const CLOSEST = 1.45;
-const SHAPE = 1.55;
-const closeUp = (width: number, height: number) =>
-  Math.min(CLOSE * Math.max(1, width / height / SHAPE, (1.2 * height) / width), CLOSEST);
+const [FARTHEST, CLOSEST] = [0.7, 6];
 const BEYOND = [0.05, 0.08, 0.04] as const;
 
 /** Two canvases: the scene, and over it what explains the scene. */
-export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, onTap, grip, onHover, overlay }: FieldProps) {
+export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, onTap, grip, onHover, red = null, overlay }: FieldProps) {
   const under = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
   const batch = useRef<Batch | null>(null);
   const camera = useRef<Camera>(makeCamera(1, 1, view));
   const drag = useRef<{ x: number; y: number; moved: boolean; held: boolean } | null>(null);
   const extra = useRef(overlay);
+  const redLatest = useRef(red);
   useEffect(() => {
-    extra.current = overlay;
-  }, [overlay]);
+    [extra.current, redLatest.current] = [overlay, red];
+  }, [overlay, red]);
 
   useEffect(() => {
     const el = over.current!;
     const fit = () => {
-      const zoom = art && view === "isometric" ? closeUp(el.clientWidth, el.clientHeight) : 1;
-      camera.current = { ...camera.current, view, zoom, panX: 0, panY: 0 };
+      camera.current = { ...makeCamera(el.clientWidth, el.clientHeight, view), zoom: FARTHEST };
+      if (art && view === "isometric") keepInScene(camera.current);
+      else camera.current.zoom = 1;
     };
     let width = el.clientWidth;
     const watch = new ResizeObserver(() => {
@@ -82,6 +82,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
       const [ratio, width, height] = [window.devicePixelRatio || 1, notes.clientWidth, notes.clientHeight];
       const c = camera.current;
       [c.width, c.height] = [width, height];
+      if (used) keepInScene(c);
       for (const surface of [scene, notes]) {
         if (surface.width !== Math.round(width * ratio) || surface.height !== Math.round(height * ratio)) {
           [surface.width, surface.height] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -90,13 +91,15 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
       g.setTransform(ratio, 0, 0, ratio, 0, 0);
       g.clearRect(0, 0, width, height);
       const moment = momentAt(battle.frames, battle.decisions, sub.current);
+      const red = redLatest.current && { ground: redLatest.current.ground, strength: strengthOf(redLatest.current.refusedAt) };
       if (moment) {
         if (used && batch.current) {
           history.update(battle.frames);
           batch.current.begin(width, height, BEYOND);
-          drawStage(batch.current, c, { art: used, layout: battle.layout, history, hiddenThings, flying }, moment);
+          drawStage(batch.current, c, { art: used, layout: battle.layout, history, hiddenThings, flying, red }, moment);
         } else {
           drawGround(g, c);
+          if (red) drawRedGround(g, c, red.ground, red.strength);
         }
         const kind = thought === "chosen" ? moment.decision?.kind : thought;
         drawBattle(g, c, { layout: battle.layout, moment, thought: kind, hiddenThings, ranges, flying, art: used });
@@ -113,7 +116,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
     const zoom = (e: WheelEvent) => {
       e.preventDefault();
       const c = camera.current;
-      const next = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY / 500), 0.7), 6);
+      const next = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY / 500), FARTHEST), CLOSEST);
       const [x, y] = [e.offsetX - c.width / 2, e.offsetY - c.height / 2];
       c.panX = x - ((x - c.panX) * next) / c.zoom;
       c.panY = y - ((y - c.panY) * next) / c.zoom;

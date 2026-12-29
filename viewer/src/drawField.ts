@@ -51,6 +51,17 @@ export function circle(g: CanvasRenderingContext2D, c: Camera, x: number, y: num
   else g.ellipse(px, py, s * Math.SQRT2, s * Math.SQRT2 * 0.75, 0, 0, 2 * Math.PI);
 }
 
+/** The part of a circle that something covers which points `aim` degrees from +x towards +y. */
+export function sector(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, r: number, aim: number, wide: number) {
+  g.beginPath();
+  g.moveTo(...toScreen(c, x, y));
+  for (let i = 0; i <= 24; i++) {
+    const turn = ((aim + wide * (i / 24 - 0.5)) * Math.PI) / 180;
+    g.lineTo(...toScreen(c, x + r * Math.cos(turn), y + r * Math.sin(turn)));
+  }
+  g.closePath();
+}
+
 /** A see-through patch on the ground, in tiles. */
 export function drawPatch(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, w: number, h: number, fill: string) {
   polygon(g, [toScreen(c, x, y), toScreen(c, x + w, y), toScreen(c, x + w, y + h), toScreen(c, x, y + h)], fill);

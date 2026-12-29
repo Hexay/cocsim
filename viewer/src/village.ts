@@ -1,4 +1,4 @@
-import type { Base, Frame, Layout, Placeable } from "./api";
+import type { Base, Frame, Guard, Layout, Placeable, Settings } from "./api";
 import { TILE } from "./playback";
 import { MAP } from "./projection";
 
@@ -14,6 +14,7 @@ export interface Piece {
   y: number;
   /** in its other mode */
   other: boolean;
+  settings: Settings;
   /** whatever else its row in the village says */
   rest: Record<string, unknown>;
 }
@@ -21,6 +22,8 @@ export interface Piece {
 export interface Village {
   townHall: number;
   pieces: Piece[];
+  /** in the Clan Castle */
+  guards: Guard[];
   rest: Record<string, unknown>;
 }
 
@@ -28,25 +31,40 @@ export interface Village {
 export type Things = ReadonlyMap<string, Placeable>;
 export const keyOf = (t: { table: string; name: string }) => `${t.table}/${t.name}`;
 
-export function fromBase({ town_hall, buildings, traps, heroes, ...rest }: Base): Village {
+const given = ({ aim, weapon, crafted }: Settings): Settings => (
+  { ...(aim === undefined ? {} : { aim }), ...(weapon ? { weapon } : {}), ...(crafted ? { crafted } : {}) });
+
+export function fromBase({ town_hall, buildings, traps, heroes, clan_castle, ...rest }: Base): Village {
   const rows = [
-    ...buildings.map(({ name, ...row }) => ({ table: "buildings" as const, name, row })),
-    ...traps.map(({ name, ...row }) => ({ table: "traps" as const, name, row })),
-    ...heroes.map(({ hero, ...row }) => ({ table: "heroes" as const, name: hero, row })),
+    ...buildings.map(({ name, aim, weapon, crafted, ...row }) => (
+      { table: "buildings" as const, name, settings: given({ aim, weapon, crafted }), row })),
+    ...traps.map(({ name, ...row }) => ({ table: "traps" as const, name, settings: {}, row })),
+    ...heroes.map(({ hero, ...row }) => ({ table: "heroes" as const, name: hero, settings: {}, row })),
   ];
-  const pieces = rows.map(({ table, name, row: { level, x, y, alt_mode, ...more } }, i) => (
-    { id: i + 1, table, name, level, x, y, other: alt_mode ?? false, rest: more }));
-  return { townHall: town_hall, pieces, rest };
+  const pieces = rows.map(({ table, name, settings, row: { level, x, y, alt_mode, ...more } }, i) => (
+    { id: i + 1, table, name, level, x, y, other: alt_mode ?? false, settings, rest: more }));
+  return { townHall: town_hall, pieces, guards: clan_castle, rest };
 }
 
-export function toBase({ townHall, pieces, rest }: Village): Base {
-  const rows = (table: Piece["table"]) => pieces.filter((p) => p.table === table).map(({ name, level, x, y, other, rest: more }) => (
-    { ...more, name, level, x, y, ...(other ? { alt_mode: true } : {}) }));
+export function toBase({ townHall, pieces, guards, rest }: Village): Base {
+  const rows = (table: Piece["table"]) => pieces.filter((p) => p.table === table).map(({ name, level, x, y, other, settings, rest: more }) => (
+    { ...more, ...settings, name, level, x, y, ...(other ? { alt_mode: true } : {}) }));
   return {
-    ...rest, town_hall: townHall, buildings: rows("buildings"), traps: rows("traps"),
+    ...rest, town_hall: townHall, buildings: rows("buildings"),
+    clan_castle: pieces.some((p) => p.name === "Clan Castle") ? guards : [], traps: rows("traps"),
     heroes: rows("heroes").map(({ name, ...row }) => ({ ...row, hero: name })),
   };
 }
+
+/** A piece at another level, with a spell that level has. */
+export function atLevel(piece: Piece, thing: Placeable, level: number): Piece {
+  const { weapon } = piece.settings;
+  const has = !weapon || thing.weapons.some((w) => w.name === weapon && w.level <= level);
+  return { ...piece, level, settings: has ? piece.settings : { ...piece.settings, weapon: thing.weapons[0]?.name } };
+}
+
+/** "LavaLauncher" as "Lava Launcher" */
+export const spaced = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2");
 
 export const nextId = (village: Village) => Math.max(0, ...village.pieces.map((p) => p.id)) + 1;
 
@@ -89,11 +107,11 @@ export function asBattle(village: Village, things: Things): { frames: Frame[]; d
   return {
     decisions: [],
     layout: {
-      name: "", townHall: village.townHall, flying: [], buildings, traps: known.filter((p) => p.table === "traps"), kinds: [], ring: [],
+      name: "", townHall: village.townHall, flying: [], buildings, traps: known.filter((p) => p.table === "traps"), kinds: [], ring: [], closed: [],
     },
     frames: [{
       sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], traps: [], spells: [], shots: [],
-      buildings: buildings.map((b) => [b.id, 1, 1, 0, 0]),
+      buildings: buildings.map((b) => [b.id, 1, 1, b.settings.aim ?? 0, 0]),
       units: heroes.map((h) => [h.id, h.data, (h.x + h.w / 2) * TILE, (h.y + h.h / 2) * TILE, 1, 1, 1, h.level - 1, 0, 0]),
     }],
   };

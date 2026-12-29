@@ -173,8 +173,11 @@ export function useGame() {
     }
   }, []);
 
+  /** Says why the game doesn't take a tap, without asking it. */
+  const refuse = useCallback((reason: string) => setNotice(why(reason)), []);
+
   return {
-    state, sub, rivalSub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, play, takeOver, tap, notice,
+    refuse, state, sub, rivalSub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, play, takeOver, tap, notice,
     editing, setEditing, edit, undo, redo, compare,
     canUndo: steps.current.past.length > 0, canRedo: steps.current.future.length > 0,
   };

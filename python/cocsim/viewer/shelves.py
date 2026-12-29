@@ -2,7 +2,7 @@
 import functools
 
 from cocsim import content
-from cocsim.viewer import armies, army_link, saved, village, villages
+from cocsim.viewer import armies, army_link, guards, saved, settings, village, villages
 from cocsim.viewer.roster import roster, suggest
 
 STARTER, EMPTY = "starter", "empty"
@@ -35,20 +35,24 @@ class Shelves:
     def village(self, chosen):
         """{"name", "base"} of {"type": "imported", "townHall", "index"}, {"type": "own", "name"}, {"type": "starter" or
         "empty", "townHall"} or {"type": "base", "name", "base"}."""
+        with content.using(self.version):
+            found = self._village(chosen)
+            return {**found, "base": settings.opened(found["base"])}
+
+    def _village(self, chosen):
         kind = chosen["type"]
         if kind == "imported":
             return self.imported(int(chosen["townHall"]))[int(chosen["index"])]
         if kind == "own":
             return {"name": chosen["name"], "base": saved.load("villages", chosen["name"])}
-        with content.using(self.version):
-            if kind == "base":
-                return {"name": str(chosen["name"]), "base": village.check(chosen["base"])}
-            make = {STARTER: village.starter, EMPTY: village.empty}[kind]
-            return {"name": "Town Hall %d, %s" % (chosen["townHall"], kind), "base": make(int(chosen["townHall"]))}
+        if kind == "base":
+            return {"name": str(chosen["name"]), "base": village.check(chosen["base"])}
+        make = {STARTER: village.starter, EMPTY: village.empty}[kind]
+        return {"name": "Town Hall %d, %s" % (chosen["townHall"], kind), "base": make(int(chosen["townHall"]))}
 
     def things(self, town_hall):
         with content.using(self.version):
-            return {"things": village.things(town_hall)}
+            return {"things": village.things(town_hall), "guards": guards.offered(town_hall)}
 
     def save(self, shelf, name, value):
         with content.using(self.version):

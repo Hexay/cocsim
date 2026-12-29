@@ -69,7 +69,7 @@ export function App() {
       )}
       {menu && page === "village" && (
         <VillagePage
-          menu={menu} state={village} shows={shows} onMenu={setMenu}
+          menu={menu} state={village} shows={shows} icons={icons} onMenu={setMenu}
           onAttack={(attacked) => { setDraft(attacked); go("battle"); }}
         />
       )}

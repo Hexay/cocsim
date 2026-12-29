@@ -1,11 +1,12 @@
 """What the client needs to draw a village: rows with sizes, ranges and classes from the game's tables."""
+import numpy as np
+
 from cocsim import content
-from cocsim.geometry import footprint
+from cocsim.geometry import deployable, footprint
 from cocsim.replay.build import IDS
 
 CLASSES = ("Defense", "Resource", "Army")
 UNITS = ("characters", "heroes", "pets")
-GEAR = "GearUpBuilding"     # what has it gets its other mode from the Builder Base
 
 
 def described(table: str, name: str, level: int, other: bool = False) -> dict:
@@ -19,14 +20,16 @@ def described(table: str, name: str, level: int, other: bool = False) -> dict:
 
 
 def layout(base: dict) -> dict:
-    """{"townHall", "buildings", "traps", "flying"}. Rows without an "id" are numbered as build.py does."""
+    """{"townHall", "buildings", "traps", "flying", "closed": tiles where no troop can be put, as
+    x * MAP + y}. Rows without an "id" are numbered as build.py does."""
     buildings = [{"id": b.get("id", IDS["buildings"] + i), "level": b["level"], "x": b["x"], "y": b["y"],
                   "other": bool(b.get("alt_mode")), **described("buildings", b["name"], b["level"], bool(b.get("alt_mode")))}
                  for i, b in enumerate(base["buildings"])]
     traps = [{"id": t.get("id", IDS["traps"] + i), "name": t["name"], "level": t["level"], "x": t["x"], "y": t["y"],
               "w": footprint("traps", t["name"])[0]} for i, t in enumerate(base.get("traps") or [])]
     hall = next(b["level"] for b in base["buildings"] if b["name"] == "Town Hall")
-    return {"townHall": hall, "buildings": buildings, "traps": traps, "flying": flying()}
+    return {"townHall": hall, "buildings": buildings, "traps": traps, "flying": flying(),
+            "closed": np.flatnonzero(~deployable(base)).tolist()}
 
 
 def flying() -> list[int]:
