@@ -25,7 +25,7 @@ export function BattleLog({ replays, onWatch, onPlay }: BattleLogProps) {
         {replays.map((r) => (
           <li key={r.name}>
             <span><strong>Town Hall {r.attacker} attacks Town Hall {r.defender}</strong><small>{r.name}</small></span>
-            <button type="button" className="green" aria-label={`Watch ${r.name}`} onClick={() => onWatch(r.name)}>Watch</button>
+            <button type="button" aria-label={`Watch ${r.name}`} onClick={() => onWatch(r.name)}>Watch</button>
           </li>
         ))}
       </ul>

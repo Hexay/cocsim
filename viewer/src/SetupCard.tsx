@@ -17,7 +17,7 @@ export function SetupCard({ title, name, onChange, extra, children }: SetupCardP
       {name && <p>{name}</p>}
       {(onChange || extra) && (
         <div className="row">
-          {onChange && <button type="button" className="green" onClick={onChange}>Change {title.toLowerCase()}</button>}
+          {onChange && <button type="button" aria-label={`Change ${title.toLowerCase()}`} onClick={onChange}>Change</button>}
           {extra}
         </div>
       )}

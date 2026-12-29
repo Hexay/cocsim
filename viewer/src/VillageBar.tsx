@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "./Icon";
 import { Base, type Menu, remove, saveVillage } from "./api";
 import { firstOf } from "./bases";
 import { save } from "./clip";
@@ -55,9 +56,9 @@ export function VillageBar({ menu, state, village, onMenu, onOpen }: VillageBarP
       <div className="row">
         <button type="button" onClick={() => setOpening(true)}>Open…</button>
         <input type="text" aria-label="Village name" placeholder="Name this village" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="button" className="green" disabled={!name.trim()} onClick={() => void attempt(() => saveVillage(name.trim(), toBase(village)), "Saved.")}>Save</button>
-        <button type="button" className="round" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!state.canUndo} onClick={undo}>↶</button>
-        <button type="button" className="round" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!state.canRedo} onClick={redo}>↷</button>
+        <button type="button" disabled={!name.trim()} onClick={() => void attempt(() => saveVillage(name.trim(), toBase(village)), "Saved.")}>Save</button>
+        <button type="button" className="round" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!state.canUndo} onClick={undo}><Icon name="undo" /></button>
+        <button type="button" className="round" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!state.canRedo} onClick={redo}><Icon name="redo" /></button>
         <Popover label="More">
           {(close) => (
             <>

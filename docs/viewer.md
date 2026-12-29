@@ -75,7 +75,7 @@ traps and Teslas can be shown; the policy never sees them.
 ## Changing it
 
 The client is in `viewer/` (TypeScript, React, WebGL) and its build in `python/cocsim/viewer/static/`: after a change, run
-`npm run build` there. Headings use Lilita One (SIL Open Font License, `viewer/public/lilita-one-license.txt`). `npm run dev` serves it with live reload against a running server.
+`npm run build` there. The font is Inter (SIL Open Font License, `viewer/public/inter-license.txt`). `npm run dev` serves it with live reload against a running server.
 
 `python/cocsim/art/` turns the game's files into one small image and JSON file per thing (`catalogue.py` lists them,
 `parts.py` writes them), which `viewer/src/art.ts` loads when a battle first shows that thing.

@@ -91,7 +91,7 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
           <MindPanel layout={battle.layout} decision={moment.decision} mind={mindName(battle.mind)} watched={watched} onWatch={setWatched} />
         )}
         {battle && moment && (
-          <div className="dock">
+          <div className={live ? "dock player" : "dock player whole"}>
             {(live || editing) && game.notice && <p className="toast" role="status">{game.notice}</p>}
             <ArmyBar
               layout={battle.layout} frame={moment.frame} chosen={person || editing ? troop : null} anyAbility={editing}

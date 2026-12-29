@@ -40,13 +40,13 @@ export function SetupWindow({ menu, setup, onMenu, onStart, onWatch, onPlay, onB
   return (
     <Window
       title="Attack" onClose={onClose}
-      foot={tab === "attack" && <button type="button" className="orange big" onClick={onStart}>{mind === "person" ? "Attack!" : "Start battle"}</button>}
+      foot={tab === "attack" && <button type="button" className="main big" onClick={onStart}>{mind === "person" ? "Attack" : "Start battle"}</button>}
     >
       <Tabs tabs={TABS} chosen={tab} onChoose={setTab} />
       {tab === "watch" ? <BattleLog replays={menu.replays} onWatch={onWatch} onPlay={onPlay} /> : (
         <>
           <div className="setup">
-            <SetupCard title="Village" name={`Town Hall ${picked.townHall}: ${base?.name ?? "village"}`} onChange={() => setChanging("village")} extra={<button type="button" onClick={onBuild}>Edit it</button>}>
+            <SetupCard title="Village" name={`Town Hall ${picked.townHall}: ${base?.name ?? "village"}`} onChange={() => setChanging("village")} extra={<button type="button" onClick={onBuild}>Edit</button>}>
               <VillagePreview village={picked.ref} townHall={picked.townHall} />
             </SetupCard>
             <SetupCard

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import type { Battle } from "./useGame";
 import { clockText } from "./playback";
 
@@ -23,12 +24,12 @@ export function Timeline({ battle, last: reached, sub, playing, speed, live, onP
   const left = (at: number) => `${((at - first) / (last - first)) * 100}%`;
   const stars = battle.frames.filter((f, i) => f.stars > (battle.frames[i - 1]?.stars ?? 0));
   const ended = battle.over !== null && sub >= last;
-  const [does, sign] = ended ? ["Replay", "↻"] : playing ? ["Pause", "❚❚"] : ["Play", "▶"];
+  const [does, sign] = ended ? (["Replay", "replay"] as const) : playing ? (["Pause", "pause"] as const) : (["Play", "play"] as const);
   return (
     <div className="timeline">
       <button
         type="button"
-        className="green round play"
+        className="round play"
         aria-label={does}
         title={does}
         onClick={() => {
@@ -36,12 +37,12 @@ export function Timeline({ battle, last: reached, sub, playing, speed, live, onP
           onPlay(ended || !playing);
         }}
       >
-        {sign}
+        <Icon name={sign} />
       </button>
       {!live && <div className="track">
         <div className="marks" aria-hidden="true">
           {battle.taps.filter((t) => t.sub <= last).map((t, i) => <i key={i} className={t.refused ? "tap refused" : "tap"} style={{ left: left(t.sub) }} />)}
-          {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}>★</b>)}
+          {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}><Icon name="star" size={12} /></b>)}
         </div>
         <input
           type="range"

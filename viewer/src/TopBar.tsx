@@ -13,8 +13,8 @@ export function TopBar({ building, hasBattle, onAttack, onGo, children }: TopBar
   return (
     <nav className="top">
       {building && hasBattle && <button type="button" onClick={() => onGo("battle")}>Back to battle</button>}
-      {!building && <button type="button" className="green" onClick={() => onGo("village")}>Build</button>}
-      <button type="button" className="orange" onClick={onAttack}>{building ? "Attack this village" : "Attack"}</button>
+      {!building && <button type="button" onClick={() => onGo("village")}>Build</button>}
+      <button type="button" className="main" onClick={onAttack}>{building ? "Attack this village" : "Attack"}</button>
       {children}
     </nav>
   );

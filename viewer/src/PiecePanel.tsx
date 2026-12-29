@@ -43,7 +43,7 @@ export function PiecePanel({ state, village, piece, thing, guards }: PiecePanelP
       )}
       <SettingsPanel thing={thing} level={piece.level} settings={piece.settings} onChange={(settings) => alter(piece.id, { settings })} />
       {piece.name === "Clan Castle" && <GuardsPanel offer={guards} level={piece.level} guards={village.guards} onChange={setGuards} />}
-      {!fixed && <button type="button" className="red" onClick={() => remove(piece.id)}>Remove</button>}
+      {!fixed && <button type="button" className="danger" onClick={() => remove(piece.id)}>Remove</button>}
     </>
   );
 }

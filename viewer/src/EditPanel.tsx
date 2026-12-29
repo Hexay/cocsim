@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Icon } from "./Icon";
 import type { Tap } from "./api";
 import { SUB_MS, clockText } from "./playback";
 import { type Battle, firstSub, why } from "./useGame";
@@ -36,9 +37,9 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
       <h3>Move troops</h3>
       <p>Drag a dot to move a troop. To add one, go to its moment, pick its card and click the map.</p>
       <div className="row">
-        <button type="button" className="round" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>↶</button>
-        <button type="button" className="round" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>↷</button>
-        <button type="button" className="green" onClick={onDone}>Done</button>
+        <button type="button" className="round" aria-label="Undo" disabled={!canUndo} onClick={onUndo}><Icon name="undo" /></button>
+        <button type="button" className="round" aria-label="Redo" disabled={!canRedo} onClick={onRedo}><Icon name="redo" /></button>
+        <button type="button" className="main" onClick={onDone}>Done</button>
       </div>
       {notice && <p role="alert">{notice}</p>}
       <ol className="taps">
@@ -63,7 +64,7 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
                       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                     />
                   </label>
-                  <button type="button" className="red" onClick={() => { onChoose(null); onChange(battle.taps.filter((_, k) => k !== i)); }}>Remove</button>
+                  <button type="button" className="danger" onClick={() => { onChoose(null); onChange(battle.taps.filter((_, k) => k !== i)); }}>Remove</button>
                   {tap.refused && <p role="alert">{why(tap.refused)}</p>}
                 </div>
               )}

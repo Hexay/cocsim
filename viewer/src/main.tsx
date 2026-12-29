@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import "@fontsource/lilita-one/latin.css";
+import "@fontsource-variable/inter";
 import "./styles/base.css";
 import "./styles/windows.css";
 import "./styles/hud.css";

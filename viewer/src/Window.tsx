@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { Icon } from "./Icon";
 
 interface WindowProps {
   title: string;
@@ -27,7 +28,7 @@ export function Window({ title, onClose, foot, children }: WindowProps) {
       <div className="frame">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="red round" aria-label="Close" onClick={onClose}>✕</button>
+          <button type="button" className="round" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
         </header>
         <div className="body">{children}</div>
         {foot && <footer>{foot}</footer>}

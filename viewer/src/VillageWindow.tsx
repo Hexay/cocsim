@@ -27,7 +27,7 @@ export function VillageWindow({ title, action, menu, first, draft, blank, extra,
   const bases = basesOf(menu, picked.townHall, draft, blank);
   const chosen = keyOfRef(picked.ref);
   return (
-    <Window title={title} onClose={onClose} foot={<>{extra}<button type="button" className="green big" onClick={() => onChoose(picked)}>{action}</button></>}>
+    <Window title={title} onClose={onClose} foot={<>{extra}<button type="button" className="main big" onClick={() => onChoose(picked)}>{action}</button></>}>
       <div className="halls" role="group" aria-label="Town Hall">
         {menu.rosters.map(({ townHall }) => (
           <HallCard key={townHall} townHall={townHall} pressed={townHall === picked.townHall} onClick={() => setPicked(firstOf(menu, townHall))} />

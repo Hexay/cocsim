@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import type { Placeable, Settings } from "./api";
 import { Stepper } from "./Stepper";
 import { spaced } from "./village";
@@ -22,8 +23,8 @@ export function SettingsPanel({ thing, level, settings, onChange }: SettingsPane
     <>
       {thing.cone !== null && (
         <div className="row">
-          <button type="button" onClick={() => turn(-thing.turn)}>↺ Turn left</button>
-          <button type="button" onClick={() => turn(thing.turn)}>↻ Turn right</button>
+          <button type="button" onClick={() => turn(-thing.turn)}><Icon name="replay" size={16} />Turn left</button>
+          <button type="button" onClick={() => turn(thing.turn)}><Icon name="turnRight" size={16} />Turn right</button>
         </div>
       )}
       {thing.weapons.length > 0 && (

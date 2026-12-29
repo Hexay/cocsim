@@ -54,7 +54,7 @@ export function ArmyWindow({ menu, roster, choice, onChange, onTownHall, onMenu,
             </select>
           </label>
           <button type="button" onClick={() => onChange(NO_ARMY)}>Empty</button>
-          <button type="button" className="green big" onClick={onClose}>Done</button>
+          <button type="button" className="main big" onClick={onClose}>Done</button>
         </>
       )}
     >

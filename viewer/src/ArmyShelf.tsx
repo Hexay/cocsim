@@ -37,7 +37,7 @@ export function ArmyShelf({ menu, roster, choice, onChange, onMenu }: ArmyShelfP
           {own.map((a) => (
             <div key={a.name} className="pair">
               <button type="button" className="line" onClick={() => { use(a.name, a.choice); setName(a.name); }}>{a.name}</button>
-              <button type="button" className="red" aria-label={`Delete ${a.name}`} onClick={() => void attempt(async () => {
+              <button type="button" className="danger" aria-label={`Delete ${a.name}`} onClick={() => void attempt(async () => {
                 onMenu(await remove("armies", a.name));
                 return "Deleted.";
               })}>Delete</button>
@@ -50,7 +50,7 @@ export function ArmyShelf({ menu, roster, choice, onChange, onMenu }: ArmyShelfP
             <h3>Keep this army</h3>
             <div className="pair">
               <input type="text" aria-label="Army name" placeholder="Army name" value={name} onChange={(e) => setName(e.target.value)} />
-              <button type="button" className="green" disabled={!name.trim()} onClick={() => void attempt(async () => {
+              <button type="button" disabled={!name.trim()} onClick={() => void attempt(async () => {
                 onMenu(await saveArmy(name.trim(), { attacker: roster.townHall, choice }));
                 return "Saved.";
               })}>Save</button>
@@ -60,7 +60,7 @@ export function ArmyShelf({ menu, roster, choice, onChange, onMenu }: ArmyShelfP
             <h3>Army links, as the game makes them</h3>
             <div className="pair">
               <input type="url" aria-label="Army link" placeholder="https://link.clashofclans.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
-              <button type="button" className="green" disabled={!link} onClick={() => void attempt(async () => {
+              <button type="button" disabled={!link} onClick={() => void attempt(async () => {
                 onChange((await readLink(link)).choice);
                 return "Army taken from the link.";
               })}>Use link</button>

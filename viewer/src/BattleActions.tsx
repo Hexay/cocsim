@@ -20,7 +20,7 @@ export function BattleActions({ menu, battle, game, clip, beside }: BattleAction
   const kept = game.state.type === "playing" && game.state.rival !== null;
   return (
     <div className="actions">
-      <Popover up label="Try something different" className="green">
+      <Popover up label="Try something different">
         {(close) => (
           <>
             <Option title="Take over" text="You play on from this moment." onClick={() => { close(); game.takeOver("person"); }} />
@@ -38,7 +38,7 @@ export function BattleActions({ menu, battle, game, clip, beside }: BattleAction
         )}
       </Popover>
       {clip.on
-        ? <button type="button" className="red" onClick={() => void clip.toggle()}>Stop and save clip</button>
+        ? <button type="button" className="danger" onClick={() => void clip.toggle()}>Stop and save clip</button>
         : (
           <Popover up label="Share">
             {(close) => (

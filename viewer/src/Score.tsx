@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import type { Frame } from "./api";
 import { clockText } from "./playback";
 
@@ -12,7 +13,7 @@ export function Score({ frame, title }: ScoreProps) {
   return (
     <div className="score">
       {title && <em>{title}</em>}
-      <strong aria-label={`${frame.stars} stars`}>{STARS.map((n) => <i key={n} className={n <= frame.stars ? "won" : ""}>★</i>)}</strong>
+      <strong aria-label={`${frame.stars} stars`}>{STARS.map((n) => <i key={n} className={n <= frame.stars ? "won" : ""}><Icon name="star" size={20} /></i>)}</strong>
       <span className="percent">{frame.percent}%</span>
       <span>{frame.timeLeft === null ? "Not started" : `${clockText(frame.timeLeft)} left`}</span>
     </div>

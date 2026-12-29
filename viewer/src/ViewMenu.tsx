@@ -1,4 +1,4 @@
-import { Eye } from "./Eye";
+import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 import type { View } from "./projection";
 
@@ -29,7 +29,7 @@ export function ViewMenu({ shown, first, building, hasSound, onChange }: ViewMen
     </label>
   );
   return (
-    <Popover title="View" className={changed ? "round changed" : "round"} label={<Eye />}>
+    <Popover title="View" className={changed ? "round changed" : "round"} label={<Icon name="eye" size={20} />}>
       {() => (
         <>
           <h3>View</h3>

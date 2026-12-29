@@ -108,7 +108,7 @@ export function halfWidth(art: Sprites, id: number): { x: number; y: number } {
   return extent;
 }
 
-const BACKDROP = [0.55, 0.66, 0.78] as const;
+const BACKDROP = [0.302, 0.341, 0.388] as const;
 
 /** Sprites of one part, on top of each other, fitted into a square of `size` pixels. */
 export function drawPicture(batch: Batch, art: Sprites, ids: readonly (number | null | undefined)[], size: number, aim: number) {
