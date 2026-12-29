@@ -1,6 +1,6 @@
 //! The memory a mechanic works on: the battle image, its own writes on top, and the game's tables.
 use super::columns::Columns;
-use super::image::Image;
+use super::image::{Image, Obj};
 use super::data_names::Names;
 use super::mem::{ADDR_MASK, Mem, Ptr, R, missing};
 use super::readers::{NEAR, Near, OwnItem};
@@ -98,6 +98,12 @@ impl<'a> Memory<'a> {
     }
 }
 
+/// The abilities an AbilityList record names.
+pub fn ability_ptrs(o: &Obj) -> impl Iterator<Item = Ptr> + '_ {
+    let n = (u32::from_le_bytes(o.bytes[0..4].try_into().unwrap()) as usize).min((o.bytes.len() - 0x10) / 8);
+    o.bytes[0x10..0x10 + 8 * n].as_chunks::<8>().0.iter().map(|w| u64::from_le_bytes(*w) & ADDR_MASK)
+}
+
 impl Mem for Memory<'_> {
     #[inline(always)]
     fn read(&mut self, addr: Ptr, n: usize, what: &str) -> R<u64> {
@@ -157,10 +163,7 @@ impl Mem for Memory<'_> {
     fn ptr_list(&mut self, base: Ptr, data_off: u64, count_off: u64, what: &str) -> R<Vec<Ptr>> {
         if (data_off, count_off) == (0x18, 0x24) {
             if let Some(o) = self.img.ability_list(base) {
-                let n = (u32::from_le_bytes(o.bytes[0..4].try_into().unwrap()) as usize).min((o.bytes.len() - 0x10) / 8);
-                return Ok((0..n).map(|i| {
-                    u64::from_le_bytes(o.bytes[0x10 + 8 * i..0x18 + 8 * i].try_into().unwrap()) & ADDR_MASK
-                }).collect());
+                return Ok(ability_ptrs(o).collect());
             }
         }
         let n = self.i32(base, count_off, what)?;

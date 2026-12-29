@@ -178,6 +178,11 @@ impl Objs {
         self.order.pools.iter().find(|e| e.0 == p).map(|e| e.1.clone()).unwrap_or_default()
     }
 
+    /// Whether `v` is what `pool(p)` gives.
+    pub fn pool_is(&self, p: u8, v: &Arc<Vec<u64>>) -> bool {
+        self.order.pools.iter().find(|e| e.0 == p).map_or(v.is_empty(), |e| Arc::ptr_eq(&e.1, v))
+    }
+
     /// Pool `p`'s objects, by address.
     pub fn of_pool(&self, p: u8) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> {
         let keys = self.order.pools.iter().find(|e| e.0 == p).map_or(&[][..], |e| &e.1[..]);

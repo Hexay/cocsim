@@ -33,9 +33,7 @@ pub(super) fn no_array(img: &Image) -> Vec<Ptr> {
 }
 
 pub(super) fn set_array(img: &mut Image, combat: Ptr, a: u64) {
-    if let Some(o) = img.objs.get_mut(&combat) {
-        o.bytes[0x380..0x388].copy_from_slice(&a.to_le_bytes());
-    }
+    img.rewrite(combat, |b| b[0x380..0x388].copy_from_slice(&a.to_le_bytes()));
 }
 
 fn count(img: &Image, combat: Ptr) -> Option<i32> {

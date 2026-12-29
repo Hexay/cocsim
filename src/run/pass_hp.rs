@@ -7,6 +7,7 @@ use super::env_slow::apply_slows;
 use super::kill_order::Deaths;
 use super::own;
 use super::pass::{Entry, Step, copy_bytes};
+use super::pass_order::{entries, rows};
 use super::tally::Tally;
 use crate::check_spawning::Kid;
 use crate::image::Image;
@@ -28,6 +29,10 @@ pub fn land_hits(img: &mut Image, s: &Step, hps: &[Entry], heap: &Writes) {
 
 /// Objects with a hitpoint component (+0x48 when +0x34 bit 2); `Entry::combat` holds the component.
 pub fn hitpoint_list(img: &Image) -> Vec<Entry> {
+    entries(img.units().hitpoints.get_or_init(|| rows(read_hitpoints(img))))
+}
+
+fn read_hitpoints(img: &Image) -> Vec<Entry> {
     img.objs.of_pools(&[0, 2, 3]).filter(|(_, o)| o.bytes.len() >= 0x50 && o.bytes[0x34] & 4 != 0)
         .filter_map(|(a, o)| {
             let hp = u64::from_le_bytes(o.bytes[0x48..0x50].try_into().unwrap()) & ADDR_MASK;

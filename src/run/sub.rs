@@ -4,11 +4,12 @@ use super::env::BattleEnv;
 use super::groups::Groups;
 use super::own::{self, Field};
 use super::pass::{Entry, Step, order};
-use super::pass_order::{characters, structures};
+use super::pass_order::{characters, entries, structures};
 use super::tally::{Tally, bytes};
 use crate::writes::{Cover, Writes};
 use crate::image::Image;
 use crate::mem::{ADDR_MASK, Ptr};
+use crate::unit_lists::Row;
 use crate::ability_boost::ability_subtick_boost;
 use crate::move_step::{move_substep, sync_position};
 use crate::memory::{Memory, data_ctx};
@@ -40,20 +41,19 @@ fn gid(b: &[u8]) -> u32 {
     u32::from_le_bytes(b[0x30..0x34].try_into().unwrap())
 }
 
+/// The characters with a movement component, by GlobalID.
+fn read_movers(img: &Image) -> Vec<Row> {
+    let mut v: Vec<Row> = img.objs.of_pool(0).filter(|(_, o)| o.bytes.len() >= 0x60 && o.bytes[0x34] & 0x10 != 0)
+        .map(|(a, o)| (u64::from_le_bytes(o.bytes[0x58..0x60].try_into().unwrap()) & ADDR_MASK, *a, 0, gid(&o.bytes)))
+        .filter(|(mov, ..)| img.objs.contains_key(mov)).collect();
+    v.sort_by_key(|&(_, a, _, gid)| (gid, a));
+    v
+}
+
 pub fn lists(img: &Image) -> Lists {
     let combats = order(img);
-    let mut chars: Vec<(&u64, &crate::image::Obj)> = img.objs.of_pool(0)
-        .filter(|(_, o)| o.bytes.len() >= 0x60).collect();
-    chars.sort_by_key(|(a, o)| (gid(&o.bytes), **a));
-    let (mut movers, mut owners) = (Vec::new(), Vec::new());
-    for (a, o) in chars {
-        let e = Entry { combat: *a, owner: *a, pool: 0, gid: gid(&o.bytes) };
-        let mov = u64::from_le_bytes(o.bytes[0x58..0x60].try_into().unwrap()) & ADDR_MASK;
-        if o.bytes[0x34] & 0x10 != 0 && img.objs.contains_key(&mov) {
-            movers.push(Entry { combat: mov, ..e });
-            owners.push(e);
-        }
-    }
+    let movers = entries(img.units().movers.get_or_init(|| read_movers(img)));
+    let owners = movers.iter().map(|m| Entry { combat: m.owner, ..*m }).collect();
     Lists { combats, movers, owners, projectiles: by_gid(img, 1, 0x2c8), spells: by_gid(img, LOGIC_SPELL, 0x1c0),
             clocks: clocks::lists(img) }
 }
@@ -123,8 +123,10 @@ pub(super) fn run_substep(s: &Step, l: &Lists, tally: &mut Tally, groups: &Group
     groups.seed(s.t1, &mut env.m.writes);
     let mut ran = HashSet::with_capacity_and_hasher(2 * l.clocks.buildings.len() + 8 * l.owners.len(), Default::default());
     let combat_of: HashMap<Ptr, Entry> = l.combats.iter().map(|e| (e.owner, *e)).collect();
+    let units = s.t1.units();
+    let contexts = units.contexts.get_or_init(|| l.combats.iter().map(|e| (e.combat, data_ctx(s.t1, e.combat))).collect());
     let tick_combat =|env: &mut BattleEnv, tally: &mut Tally, ran: &mut HashSet<Ptr>, e: &Entry| {
-        env.m.data = data_ctx(s.t1, e.combat);
+        env.m.data = contexts.get(&e.combat).copied().unwrap_or_else(|| data_ctx(s.t1, e.combat));
         stage(env, tally, ran, e, "combat sub-tick", &[(e.combat, own::SUB_COMBAT_FIELDS)], |c| subtick(c, e.combat));
         env.m.data = None;
     };

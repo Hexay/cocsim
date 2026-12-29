@@ -12,20 +12,11 @@ pub fn data_has_property(m: &mut impl Mem, data: Ptr, prop: i32) -> R<bool> {
 }
 
 pub fn ability_active_with_property(m: &mut impl Mem, ability: Ptr, prop: i32) -> R<bool> {
-    if m.u8(ability, 0xca, "ability+0xca active")? == 0 {
-        return Ok(false);
-    }
-    let data = m.ptr(ability, 0x18, "ability+0x18 data")?;
-    data_has_property(m, data, prop)
+    m.ability_has(ability, prop)
 }
 
 pub fn immunity_check(m: &mut impl Mem, comp: Ptr, prop: i32) -> R<bool> {
-    for a in abilities(m, comp)? {
-        if ability_active_with_property(m, a, prop)? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    m.active_property(comp, prop)
 }
 
 /// Only the leading abilities in list order count: the walk stops at the first one with a lower priority than the first

@@ -4,8 +4,8 @@ use super::env_hit::SHADOW;
 use super::env_slow::SlowAdd;
 use crate::image::Image;
 use crate::hit_spell::HitCast;
-use crate::mem::{Mem, Ptr, R};
-use crate::memory::Memory;
+use crate::mem::{ADDR_MASK, Mem, Ptr, R};
+use crate::memory::{Memory, ability_ptrs};
 use crate::walk_map::price_now;
 use crate::writes::Cover;
 use crate::fast_hash::FastMap as HashMap;
@@ -133,6 +133,32 @@ impl Mem for BattleEnv<'_> {
             Some(v) => Ok(v),
             None => self.read_on(a, n, w),
         }
+    }
+    #[inline]
+    fn component(&mut self, obj: Ptr, off: u64, bits: u64, mask: u8, w: &str) -> R<Ptr> {
+        if let Some(o) = self.m.clean(obj, off.max(bits) + 8) {
+            let v = u64::from_le_bytes(o[off as usize..off as usize + 8].try_into().unwrap());
+            // a data pointer the image does not hold needs the full read
+            if v >> 48 & 0xff != 0xff {
+                let p = v & ADDR_MASK;
+                return Ok(if o[bits as usize] & mask == 0 { 0 } else { p });
+            }
+        }
+        let p = self.ptr(obj, off, w)?;
+        Ok(if p == 0 || self.u8(obj, bits, "obj component bits")? & mask == 0 { 0 } else { p })
+    }
+    fn active_property(&mut self, comp: Ptr, prop: i32) -> R<bool> {
+        let img = self.m.img;
+        let Some(o) = img.ability_list(comp) else {
+            return self.ptr_list(comp, 0x18, 0x24, "abilities+0x18 list")?.into_iter()
+                .try_fold(false, |any, a| Ok(any || self.ability_has(a, prop)?));
+        };
+        for a in ability_ptrs(o) {
+            if self.ability_has(a, prop)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
     // a projectile freed this sample (its last step, sub.rs ghost) keeps its type at t
     fn get_type(&mut self, o: Ptr) -> R<i32> {

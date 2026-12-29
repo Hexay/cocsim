@@ -100,18 +100,17 @@ pub fn run_pass(s: &Step, owned: &Owned, tally: &mut Tally, l: &Lists, mut sub: 
                 after_tick: &mut AfterTick) -> (Image, Vec<(Ptr, Kid)>) {
     let mut spawns = std::mem::take(&mut sub.spawns);
     // an object freed this sub-step is gone from the pass image (s.t1); it does not tick
-    let live = |e: &Entry| s.t1.objs.contains_key(&e.owner);
+    let same = std::ptr::eq(s.img_t, s.t1);
+    let live = |e: &Entry| same || s.t1.objs.contains_key(&e.owner);
     let list = &l.combats.iter().copied().filter(live).collect::<Vec<_>>();
     let mut hps: Vec<Entry> = hitpoint_list(s.img_t).into_iter().filter(live).collect();
     hitpoint_order(s.img_t, &mut hps);
     let mut movers: Vec<Entry> = l.movers.iter().copied().filter(live).collect();
     order_movers(s.img_t, &mut movers);
     let mut img = groups.spares.copy(s.t1);
-    for e in list {
-        copy_bytes(&mut img, s.img_t, e.combat, &owned.0);
-    }
-    for e in &hps {
-        copy_bytes(&mut img, s.img_t, e.combat, &owned.1);
+    if !same {
+        list.iter().for_each(|e| copy_bytes(&mut img, s.img_t, e.combat, &owned.0));
+        hps.iter().for_each(|e| copy_bytes(&mut img, s.img_t, e.combat, &owned.1));
     }
     let mut heap = PassHeap::new(&mut img, &sub.writes);
     lay_paths(&mut img, std::mem::take(&mut sub.laid));

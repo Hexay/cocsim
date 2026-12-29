@@ -3,6 +3,7 @@
 use super::env::BattleEnv;
 use super::own::{self, Field};
 use super::pass::{Entry, Step};
+use super::pass_order::{entries, rows};
 use super::sub::stage;
 use super::tally::{Tally, bytes};
 use crate::clocks::{ability_clocks, building_clocks, character_clocks, level_frame_clocks};
@@ -14,11 +15,12 @@ use crate::seasonal::updates_of;
 use crate::turret_slew::turret_slew;
 use crate::image::Image;
 use crate::fast_hash::{FastMap as HashMap, FastSet as HashSet};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct ClockLists {
     /// ability owner → its abilities (for the +0xca seed)
-    by_owner: HashMap<Ptr, Vec<Ptr>>,
+    by_owner: Arc<HashMap<Ptr, Vec<Ptr>>>,
     pub levels: Vec<Entry>,
     pub buildings: Vec<Entry>,
     pub chars: Vec<Entry>,
@@ -50,17 +52,25 @@ fn pool(img: &Image, p: u8, min_len: usize, owner_off: Option<usize>) -> Vec<Ent
 }
 
 fn buildings(img: &Image) -> Vec<Entry> {
-    let names = img.names();
-    let list = names.buildings.get_or_init(|| pool(img, 3, 0x1a4, None).iter().map(|e| (e.owner, e.gid)).collect());
-    list.iter().map(|&(a, gid)| Entry { combat: a, owner: a, pool: 3, gid }).collect()
+    entries(img.units().buildings.get_or_init(|| rows(pool(img, 3, 0x1a4, None))))
+}
+
+fn chars(img: &Image) -> Vec<Entry> {
+    entries(img.units().chars.get_or_init(|| rows(pool(img, 0, 0x1d0, None))))
+}
+
+fn abilities_of(img: &Image) -> Arc<HashMap<Ptr, Vec<Ptr>>> {
+    img.units().abilities.get_or_init(|| {
+        let mut by_owner: HashMap<Ptr, Vec<Ptr>> = HashMap::default();
+        for e in pool(img, 38, 0xf8, Some(0x38)) {
+            by_owner.entry(e.owner).or_default().push(e.combat);
+        }
+        Arc::new(by_owner)
+    }).clone()
 }
 
 pub fn lists(img: &Image) -> ClockLists {
-    let mut by_owner: HashMap<Ptr, Vec<Ptr>> = HashMap::default();
-    for e in pool(img, 38, 0xf8, Some(0x38)) {
-        by_owner.entry(e.owner).or_default().push(e.combat);
-    }
-    ClockLists { by_owner, levels: pool(img, 28, 0x24c, None), buildings: buildings(img), chars: pool(img, 0, 0x1d0, None) }
+    ClockLists { by_owner: abilities_of(img), levels: pool(img, 28, 0x24c, None), buildings: buildings(img), chars: chars(img) }
 }
 
 /// Ability clocks of one owner, reading each active flag as it was before this sub-step's ability update.

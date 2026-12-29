@@ -8,6 +8,7 @@ use super::footprints::Footprints;
 use super::mem::{ADDR_MASK, Mem, R};
 use super::shot_object::run_list_of;
 use super::tile_map::TileMap;
+use super::unit_lists::UnitLists;
 use super::writes::{Patch, Writes};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -19,6 +20,7 @@ pub struct Views {
     pub(super) tile_map: RefCell<Option<Arc<TileMap>>>,
     names: RefCell<Option<Arc<Names>>>,
     roster: RefCell<Option<Arc<Roster>>>,
+    units: RefCell<Option<Arc<UnitLists>>>,
     /// (`synth`'s stamp, ability component → key of its first AbilityList record)
     ability_lists: RefCell<(Option<u64>, Arc<FastMap<u64, u64>>)>,
 }
@@ -39,7 +41,29 @@ impl Image {
         }
         if offs.any(|o| data_names::read_from(pool, o)) {
             self.views.names.take();
+            self.views.units.take();
         }
+    }
+
+    /// Rewrites the object at `k` through `f`; false: there is none.
+    pub fn rewrite(&mut self, k: u64, f: impl FnOnce(&mut [u8])) -> bool {
+        let Some((base, o)) = self.objs.holding_mut(k).filter(|(b, _)| *b == k) else { return false };
+        let was = o.bytes.clone();
+        f(&mut o.bytes);
+        let (pool, now) = (o.pool, o.bytes.clone());
+        self.stored(pool, (0..now.len() as u64).filter(|&i| was[i as usize] != now[i as usize]));
+        debug_assert_eq!(base, k);
+        true
+    }
+
+    /// The lists the passes walk.
+    pub fn units(&self) -> Arc<UnitLists> {
+        if let Some(u) = self.views.units.borrow().as_ref().filter(|u| u.fits(&self.objs, &self.defs)) {
+            return u.clone();
+        }
+        let u = Arc::new(UnitLists::new(&self.objs, &self.defs));
+        *self.views.units.borrow_mut() = Some(u.clone());
+        u
     }
 
     /// Stores a word of one object.

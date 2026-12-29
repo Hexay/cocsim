@@ -35,9 +35,10 @@ fn int(img: &Image, a: Ptr) -> i32 {
 /// (building, component) of every guardian component the image holds, in building order.
 fn components(img: &Image) -> Vec<(Ptr, Ptr)> {
     let slot = |o: &Obj| u64::from_le_bytes(o.bytes[SLOT..SLOT + 8].try_into().unwrap()) & ADDR_MASK;
-    let mut v: Vec<(Ptr, Ptr)> = img.objs.of_pool(BUILDING)
-        .filter(|(_, o)| o.bytes.len() >= SLOT + 8 && o.bytes[0x36] >> (T_GUARDIAN - 16) & 1 != 0)
-        .map(|(a, o)| (*a, slot(o))).filter(|(_, c)| img.objs.get(c).is_some_and(|o| o.pool == RUN_HEAP)).collect();
+    let units = img.units();
+    let may = units.guarded.get_or_init(|| img.objs.of_pool(BUILDING)
+        .filter(|(_, o)| o.bytes.len() >= SLOT + 8 && o.bytes[0x36] >> (T_GUARDIAN - 16) & 1 != 0).map(|(a, _)| *a).collect());
+    let mut v: Vec<(Ptr, Ptr)> = may.iter().map(|a| (*a, slot(&img.objs[a]))).filter(|(_, c)| img.objs.get(c).is_some_and(|o| o.pool == RUN_HEAP)).collect();
     v.sort_unstable();
     v
 }

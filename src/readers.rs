@@ -40,6 +40,11 @@ impl<'a> Memory<'a> {
     fn held(&self, a: Ptr, n: usize) -> Option<u64> {
         let (mut base, mut by) = self.near[(a >> 12) as usize % NEAR].get();
         if a.wrapping_sub(base) >= by.len() as u64 {
+            if let Some(((at, ..), Some(own))) = self.own.get() {
+                if n < 8 && (own.head..ITEM).contains(&a.wrapping_sub(at)) {
+                    return self.own_column(a);
+                }
+            }
             (base, by) = self.fetch(a)?;
         }
         let s = by.get((a - base) as usize..)?;
@@ -49,6 +54,19 @@ impl<'a> Memory<'a> {
             1 => *s.first()? as u64,
             _ => return None,
         })
+    }
+
+    /// The object's bytes from `a` on, `n` of them in one page at least, when none has been stored over.
+    #[inline(always)]
+    pub fn clean(&self, a: Ptr, n: u64) -> Option<&'a [u8]> {
+        if (a ^ (a + n - 1)) >> 12 != 0 || !self.writes.page_clear(a) {
+            return None;
+        }
+        let (mut base, mut by) = self.near[(a >> 12) as usize % NEAR].get();
+        if a.wrapping_sub(base) >= by.len() as u64 {
+            (base, by) = self.fetch(a)?;
+        }
+        by.get((a - base) as usize..).filter(|b| b.len() as u64 >= n)
     }
 
     /// Puts the object or data head holding `a` at hand.
