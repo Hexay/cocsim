@@ -33,10 +33,11 @@ fn nested_recordings_undo_their_own_stores() {
 }
 
 #[test]
-fn a_store_is_near_its_page_at_any_high_bits() {
+fn a_store_is_near_its_line_at_any_high_bits() {
     let mut w = Writes::default();
     w.store(1 << 62 | 0x5e00_0000_1020, 4, 5);
-    assert!(w.near(0x5e00_0000_1ff0) && w.near_high(0x5e00_0000_1ff0) && !w.near(0x5e00_0000_2020));
+    assert!(w.near(0x5e00_0000_1030) && w.near_high(0x5e00_0000_1030));
+    assert!(!w.near(0x5e00_0000_1040) && !w.near_high(0x5e00_0000_1040) && !w.near(0x5e00_0000_2020));
     w.store(0x5e00_0000_2020, 4, 5);
     assert!(w.near(0x5e00_0000_2020) && !w.near_high(0x5e00_0000_2020));
 }

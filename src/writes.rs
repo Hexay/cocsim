@@ -85,14 +85,14 @@ impl Writes {
         l
     }
 
-    /// False: nothing is stored in the page of `a`, nor under a higher bit of it.
+    /// False: nothing is stored in the line of `a`, nor under a higher bit of it.
     #[inline]
     pub fn near(&self, a: u64) -> bool {
         let (w, bit) = page(a);
         self.pages.as_ref().is_some_and(|p| p.any[w] & bit != 0)
     }
 
-    /// False: nothing is stored in the page of `a` under a higher bit of it.
+    /// False: nothing is stored in the line of `a` under a higher bit of it.
     #[inline]
     pub fn near_high(&self, a: u64) -> bool {
         let (w, bit) = page(a);

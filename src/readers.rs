@@ -8,7 +8,7 @@ use std::cell::Cell;
 
 /// The objects read last, by page: (start, bytes).
 pub type Near<'a> = [Cell<(u64, &'a [u8])>; NEAR];
-pub const NEAR: usize = 64;
+pub const NEAR: usize = 32;
 
 /// bytes of an AttackerItemData served from the overlay
 const ITEM: u64 = 0x300;

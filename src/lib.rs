@@ -140,6 +140,7 @@ mod overlay_csv;
 mod overlay_raid;
 mod override_end;
 mod override_start;
+mod page_index;
 mod page_table;
 mod path_plan;
 mod patrol_points;

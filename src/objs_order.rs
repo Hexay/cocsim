@@ -1,5 +1,5 @@
 //! The index of `Objs` (objs.rs), shared by its copies until an object joins or leaves one of them.
-use super::page_table::PageTable;
+use super::page_index::PageIndex;
 use std::sync::Arc;
 
 #[derive(Default, Clone)]
@@ -8,7 +8,7 @@ pub struct Order {
     /// the pool of each
     pub of: Vec<u8>,
     /// page → position of the last object that starts at or before its end
-    pub pages: PageTable,
+    pub pages: PageIndex,
     /// the addresses of each pool's objects, in order
     pub pools: Vec<(u8, Arc<Vec<u64>>)>,
 }
