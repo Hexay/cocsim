@@ -36,7 +36,7 @@ Your villages and armies are kept in `~/.cocsim/own/`. An exported village is th
 Some buildings have more to set: which way an Air Sweeper or Firespitter points, a Spell Tower's spell, the crafted defense on a
 Crafting Station with the levels of its modules, and the troops that defend from the Clan Castle. Those come at the level a Town
 Hall two higher would train, as in recorded battles. A Town Hall's weapon has one level in this version of the game, so there is
-nothing to set. Defending heroes below Town Hall 6 can't be simulated.
+nothing to set. Defending heroes below Town Hall 6 can't be simulated. The station looks like the defense crafted on it.
 
 ## Importing villages
 

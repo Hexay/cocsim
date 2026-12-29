@@ -101,6 +101,13 @@ def test_every_setting_changes_the_battle(simulator):
         assert attacked(simulator, village.check(other)).frames != plain, name
 
 
+def test_a_crafting_station_looks_like_its_crafted_defense():
+    station = {"name": "Crafting Station", "level": 1}
+    looks = [settings.look({**station, "crafted": {"name": "Headhunter Tower", "modules": [level] * 3}}) for level in (1, 4, 10)]
+    assert looks == ["Headhunter Tower-1", "Headhunter Tower-2", "Headhunter Tower-4"]
+    assert settings.look(station) == "Crafting Station-1"
+
+
 def test_settings_a_village_cannot_have():
     base = village.starter(9)
     castle = next(b for b in base["buildings"] if b["name"] == "Clan Castle")

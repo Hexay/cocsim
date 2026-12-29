@@ -10,11 +10,27 @@ TURN = 45               # degrees; the game turns an aimed building by this much
 FIRST_CRAFTED = "Headhunter Tower"      # on a new station; the most used in recorded battles
 
 
+def steps(name: str) -> list[int]:
+    """What the levels of a crafted defense's modules must add up to for each of its own levels after the first."""
+    row = content.table("seasonal_defense_archetypes")[name][0]
+    return [int(s) for s in str(row["TotalModuleLevelThresholds"]).split(";")]
+
+
 def crafted() -> list[dict]:
-    """[{"name", "tops": the highest level of each of its modules}], the latest season first."""
+    """[{"name", "tops": the highest level of each of its modules, "steps"}], the latest season first. It gains a level at
+    each of the steps, which count its modules' levels from 0."""
     archetypes, modules = content.table("seasonal_defense_archetypes"), content.table("seasonal_defense_modules")
     names = [r["Archetypes"] for rows in reversed(content.table("seasonal_defense").values()) for r in rows]
-    return [{"name": n, "tops": [len(modules[m]) for m in archetypes[n][0]["Modules"].split(";")]} for n in names]
+    return [{"name": n, "tops": [len(modules[m]) for m in archetypes[n][0]["Modules"].split(";")], "steps": steps(n)}
+            for n in names]
+
+
+def look(row: dict) -> str:
+    """The name of what a building looks like: itself or its crafted defense, and that one's level."""
+    if "crafted" not in row:
+        return "%s-%d" % (row["name"], row["level"])
+    name, levels = row["crafted"]["name"], row["crafted"]["modules"]
+    return "%s-%d" % (name, 1 + sum(sum(levels) - len(levels) >= s for s in steps(name)))
 
 
 def options(name: str) -> dict:

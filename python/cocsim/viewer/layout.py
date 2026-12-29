@@ -4,6 +4,7 @@ import numpy as np
 from cocsim import content
 from cocsim.geometry import deployable, footprint
 from cocsim.replay.build import IDS
+from cocsim.viewer.settings import look, opened
 
 CLASSES = ("Defense", "Resource", "Army")
 UNITS = ("characters", "heroes", "pets")
@@ -22,9 +23,9 @@ def described(table: str, name: str, level: int, other: bool = False) -> dict:
 def layout(base: dict) -> dict:
     """{"townHall", "buildings", "traps", "flying", "bursts", "closed": tiles where no troop can be put, as
     x * MAP + y}. Rows without an "id" are numbered as build.py does."""
-    buildings = [{"id": b.get("id", IDS["buildings"] + i), "level": b["level"], "x": b["x"], "y": b["y"],
+    buildings = [{"id": b.get("id", IDS["buildings"] + i), "level": b["level"], "x": b["x"], "y": b["y"], "look": look(b),
                   "other": bool(b.get("alt_mode")), **described("buildings", b["name"], b["level"], bool(b.get("alt_mode")))}
-                 for i, b in enumerate(base["buildings"])]
+                 for i, b in enumerate(opened(base)["buildings"])]
     traps = [{"id": t.get("id", IDS["traps"] + i), "name": t["name"], "level": t["level"], "x": t["x"], "y": t["y"],
               "w": footprint("traps", t["name"])[0]} for i, t in enumerate(base.get("traps") or [])]
     hall = next(b["level"] for b in base["buildings"] if b["name"] == "Town Hall")

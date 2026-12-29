@@ -20,6 +20,15 @@ test("units move between frames and stop at the last", () => {
   expect(momentAt([], [], 0)).toBeUndefined();
 });
 
+test("units go on walking at the last frame of a battle still being played", () => {
+  const heading = (frames: Frame[], sub: number) => momentAt(frames, [], sub)?.heading.map((f) => f.sub);
+  const frames = [frame(100, 0), frame(108, 512), frame(116, 1024)];
+  expect(heading(frames, 104)).toEqual([100, 108]);
+  expect(heading(frames, 116)).toEqual([108, 116]);
+  expect(heading([...frames, { ...frame(124, 1024), over: "spent" }], 124)).toEqual([124, 124]);
+  expect(heading([frame(100, 0)], 100)).toEqual([100, 100]);
+});
+
 test("a click lands on the tile that was drawn there", () => {
   for (const view of ["isometric", "top"] as const) {
     const camera = { ...makeCamera(900, 600, view), zoom: 1.7, panX: 40, panY: -25 };

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { SUB_MS } from "./playback";
 
-/** Sub-steps the battle plays ahead of what is shown: little for a person, whose taps join at its latest moment. */
+/** Sub-steps the battle plays ahead of what is shown: little for a person, whose taps join at its latest moment. A person's
+ * grow with the speed, as an answer takes as long at any. */
 const AHEAD = { person: 12, attacker: 900 };
 /** An attacker's battle arrives in parts of this many sub-steps, so that the first moments show at once. */
 const PART = 300;
@@ -113,8 +114,8 @@ export function useGame() {
     show(battle.current);
   }, [show]);
 
-  const load = useCallback(async (now: Battle, at: number, all: boolean) => {
-    const ahead = all ? Infinity : now.mind === "person" ? AHEAD.person : AHEAD.attacker;
+  const load = useCallback(async (now: Battle, at: number, all: boolean, pace: number) => {
+    const ahead = all ? Infinity : now.mind === "person" ? AHEAD.person * Math.max(pace, 1) : AHEAD.attacker;
     const last = lastSub(now);
     if (asking.current.has(now.id) || now.over || last >= at + ahead) return;
     asking.current.add(now.id);
@@ -139,10 +140,10 @@ export function useGame() {
       if (now) {
         if (playing) sub.current = Math.min(sub.current + (Math.min(time - before, 100) / SUB_MS) * speed, reach(now, other));
         const all = now.mind !== "person" && (editing || other !== null);
-        void load(now, sub.current, all);
+        void load(now, sub.current, all, speed);
         if (other) {
           rivalSub.current = sub.current - firstSub(now) + firstSub(other);
-          if (other !== now) void load(other, rivalSub.current, other.mind !== "person");
+          if (other !== now) void load(other, rivalSub.current, other.mind !== "person", speed);
         }
         if (time - panels > PANELS_MS) {
           panels = time;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Frame } from "./api";
-import { Facings, facing } from "./facing";
+import { Facings, facing, viewOf } from "./facing";
 
 const walk = (steps: [number, number][]): Frame[] => {
   let [x, y] = [0, 0];
@@ -20,10 +20,18 @@ const views = (frames: Frame[]) => {
 };
 
 test("faces where it is heading", () => {
-  expect(facing([1, 1])).toEqual({ view: 2, mirrored: false });
+  expect(facing([1, 1])).toEqual({ view: 2, steep: 90, mirrored: false });
   expect(facing([-1, -1]).view).toBe(0);
-  expect(facing([1, -1])).toEqual({ view: 1, mirrored: false });
-  expect(facing([-1, 1])).toEqual({ view: 1, mirrored: true });
+  expect(facing([1, -1])).toEqual({ view: 1, steep: 0, mirrored: false });
+  expect(facing([-1, 1])).toEqual({ view: 1, steep: 0, mirrored: true });
+});
+
+test("siege machines have nine views from up to down, some things one", () => {
+  const ways: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+  expect(ways.map((way) => viewOf(facing(way), 9))).toEqual([0, 2, 4, 6, 8, 6, 4, 2]);
+  expect(ways.map((way) => facing(way).mirrored)).toEqual([false, false, false, false, false, true, true, true]);
+  expect(viewOf(facing([1, 1]), 3)).toBe(2);
+  expect(viewOf(facing([1, 1]), 1)).toBe(0);
 });
 
 test("a zigzag path does not turn a sprite at every step, a corner does", () => {

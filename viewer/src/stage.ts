@@ -35,7 +35,7 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
   const standing = (b: Building) => (states.get(b.id)?.[1] ?? 0) > 0;
   const walls = new Set(layout.buildings.filter((b) => b.class === "Wall" && standing(b)).map((b) => b.x * MAP + b.y));
   const wallIds = new Set(layout.buildings.filter((b) => b.class === "Wall").map((b) => b.id));
-  const look = (b: Building) => art.building(b.name, b.level, b.other);
+  const look = (b: Building) => art.building(b.look, b.other);
 
   const [scenery, ground] = [art.part("backdrop", "scenery"), art.part("backdrop", "ground")];
   const [middleX, middleY, tile] = [camera.width / 2 + camera.panX, camera.height / 2 + camera.panY, scaleOf(camera)];

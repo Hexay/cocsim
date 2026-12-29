@@ -48,6 +48,15 @@ describe("a village", () => {
     expect([lowered(2), lowered(1)]).toEqual([{ aim: 90, weapon: "Poison" }, { aim: 90, weapon: "Rage" }]);
   });
 
+  it("shows the crafted defense on a Crafting Station, at the level its modules add up to", () => {
+    const station = { ...thing("buildings", "Crafting Station", 3, "Defense"), crafted: [{ name: "Cake Thrower", tops: [10, 10, 10], steps: [9, 18, 27] }] };
+    const looks = [[4, 4, 3], [4, 4, 4], [10, 10, 10]].map((modules) => {
+      const row = { name: "Crafting Station", level: 1, x: 20, y: 20, crafted: { name: "Cake Thrower", modules } };
+      return asBattle(fromBase({ ...base, buildings: [row] }), new Map([[keyOf(station), station]])).layout.buildings[0]!.look;
+    });
+    expect(looks).toEqual(["Cake Thrower-1", "Cake Thrower-2", "Cake Thrower-4"]);
+  });
+
   it("is drawn as a battle standing still", () => {
     const { frames, layout } = asBattle(fromBase(base), things);
     expect(layout.buildings.map((b) => [b.name, b.other, b.range])).toEqual([["Town Hall", false, 9], ["Cannon", true, 7]]);

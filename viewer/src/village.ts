@@ -63,6 +63,14 @@ export function atLevel(piece: Piece, thing: Placeable, level: number): Piece {
   return { ...piece, level, settings: has ? piece.settings : { ...piece.settings, weapon: thing.weapons[0]?.name } };
 }
 
+/** What a piece looks like; settings.py says the same of a battle's buildings. */
+function lookOf({ name, level, settings: { crafted } }: Piece, thing: Placeable): string {
+  if (!crafted) return `${name}-${level}`;
+  const total = crafted.modules.reduce((sum, module) => sum + module - 1, 0);
+  const steps = thing.crafted.find((c) => c.name === crafted.name)?.steps ?? [];
+  return `${crafted.name}-${1 + steps.filter((s) => total >= s).length}`;
+}
+
 /** "LavaLauncher" as "Lava Launcher" */
 export const spaced = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2");
 
@@ -100,7 +108,7 @@ export function clashes(village: Village, things: Things): Set<number> {
 export function asBattle(village: Village, things: Things): { frames: Frame[]; decisions: []; layout: Layout } {
   const known = village.pieces.flatMap((p) => {
     const thing = things.get(keyOf(p));
-    return thing ? [{ ...thing, ...p, range: p.other ? thing.otherRange : thing.range }] : [];
+    return thing ? [{ ...thing, ...p, look: lookOf(p, thing), range: p.other ? thing.otherRange : thing.range }] : [];
   });
   const buildings = known.flatMap((p) => (p.class === "Trap" || p.class === "Hero" ? [] : [{ ...p, class: p.class }]));
   const heroes = known.filter((p) => p.table === "heroes");

@@ -38,8 +38,8 @@ export class Art {
     return name ? this.part("unit", name) : undefined;
   }
 
-  building(name: string, level: number, other: boolean): Part<"building"> | undefined {
-    const plain = `buildings/${name}-${level}`;
+  building(look: string, other: boolean): Part<"building"> | undefined {
+    const plain = `buildings/${look}`;
     return this.part("building", other && this.names.has(`${plain}+`) ? `${plain}+` : plain);
   }
 

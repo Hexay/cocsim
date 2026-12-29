@@ -10,11 +10,13 @@ from cocsim.art.models import read_model, read_motion
 from cocsim.art.states import FULL_CIRCLE
 from cocsim.art.textures import read_texture
 from cocsim.tables.common import gids
+from cocsim.viewer.settings import STATION
 
 BUILDINGS = "sc/buildings.sc"
 UI = "sc/ui.sc"
 WALL_JOINS = ("", "_1", "_2", "_3")     # joined to nothing, the wall at x - 1, at y - 1, both
 ACTIONS = ("walk", "idle", "attack", "die")
+DIRECTIONS = 3                          # a sprite is drawn in, if its animation doesn't say; siege machines have 9
 DETAIL = ".loda1.glb"                   # the middle of the game's three versions of a model
 UNITS = ("characters", "heroes", "pets")
 SLEEPERS = {"Clan Castle", "Builders Hut"}     # after their first frame they snore, which they don't in battle
@@ -30,16 +32,33 @@ def _scale(row) -> float:
     return int(row.get("Scale") or 100) / 100
 
 
+def _views(count) -> list[str]:
+    """What the names of a sprite's directions end in."""
+    return ["_%d" % (i + 1) for i in range(count)]
+
+
 def _clips(animation, part) -> dict:
-    """{action: {"clips": one per direction (up, side, down) or a single one, "loop", "scale"}}"""
+    """{action: {"clips": one per direction from up over the side to down, or a single one, "loop", "scale"}}"""
     out = {}
     for action in ACTIONS:
         row = (animation or {}).get(action, {})
-        endings = ("_1", "_2", "_3") if row.get("HasDirections") == "TRUE" else ("",)
+        endings = _views(int(row.get("DirectionCount") or DIRECTIONS)) if row.get("HasDirections") == "TRUE" else [""]
         clips = [part.use(row.get("SWF"), row["ExportName"] + e) for e in endings] if row.get("ExportName") else [None]
         if None not in clips:
             out[action] = {"clips": clips, "loop": row.get("Looping") == "TRUE", "scale": _scale(row)}
     return out
+
+
+def _standing(sprites, base, row, part):
+    circle = sprites[0] in part.clips and len(part.clips[sprites[0]]["frames"]) in FULL_CIRCLE
+    return {"sprites": sprites, "base": base, "turret": circle,
+            "ruin": part.use(row["ExportNameDamagedSWF"] or row["SWF"] or BUILDINGS, row["ExportNameDamaged"])}
+
+
+def _crafted(look, part):
+    file = look["OverrideSWF"] or BUILDINGS
+    return _standing([part.use(file, look["OverrideExportName"])], part.use(file, look["OverrideExportNameBase"]),
+                     content.table("buildings")[STATION][0], part)
 
 
 def _building(name, level, other, animations, part):
@@ -51,10 +70,7 @@ def _building(name, level, other, animations, part):
     sprites = [part.use(file, export + j) for j in (WALL_JOINS if name == "Wall" else ("",))]
     if name in SLEEPERS and sprites[0] in part.clips:
         part.clips[sprites[0]]["states"] = {"asleep": [0, 1]}
-    circle = sprites[0] in part.clips and len(part.clips[sprites[0]]["frames"]) in FULL_CIRCLE
-    out = {"sprites": sprites,
-           "base": part.use(file, row["ExportNameBase"]), "turret": circle,
-           "ruin": part.use(row["ExportNameDamagedSWF"] or file, row["ExportNameDamaged"])}
+    out = _standing(sprites, part.use(file, row["ExportNameBase"]), row, part)
     guard = _clips(animations.get(row["DefenderCharacter"]), part)
     if guard:
         out["guard"] = {"actions": guard, "up": (other and row["AltDefenderZ"] or row["DefenderZ"] or 0) / 100}
@@ -68,8 +84,9 @@ def _trap(name, level, part):
 
 def _shot(name, part):
     row = content.table("projectiles")[name][0]
-    sprite = part.use(row["SWF"], row["ExportName"])
-    return None if sprite is None else {"sprite": sprite, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"])}
+    count = (row["DirectionCount"] or 0) // 2       # of a full circle, whose left half is the right one mirrored
+    views = [part.use(row["SWF"], (row["ExportName"] or "") + e) for e in _views(count) or [""]]
+    return None if None in views else {"views": views, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"])}
 
 
 def _sprite_unit(animation, part):
@@ -137,6 +154,9 @@ def catalogue(library, animations) -> tuple[dict, dict]:
             for other in (False, True) if row.get("AlternateExportName") or row.get("AltDefenderZ") else (False,):
                 parts["buildings/%s-%d%s" % (name, level, "+" * other)] = \
                     functools.partial(_building, name, level, other, animations)
+    for name, rows in content.table("seasonal_defense_archetypes").items():
+        for level, look in enumerate(content.table("special_abilities")[rows[0]["SpecialAbility"]], 1):
+            parts["buildings/%s-%d" % (name, level)] = functools.partial(_crafted, look)
     for name, rows in content.table("traps").items():
         for level in range(1, len(rows) + 1):
             parts["traps/%s-%d" % (name, level)] = functools.partial(_trap, name, level)

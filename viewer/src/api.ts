@@ -66,6 +66,8 @@ const Building = z.object({
   air: z.boolean(),
   /** in its other mode */
   other: z.boolean(),
+  /** the name of what it looks like, and that one's level */
+  look: z.string(),
 });
 
 /** Something a village can have: how many, up to which level, and its size in tiles. */
@@ -87,8 +89,8 @@ const Placeable = z.object({
   turn: int,
   /** what it can shoot, and the level that brings it */
   weapons: z.array(z.object({ name: z.string(), level: int })),
-  /** what can be crafted on it, and each module's highest level */
-  crafted: z.array(z.object({ name: z.string(), tops: z.array(int) })),
+  /** what can be crafted on it, each module's highest level, and what the modules add up to, from 0, at each of its own */
+  crafted: z.array(z.object({ name: z.string(), tops: z.array(int), steps: z.array(int) })),
   /** a new one's */
   fresh: Settings,
 });

@@ -17,8 +17,9 @@ export function lastAt(items: { sub: number }[], sub: number): number {
 export interface Moment {
   sub: number;
   frame: Frame;
-  /** the frame after, for where things are heading */
-  next: Frame;
+  /** The two frames that tell where things are heading. At the last frame of a battle still being played they are the ones
+   * before it: a live battle is often shown right up to there, and nothing has stopped. */
+  heading: readonly [Frame, Frame];
   units: Frame["units"];
   shots: Frame["shots"];
   decision: Decision | undefined;
@@ -30,7 +31,8 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
   const [frame, next] = [frames[at], frames[at + 1]];
   if (!frame) return undefined;
   const decision = decisions[lastAt(decisions, sub)];
-  if (!next) return { sub, frame, next: frame, units: frame.units, shots: frame.shots, decision };
+  const before = frame.over === null ? (frames[at - 1] ?? frame) : frame;
+  if (!next) return { sub, frame, heading: [before, frame], units: frame.units, shots: frame.shots, decision };
   const t = Math.min(Math.max((sub - frame.sub) / (next.sub - frame.sub), 0), 1);
   const between = (a: number, b: number) => a + (b - a) * t;
   const units = new Map(next.units.map((u) => [u[0], u]));
@@ -38,7 +40,7 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
   return {
     sub,
     frame,
-    next,
+    heading: [frame, next],
     units: frame.units.map((u) => {
       const to = units.get(u[0]) ?? u;
       return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6], u[7], u[8], u[9]];

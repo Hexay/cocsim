@@ -13,7 +13,7 @@ export const entries = {
   }),
   trap: z.object({ set: sprite, sprung: sprite }),
   unit: z.object({ actions: Actions.optional() }),
-  shot: z.object({ sprite: id, up: z.number(), turns: z.boolean() }),
+  shot: z.object({ views: z.array(id), up: z.number(), turns: z.boolean() }),
   icons: z.record(id),
   effects: z.object({
     named: z.record(sprite),

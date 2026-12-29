@@ -10,7 +10,7 @@ for module in ("PIL", "texture2ddecoder", "zstandard"):
     pytest.importorskip(module)
 
 from cocsim import content  # noqa: E402
-from cocsim.art import effects, sounds  # noqa: E402
+from cocsim.art import catalogue, effects, sounds  # noqa: E402
 from cocsim.art.flat import root  # noqa: E402
 from cocsim.art.models import _matrices, _track  # noqa: E402
 from cocsim.art.parts import Part, Rows  # noqa: E402
@@ -32,6 +32,15 @@ def test_flat_tables_read_back():
     assert table.structs(1, "H") == [(3,), (1,), (2,)]
     assert table.number(2) == 70
     assert table.number(3, default=None) is None and table.text(9) == ""
+
+
+def test_sprites_have_as_many_directions_as_the_tables_say():
+    part = SimpleNamespace(use=lambda file, export: export)
+    row = {"SWF": "a.sc", "ExportName": "ram", "HasDirections": "TRUE"}
+    moves = {"walk": {**row, "DirectionCount": "9"}, "idle": row, "die": {**row, "HasDirections": "FALSE"}}
+    clips = catalogue._clips(moves, part)
+    assert {action: len(c["clips"]) for action, c in clips.items()} == {"walk": 9, "idle": 3, "die": 1}
+    assert catalogue._shot("trollBoulder_lvl1", part)["views"] == ["trollBoulder_lvl1_%d" % i for i in (1, 2, 3)]
 
 
 def test_tracks_hold_and_resume():
