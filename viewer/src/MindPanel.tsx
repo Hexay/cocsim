@@ -9,13 +9,15 @@ interface MindPanelProps {
 }
 
 export function MindPanel({ layout, decision, mind, watched, onWatch }: MindPanelProps) {
-  if (!decision) return <p className="quiet">No decision yet.</p>;
+  const title = <h3>{mind}</h3>;
+  if (!decision) return <aside className="side">{title}<p>No decision yet.</p></aside>;
   if (!decision.kinds) {
-    return <p>{mind} chose <strong>{layout.kinds[decision.kind]?.label}</strong>. Only a trained policy shows its odds.</p>;
+    return <aside className="side">{title}<p>Chose <strong>{layout.kinds[decision.kind]?.label}</strong>. Only a trained policy shows its odds.</p></aside>;
   }
   const order = decision.kinds.map((p, kind) => ({ p, kind })).filter((k) => k.p > 0.001).sort((a, b) => b.p - a.p);
   return (
-    <>
+    <aside className="side">
+      {title}
       <ul className="odds">
         {order.map(({ p, kind }) => (
           <li key={kind}>
@@ -38,7 +40,7 @@ export function MindPanel({ layout, decision, mind, watched, onWatch }: MindPane
           {decision.score.toFixed(2)} now. A star is 1 point, full destruction another.
         </p>
       )}
-      <p className="quiet">Yellow spots are where it would put {watched === "chosen" ? "its choice" : layout.kinds[watched]?.label}. Bigger is likelier.</p>
-    </>
+      <p>Yellow spots are where it would put {watched === "chosen" ? "its choice" : layout.kinds[watched]?.label}. Bigger is likelier.</p>
+    </aside>
   );
 }

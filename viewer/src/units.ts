@@ -84,5 +84,5 @@ function shadow({ batch, scene }: Brush, px: number, py: number, radius: number)
     const turn = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
     return [Math.cos(turn) * radius, Math.sin(turn) * radius * 0.6, 0.0005, 0.0005];
   }).flat();
-  batch.strip(white.page, points, [1, 0, 0, 1, px, py], [0, 0, 0, 0.3, 0, 0, 0, 1]);
+  batch.strip(white, points, [1, 0, 0, 1, px, py], [0, 0, 0, 0.3, 0, 0, 0, 1]);
 }

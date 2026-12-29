@@ -6,12 +6,11 @@ interface GuardsPanelProps {
   /** of the Clan Castle */
   level: number;
   guards: readonly Guard[];
-  icons: Record<string, string>;
   onChange: (guards: Guard[]) => void;
 }
 
 /** The troops that come out of the Clan Castle to defend. */
-export function GuardsPanel({ offer, level, guards, icons, onChange }: GuardsPanelProps) {
+export function GuardsPanel({ offer, level, guards, onChange }: GuardsPanelProps) {
   const counts: Record<string, number> = {};
   for (const { unit, count } of guards) counts[unit] = (counts[unit] ?? 0) + count;
   const levels = new Map(guards.map((g) => [g.unit, g.level]));
@@ -22,10 +21,10 @@ export function GuardsPanel({ offer, level, guards, icons, onChange }: GuardsPan
     <div className="guards">
       <h3>Defending troops {taken}/{room}</h3>
       <CardGrid
-        table="characters" things={units} counts={counts} free={room - taken} icons={icons}
+        table="characters" things={units} counts={counts} free={room - taken}
         onChange={(next) => onChange(Object.entries(next).map(([unit, count]) => ({ unit, count, level: units.find((u) => u.name === unit)?.level ?? 1 })))}
       />
-      <p className="quiet">Click to add, right-click to remove. They come out when an attacker gets close.</p>
+      <p className="quiet">Click to add, right-click to take out. They come out when an attacker gets close.</p>
     </div>
   );
 }

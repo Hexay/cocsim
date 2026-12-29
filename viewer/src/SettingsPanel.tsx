@@ -1,4 +1,5 @@
 import type { Placeable, Settings } from "./api";
+import { Stepper } from "./Stepper";
 import { spaced } from "./village";
 
 interface SettingsPanelProps {
@@ -54,16 +55,10 @@ export function SettingsPanel({ thing, level, settings, onChange }: SettingsPane
           {crafted && (
             <div className="modules">
               {crafted.modules.map((value, i) => (
-                <label key={i}>
-                  {MODULES[i]}
-                  <input
-                    type="number" min={1} max={tops[i]} value={value}
-                    onChange={(e) => {
-                      const next = Math.floor(e.target.valueAsNumber);
-                      if (next >= 1 && next <= (tops[i] ?? 1)) onChange({ ...settings, crafted: { ...crafted, modules: crafted.modules.map((v, k) => (k === i ? next : v)) } });
-                    }}
-                  />
-                </label>
+                <Stepper
+                  key={i} label={MODULES[i] ?? ""} value={value} max={tops[i] ?? 1}
+                  onChange={(next) => onChange({ ...settings, crafted: { ...crafted, modules: crafted.modules.map((v, k) => (k === i ? next : v)) } })}
+                />
               ))}
             </div>
           )}

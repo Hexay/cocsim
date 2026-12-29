@@ -1,6 +1,5 @@
 import { Batch, type Matrix, PLAIN, type Tint } from "./batch";
-import type { Atlas } from "./atlas";
-import type { Clip, Part, Sprites } from "./parts";
+import type { Clip, Sprites } from "./parts";
 
 /** The game's numbers for how a piece covers what is behind it. */
 const [MULTIPLY, SCREEN, ADD] = [3, 4, 8];
@@ -87,7 +86,7 @@ export function drawSprite(
   batch: Batch, art: Sprites | undefined, id: number | null | undefined, playing: Playing, m: Matrix, tint: Tint = PLAIN,
   weapon?: Weapon,
 ) {
-  if (art && id != null) visit(art, id, playing, m, tint, (...piece) => batch.strip(art.page, ...piece), weapon);
+  if (art && id != null) visit(art, id, playing, m, tint, (...piece) => batch.strip(art, ...piece), weapon);
 }
 
 const extents = new WeakMap<Sprites, Map<number, { x: number; y: number }>>();
@@ -109,25 +108,24 @@ export function halfWidth(art: Sprites, id: number): { x: number; y: number } {
   return extent;
 }
 
-/** Each icon as an image address, drawn `size` pixels wide. */
-export function drawIcons(art: Part<"icons">, atlas: Atlas, size: number): Record<string, string> {
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [size, size];
-  const batch = new Batch(canvas, atlas);
-  return Object.fromEntries(Object.entries(art.entry).flatMap(([name, id]) => {
-    const [xs, ys]: [number[], number[]] = [[], []];
-    const still: Playing = { type: "frame", frame: 0, ms: 0 };
+const BACKDROP = [0.55, 0.66, 0.78] as const;
+
+/** Sprites of one part, on top of each other, fitted into a square of `size` pixels. */
+export function drawPicture(batch: Batch, art: Sprites, ids: readonly (number | null | undefined)[], size: number, aim: number) {
+  const still: Playing = { type: "frame", frame: aim, ms: 0 };
+  const [xs, ys]: [number[], number[]] = [[], []];
+  for (const id of ids) {
+    if (id == null) continue;
     visit(art, id, still, [1, 0, 0, 1, 0, 0], PLAIN, (points, m) => {
       for (let i = 0; i < points.length; i += 4) {
         xs.push(m[0]! * points[i]! + m[2]! * points[i + 1]! + m[4]!);
         ys.push(m[1]! * points[i]! + m[3]! * points[i + 1]! + m[5]!);
       }
     });
-    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const k = size / Math.max(right - left, bottom - top);
-    batch.begin(size, size, [0.55, 0.66, 0.78]);
-    drawSprite(batch, art, id, still, [k, 0, 0, k, size / 2 - (k * (left + right)) / 2, size / 2 - (k * (top + bottom)) / 2]);
-    batch.flush();
-    return [[name, canvas.toDataURL()]];
-  }));
+  }
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const k = size / Math.max(right - left, bottom - top);
+  batch.begin(size, size, BACKDROP, true);
+  for (const id of ids) drawSprite(batch, art, id, still, [k, 0, 0, k, size / 2 - (k * (left + right)) / 2, size / 2 - (k * (top + bottom)) / 2]);
+  batch.flush();
 }

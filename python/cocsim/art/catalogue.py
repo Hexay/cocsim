@@ -143,9 +143,9 @@ def _ground(part):
     return {"sprite": sprite}
 
 
-def _icons(part):
+def _icons(tables, part):
     out = {}
-    for table in ("characters", "heroes", "spells"):
+    for table in tables:
         for name, rows in content.table(table).items():
             out["%s/%s" % (table, name)] = part.use(rows[0].get("IconSWF") or UI, rows[0].get("IconExportName"))
             if rows[0].get("AbilityIcon"):
@@ -174,7 +174,8 @@ def catalogue(library, animations) -> tuple[dict, dict]:
     parts |= dict(sorted(units.items(), key=lambda u: str(u[1].args)))
     for name, id in gids("projectiles").items():
         parts["shots/%d" % id] = functools.partial(_shot, name)
-    parts["icons"] = _icons
+    parts["icons"] = functools.partial(_icons, ("characters", "heroes", "spells"))
+    parts["gear"] = functools.partial(_icons, ("pets", "character_items"))
     parts["effects"] = effects
     parts["ground"] = _ground
     parts["scenery"] = lambda part: {"sprite": part.use("sc/background_player.sc", "Player_Background")}

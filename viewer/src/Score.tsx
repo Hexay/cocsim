@@ -6,12 +6,14 @@ interface ScoreProps {
   title?: string;
 }
 
+const STARS = [1, 2, 3];
+
 export function Score({ frame, title }: ScoreProps) {
   return (
     <div className="score">
       {title && <em>{title}</em>}
-      <strong aria-label={`${frame.stars} stars`}>{"★".repeat(frame.stars)}<s>{"★".repeat(3 - frame.stars)}</s></strong>
-      <span>{frame.percent}%</span>
+      <strong aria-label={`${frame.stars} stars`}>{STARS.map((n) => <i key={n} className={n <= frame.stars ? "won" : ""}>★</i>)}</strong>
+      <span className="percent">{frame.percent}%</span>
       <span>{frame.timeLeft === null ? "Not started" : `${clockText(frame.timeLeft)} left`}</span>
     </div>
   );

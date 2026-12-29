@@ -1,41 +1,40 @@
-import { useEffect, useState } from "react";
-import { type Menu, type Named, type Placeable, remove, saveVillage } from "./api";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Menu, Placeable } from "./api";
 import type { Shows } from "./Arena";
 import { Palette } from "./Palette";
 import { PiecePanel } from "./PiecePanel";
 import type { VillageState } from "./useVillage";
-import { atLevel, keyOf, toBase } from "./village";
-import { VillageFiles } from "./VillageFiles";
+import { keyOf } from "./village";
+import { VillageBar } from "./VillageBar";
 import { VillageMap } from "./VillageMap";
-import { VillagePicker, type Picked } from "./VillagePicker";
 
 interface VillagePageProps {
   menu: Menu;
   state: VillageState;
   shows: Shows;
-  icons: Record<string, string>;
+  top: ReactNode;
   onMenu: (menu: Menu) => void;
-  onAttack: (village: Named) => void;
 }
 
-export function VillagePage({ menu, state, shows, icons, onMenu, onAttack }: VillagePageProps) {
-  const { village, things, placeable, name, setName, chosen, setChosen, error, setError, open, change, remove: take, undo, redo } = state;
-  const [picked, setPicked] = useState<Picked>({ townHall: village?.townHall ?? 9, ref: { type: "starter", townHall: village?.townHall ?? 9 } });
+const FIRST = { type: "starter", townHall: 9 } as const;
+
+export function VillagePage({ menu, state, shows, top, onMenu }: VillagePageProps) {
+  const { village, things, placeable, chosen, setChosen, open, remove, undo, redo } = state;
   const [brush, setBrush] = useState<Placeable | null>(null);
-  const [notice, setNotice] = useState("");
   const piece = village?.pieces.find((p) => p.id === chosen);
   const thing = piece && things.get(keyOf(piece));
 
   useEffect(() => {
-    if (!village) void open(picked.ref);
-  }, [village, open, picked]);
+    if (!village) void open(FIRST);
+    // only when the page opens: the setup window may be opening another village
+  }, []);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       const command = e.ctrlKey || e.metaKey;
       if (e.key === "Escape") setBrush(null);
-      else if ((e.key === "Delete" || e.key === "Backspace") && piece && piece.name !== "Town Hall") take(piece.id);
+      else if ((e.key === "Delete" || e.key === "Backspace") && piece && piece.name !== "Town Hall") remove(piece.id);
       else if (command && e.key.toLowerCase() === "z") (e.shiftKey ? redo : undo)();
       else if (command && e.key.toLowerCase() === "y") redo();
       else return;
@@ -43,60 +42,27 @@ export function VillagePage({ menu, state, shows, icons, onMenu, onAttack }: Vil
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [piece, take, undo, redo]);
+  }, [piece, remove, undo, redo]);
 
-  const attempt = async (work: () => Promise<Menu>, done: string) => {
-    try {
-      onMenu(await work());
-      [setNotice(done), setError("")];
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
   return (
     <>
       <section className="stage">
-        {village && things.size > 0 && <VillageMap state={state} village={village} brush={brush} shows={shows} />}
-      </section>
-      <aside>
-        <section className="form">
-          <h2>Start from</h2>
-          <VillagePicker menu={menu} picked={picked} blank onPick={setPicked} />
-          <button type="button" onClick={() => { setBrush(null); void open(picked.ref); }}>Open</button>
-        </section>
-        {village && (
-          <section className="form">
-            <h2>Your village</h2>
-            <div className="keep">
-              <input type="text" aria-label="Village name" placeholder="Village name" value={name} onChange={(e) => setName(e.target.value)} />
-              <button type="button" disabled={!name.trim()} onClick={() => void attempt(() => saveVillage(name.trim(), toBase(village)), "Saved.")}>Save</button>
-              {menu.ownVillages.some((v) => v.name === name) && (
-                <button type="button" onClick={() => void attempt(() => remove("villages", name), "Deleted. It stays open here.")}>Delete</button>
-              )}
-            </div>
-            <VillageFiles state={state} village={village} />
-            <div className="row">
-              <button type="button" disabled={!state.canUndo} onClick={undo}>Undo</button>
-              <button type="button" disabled={!state.canRedo} onClick={redo}>Redo</button>
-              <button type="button" onClick={() => change((all) => all.map((p) => {
-                const own = things.get(keyOf(p));
-                return own ? atLevel(p, own, own.top) : p;
-              }))}>
-                All to the highest level
-              </button>
-            </div>
-            {(error || notice) && <p role={error ? "alert" : "status"}>{error || notice}</p>}
-            <button type="button" className="main" onClick={() => onAttack({ name: name.trim() || "Your village", base: toBase(village) })}>Attack this village</button>
-          </section>
+        {village && things.size > 0 && (
+          <VillageMap state={state} village={village} brush={brush} shows={shows}>
+            {piece && thing && <PiecePanel key={piece.id} state={state} village={village} piece={piece} thing={thing} guards={state.guards} />}
+          </VillageMap>
         )}
-        {village && piece && thing && <PiecePanel state={state} village={village} piece={piece} thing={thing} guards={state.guards} icons={icons} />}
-        <p className="quiet">Drag a building to move it. Delete removes it, Ctrl+Z undoes. With walls, hold and drag to draw a line.</p>
-      </aside>
-      {village && (
-        <footer>
-          <Palette village={village} placeable={placeable} brush={brush} onBrush={(t) => { setBrush(t); setChosen(null); }} />
-        </footer>
-      )}
+      </section>
+      <div className="hud">
+        {village && <VillageBar menu={menu} state={state} village={village} onMenu={onMenu} onOpen={() => setBrush(null)} />}
+        {top}
+        {village && (
+          <div className="dock">
+            <p className="hint">{brush ? `Click the map to place: ${brush.name}. Escape stops.${brush.name === "Wall" ? " Hold and drag for a line." : ""}` : "Drag a building to move it, click it to change it."}</p>
+            <Palette village={village} placeable={placeable} brush={brush} onBrush={(t) => { setBrush(t); setChosen(null); }} />
+          </div>
+        )}
+      </div>
     </>
   );
 }

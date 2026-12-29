@@ -1,13 +1,8 @@
 import { type RefObject, useRef, useState } from "react";
 import { film, save } from "./clip";
 
-interface ClipButtonProps {
-  stage: RefObject<HTMLElement | null>;
-  captions: () => string[];
-  sounds: () => MediaStreamTrack[];
-}
-
-export function ClipButton({ stage, captions, sounds }: ClipButtonProps) {
+/** Films what is on `stage`. `captions` and `sounds` are asked for as they are needed. */
+export function useClip(stage: RefObject<HTMLElement | null>, captions: () => string[], sounds: () => MediaStreamTrack[]) {
   const filming = useRef<ReturnType<typeof film> | null>(null);
   const latest = useRef(captions);
   latest.current = captions;
@@ -27,10 +22,7 @@ export function ClipButton({ stage, captions, sounds }: ClipButtonProps) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
-  return (
-    <>
-      <button type="button" aria-pressed={on} onClick={() => void toggle()}>{on ? "Stop and save clip" : "Record clip"}</button>
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
+  return { on, error, toggle };
 }
+
+export type Clip = ReturnType<typeof useClip>;

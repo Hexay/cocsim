@@ -1,4 +1,7 @@
+import { useState } from "react";
 import type { Placeable } from "./api";
+import { ThingCard } from "./ThingCard";
+import { Tabs } from "./Tabs";
 import { type Village, countOf } from "./village";
 
 interface PaletteProps {
@@ -8,34 +11,28 @@ interface PaletteProps {
   onBrush: (thing: Placeable | null) => void;
 }
 
-const GROUPS: { title: string; classes: Placeable["class"][] }[] = [
-  { title: "Defenses", classes: ["Town Hall", "Defense", "Wall"] },
-  { title: "Traps and heroes", classes: ["Trap", "Hero"] },
-  { title: "Resources and army", classes: ["Resource", "Army", "Other"] },
-];
+const GROUPS: Record<string, Placeable["class"][]> = {
+  Defenses: ["Defense", "Wall"], Traps: ["Trap"], Heroes: ["Hero"], Resources: ["Resource"], Army: ["Army", "Other"],
+};
 
 /** Everything a Town Hall can have, with how many are still to be placed. */
 export function Palette({ village, placeable, brush, onBrush }: PaletteProps) {
+  const [tab, setTab] = useState("Defenses");
+  const left = (t: Placeable) => Math.max(t.count - countOf(village, t.name), 0);
+  const inGroup = (title: string) => placeable.filter((t) => t.count > 0 && GROUPS[title]!.includes(t.class));
+  const tabs = Object.keys(GROUPS).filter((title) => inGroup(title).length > 0).map((title) => {
+    const some = inGroup(title).reduce((sum, t) => sum + left(t), 0);
+    return { key: title, title, ...(some ? { note: `${some} left` } : {}) };
+  });
+  const open = tabs.some((t) => t.key === tab) ? tab : "Defenses";
   return (
     <div className="palette">
-      {GROUPS.map(({ title, classes }) => (
-        <section key={title}>
-          <h3>{title}</h3>
-          <div className="row">
-            {placeable.filter((t) => t.count > 0 && classes.includes(t.class)).map((thing) => {
-              const left = Math.max(thing.count - countOf(village, thing.name), 0);
-              return (
-                <button
-                  key={thing.name} type="button" aria-pressed={brush?.name === thing.name} disabled={left === 0}
-                  onClick={() => onBrush(brush?.name === thing.name ? null : thing)}
-                >
-                  {thing.name} <b>{left}</b>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <Tabs tabs={tabs} chosen={open} onChoose={setTab} />
+      <div className="tray">
+        {inGroup(open).map((t) => (
+          <ThingCard key={t.name} thing={t} left={left(t)} pressed={brush?.name === t.name} onClick={() => onBrush(brush?.name === t.name ? null : t)} />
+        ))}
+      </div>
     </div>
   );
 }

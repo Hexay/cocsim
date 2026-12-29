@@ -8,6 +8,8 @@ interface TimelineProps {
   sub: number;
   playing: boolean;
   speed: number;
+  /** being fought right now: there is nothing to go back to yet */
+  live: boolean;
   onPlay: (playing: boolean) => void;
   onSpeed: (speed: number) => void;
   onSeek: (sub: number) => void;
@@ -15,25 +17,28 @@ interface TimelineProps {
 
 const SPEEDS = [0.5, 1, 2, 4, 8];
 
-export function Timeline({ battle, last: reached, sub, playing, speed, onPlay, onSpeed, onSeek }: TimelineProps) {
+export function Timeline({ battle, last: reached, sub, playing, speed, live, onPlay, onSpeed, onSeek }: TimelineProps) {
   const first = battle.frames[0]?.sub ?? 0;
   const last = Math.max(reached, first + 1);
   const left = (at: number) => `${((at - first) / (last - first)) * 100}%`;
   const stars = battle.frames.filter((f, i) => f.stars > (battle.frames[i - 1]?.stars ?? 0));
   const ended = battle.over !== null && sub >= last;
+  const [does, sign] = ended ? ["Replay", "↻"] : playing ? ["Pause", "❚❚"] : ["Play", "▶"];
   return (
     <div className="timeline">
       <button
         type="button"
-        className="play"
+        className="green round play"
+        aria-label={does}
+        title={does}
         onClick={() => {
           if (ended) onSeek(first);
           onPlay(ended || !playing);
         }}
       >
-        {ended ? "Replay" : playing ? "Pause" : "Play"}
+        {sign}
       </button>
-      <div className="track">
+      {!live && <div className="track">
         <div className="marks" aria-hidden="true">
           {battle.taps.filter((t) => t.sub <= last).map((t, i) => <i key={i} className={t.refused ? "tap refused" : "tap"} style={{ left: left(t.sub) }} />)}
           {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}>★</b>)}
@@ -49,8 +54,8 @@ export function Timeline({ battle, last: reached, sub, playing, speed, onPlay, o
             onSeek(Number(e.target.value));
           }}
         />
-      </div>
-      <output className="clock">{clockText(sub - first)} / {clockText(last - first)}</output>
+      </div>}
+      {!live && <output className="clock">{clockText(sub - first)} / {clockText(last - first)}</output>}
       <select aria-label="Speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
         {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
       </select>

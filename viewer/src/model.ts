@@ -51,7 +51,7 @@ export function drawModel(batch: Batch, model: Model, action: string, ms: number
     places[4 * v + 3] = model.uvs[2 * v + 1]!;
     depths[v] = near * STEEP + y * size * FLAT;
   }
-  batch.triangles(model.page, places, farthestFirst(model.corners, places, depths), tint);
+  batch.triangles(model, places, farthestFirst(model.corners, places, depths), tint);
 }
 
 /** The triangles that face the viewer, ordered by depth into buckets: enough at this size, and linear. */

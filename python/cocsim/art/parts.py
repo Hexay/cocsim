@@ -27,7 +27,7 @@ class Rows:
     def __init__(self, sizes: dict):
         area = sum((w + GAP) * (h + GAP) for w, h in sizes.values())
         widest = max((w + GAP for w, _ in sizes.values()), default=1)
-        for width in (max(widest, math.ceil(math.sqrt(area) * 1.1)), LARGEST):
+        for width in (min(max(widest, math.ceil(math.sqrt(area) * 1.1)), LARGEST), LARGEST):
             self._fill(sizes, width)
             if self.height <= LARGEST:
                 break

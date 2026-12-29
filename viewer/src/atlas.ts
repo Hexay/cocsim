@@ -31,6 +31,11 @@ export class Shelves {
   }
 }
 
+/** Where an image is, and its number in the order they were added; -1 for what is always there. */
+export interface Located extends Placed {
+  order: number;
+}
+
 export interface Image extends Placed {
   bitmap: ImageBitmap;
 }
@@ -38,16 +43,16 @@ export interface Image extends Placed {
 /** The images of the parts loaded so far. Each Batch copies the new ones to the graphics card. */
 export class Atlas {
   readonly images: Image[] = [];
-  readonly white: Placed;
+  readonly white: Located;
   private readonly shelves = new Shelves();
 
   constructor() {
-    this.white = this.shelves.place(8, 8);
+    this.white = { ...this.shelves.place(8, 8), order: -1 };
   }
 
-  add(bitmap: ImageBitmap): Placed {
+  add(bitmap: ImageBitmap): Located {
     const placed = this.shelves.place(bitmap.width, bitmap.height);
-    this.images.push({ ...placed, bitmap });
-    return placed;
+    const order = this.images.push({ ...placed, bitmap }) - 1;
+    return { ...placed, order };
   }
 }

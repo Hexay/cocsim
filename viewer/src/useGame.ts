@@ -15,6 +15,7 @@ export type Battle = Omit<api.Started, "over"> & { mind: string; over: string | 
 export type PlainTap = Pick<api.Tap, "sub" | "kind" | "where">;
 
 export type GameState =
+  | { type: "idle" }
   | { type: "loading" }
   | { type: "failed"; error: string }
   | { type: "playing"; battle: Battle; rival: Battle | null };
@@ -32,7 +33,7 @@ export function reach(battle: Battle, rival: Battle | null): number {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useGame() {
-  const [state, setState] = useState<GameState>({ type: "loading" });
+  const [state, setState] = useState<GameState>({ type: "idle" });
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(2);
   const [shownSub, setShownSub] = useState(0);
@@ -79,9 +80,10 @@ export function useGame() {
   const watch = useCallback((name: string) => open(api.watch(name), RECORDED), [open]);
   const play = useCallback((name: string, replay: unknown) => open(api.play(name, replay), RECORDED), [open]);
 
-  const takeOver = useCallback((mind: string) => {
+  /** `mind` goes on from the moment `at`, by default the one on screen. */
+  const takeOver = useCallback((mind: string, at = sub.current) => {
     const now = battle.current;
-    if (now) void open(api.fork(now.id, Math.floor(sub.current), mind), mind, sub.current);
+    if (now) void open(api.fork(now.id, Math.floor(at), mind), mind, at);
   }, [open]);
 
   const edit = useCallback(async (taps: PlainTap[]) => {

@@ -36,6 +36,8 @@ interface FieldProps {
 }
 
 const DRAG = 5;
+/** Pixels the map starts higher than the middle, for the controls below it. */
+const RAISED = 50;
 const [FARTHEST, CLOSEST] = [0.7, 6];
 const BEYOND = [0.05, 0.08, 0.04] as const;
 
@@ -55,7 +57,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
   useEffect(() => {
     const el = over.current!;
     const fit = () => {
-      camera.current = { ...makeCamera(el.clientWidth, el.clientHeight, view), zoom: FARTHEST };
+      camera.current = { ...makeCamera(el.clientWidth, el.clientHeight, view), zoom: FARTHEST, panY: -RAISED };
       if (art && view === "isometric") keepInScene(camera.current);
       else camera.current.zoom = 1;
     };

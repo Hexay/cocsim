@@ -19,6 +19,10 @@ export class Art {
     this.names = new Set(index.parts);
   }
 
+  has(name: string): boolean {
+    return this.names.has(name);
+  }
+
   part<K extends keyof Entries>(kind: K, name: string): Part<K> | undefined {
     if (!this.parts.has(name) && this.names.has(name)) {
       this.parts.set(name, undefined);
@@ -48,15 +52,15 @@ export class Art {
     const file = File.parse(await json.json());
     const entry = entries[kind].parse(file.entry) as Entries[K];
     const bitmap = await createImageBitmap(await image.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-    const { page, x, y } = this.atlas.add(bitmap);
+    const { page, order, x, y } = this.atlas.add(bitmap);
     for (const points of Object.values(file.shapes).flat()) {
       for (let i = 0; i < points.length; i += 4) {
         points[i + 2] = (points[i + 2]! + x) / PAGE;
         points[i + 3] = (points[i + 3]! + y) / PAGE;
       }
     }
-    const model = file.model && { ...file.model, page, uvs: file.model.uvs.map((n, i) => (n + (i % 2 ? y : x)) / PAGE) };
-    const part = { ...file, page, model, entry };
+    const model = file.model && { ...file.model, page, order, uvs: file.model.uvs.map((n, i) => (n + (i % 2 ? y : x)) / PAGE) };
+    const part = { ...file, page, order, model, entry };
     this.parts.set(name, part);
     return part;
   }

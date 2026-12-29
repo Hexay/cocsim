@@ -14,13 +14,14 @@ interface EditPanelProps {
   onSeek: (sub: number) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onDone: () => void;
 }
 
 /** Shown before a tap one jumps to. */
 const LEAD = 60;
 
 /** The attack as a list of taps, each of which can be moved in time or taken out. */
-export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, onChange, onSeek, onUndo, onRedo }: EditPanelProps) {
+export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, onChange, onSeek, onUndo, onRedo, onDone }: EditPanelProps) {
   const first = firstSub(battle);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => row.current?.scrollIntoView({ block: "nearest" }), [chosen]);
@@ -31,11 +32,13 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
     }
   };
   return (
-    <>
-      <p className="quiet">Drag a dot on the map to move it. To add one, go to its moment, pick a card below and click the map.</p>
+    <aside className="side">
+      <h3>Move troops</h3>
+      <p>Drag a dot to move a troop. To add one, go to its moment, pick its card and click the map.</p>
       <div className="row">
-        <button type="button" disabled={!canUndo} onClick={onUndo}>Undo</button>
-        <button type="button" disabled={!canRedo} onClick={onRedo}>Redo</button>
+        <button type="button" className="round" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>↶</button>
+        <button type="button" className="round" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>↷</button>
+        <button type="button" className="green" onClick={onDone}>Done</button>
       </div>
       {notice && <p role="alert">{notice}</p>}
       <ol className="taps">
@@ -45,7 +48,7 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
             <li key={i} ref={i === chosen ? row : undefined}>
               <button
                 type="button" aria-pressed={i === chosen} title={tap.refused ? why(tap.refused) : undefined}
-                className={tap.refused ? "refused" : ""}
+                className={tap.refused ? "line refused" : "line"}
                 onClick={() => { onChoose(i === chosen ? null : i); onSeek(Math.max(tap.sub - LEAD, first)); }}
               >
                 <span>{clockText(tap.sub - first)}</span> {label}
@@ -60,7 +63,7 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
                       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                     />
                   </label>
-                  <button type="button" onClick={() => { onChoose(null); onChange(battle.taps.filter((_, k) => k !== i)); }}>Remove</button>
+                  <button type="button" className="red" onClick={() => { onChoose(null); onChange(battle.taps.filter((_, k) => k !== i)); }}>Remove</button>
                   {tap.refused && <p role="alert">{why(tap.refused)}</p>}
                 </div>
               )}
@@ -68,6 +71,6 @@ export function EditPanel({ battle, chosen, canUndo, canRedo, notice, onChoose, 
           );
         })}
       </ol>
-    </>
+    </aside>
   );
 }

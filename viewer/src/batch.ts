@@ -1,4 +1,6 @@
-import { type Atlas, PAGE } from "./atlas";
+import { type Atlas, type Located, PAGE } from "./atlas";
+
+type Source = Pick<Located, "page" | "order">;
 
 /** a, b, c, d, x, y: (px, py) goes to (a px + c py + x, b px + d py + y) */
 export type Matrix = readonly number[];
@@ -46,6 +48,8 @@ export class Batch {
   private readonly pages: WebGLTexture[] = [];
   private readonly stale = new Set<number>();
   private copied = 0;
+  /** images that can be drawn: a page's smaller versions are made once all are copied */
+  private shown = 0;
   private readonly size: WebGLUniformLocation | null;
   private readonly vertices = new Float32Array(VERTICES * FLOATS);
   private readonly corners = new Uint16Array(VERTICES * 3);
@@ -99,10 +103,10 @@ export class Batch {
     this.stale.add(page);
   }
 
-  /** Copies some of the images that are new, so that many at once don't stop the picture. */
-  private copyNew() {
+  /** Copies the images that are new: some of them, so that many at once don't stop the picture, or `all`, as when nothing shows yet. */
+  private copyNew(all: boolean) {
     const gl = this.gl;
-    const until = performance.now() + COPY_MS;
+    const until = all || !this.shown ? Infinity : performance.now() + COPY_MS;
     while (this.copied < this.atlas.images.length && performance.now() < until) {
       const { page, x, y, bitmap } = this.atlas.images[this.copied++]!;
       this.open(page);
@@ -114,11 +118,12 @@ export class Batch {
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     this.stale.clear();
+    this.shown = this.copied;
   }
 
-  /** `width` and `height` in the units strips are given in. */
-  begin(width: number, height: number, background: readonly [number, number, number]) {
-    this.copyNew();
+  /** `width` and `height` in the units strips are given in. `still`: there is no next frame to show what is not copied yet. */
+  begin(width: number, height: number, background: readonly [number, number, number], still = false) {
+    this.copyNew(still);
     const gl = this.gl;
     this.height = height;
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
@@ -129,9 +134,9 @@ export class Batch {
 
   /** A plain four-sided patch: corners on screen, the last two as in a strip. */
   fill(corners: readonly (readonly [number, number])[], tint: Tint) {
-    const { page, x, y } = this.atlas.white;
+    const { x, y } = this.atlas.white;
     const at = [(x + 4) / PAGE, (y + 4) / PAGE];
-    this.strip(page, corners.flatMap(([px, py]) => [px, py, ...at]), SAME, tint);
+    this.strip(this.atlas.white, corners.flatMap(([px, py]) => [px, py, ...at]), SAME, tint);
   }
 
   /** Draws only inside this part of the window from here on, or everywhere. */
@@ -144,7 +149,8 @@ export class Batch {
     gl.scissor(box.x * ratio, (this.height - box.y - box.height) * ratio, box.width * ratio, box.height * ratio);
   }
 
-  strip(page: number, points: readonly number[], m: Matrix, tint: Tint) {
+  strip({ page, order }: Source, points: readonly number[], m: Matrix, tint: Tint) {
+    if (order >= this.shown) return;
     const count = points.length / 4;
     if (page !== this.page || this.vertexCount + count > VERTICES) this.flush();
     this.page = page;
@@ -167,7 +173,8 @@ export class Batch {
   }
 
   /** `places`: x, y, u, v per vertex, already on screen. `corners`: three vertices per triangle, back to front. */
-  triangles(page: number, places: Float32Array, corners: readonly number[], tint: Tint) {
+  triangles({ page, order }: Source, places: Float32Array, corners: readonly number[], tint: Tint) {
+    if (order >= this.shown) return;
     const count = places.length / 4;
     if (page !== this.page || this.vertexCount + count > VERTICES) this.flush();
     this.page = page;

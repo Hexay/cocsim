@@ -9,7 +9,7 @@ interface ArmyShelfProps {
   onMenu: (menu: Menu) => void;
 }
 
-/** Fills in an army from elsewhere, and keeps or shares the one there is. */
+/** Armies to take, and ways to keep or share this one. */
 export function ArmyShelf({ menu, roster, choice, onChange, onMenu }: ArmyShelfProps) {
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
@@ -23,56 +23,57 @@ export function ArmyShelf({ menu, roster, choice, onChange, onMenu }: ArmyShelfP
       setNotice(e instanceof Error ? e.message : String(e));
     }
   };
-  const fill = (value: string) => {
-    const [from, which] = [value.slice(0, 3), value.slice(4)];
-    const found = from === "own" ? own.find((a) => a.name === which) : recorded.find((r) => r.name === which);
-    onChange(found?.choice ?? roster.suggested);
-    setName(from === "own" ? which : "");
+  const use = (title: string, army: Choice) => {
+    onChange(army);
+    setNotice(`Now using "${title}".`);
   };
   return (
     <>
-      <label>
-        Army
-        <select value="" onChange={(e) => fill(e.target.value)}>
-          <option value="" disabled>Fill in…</option>
-          <option value="suggested">Suggested army</option>
-          {own.length > 0 && <optgroup label="Yours">{own.map((a) => <option key={a.name} value={`own:${a.name}`}>{a.name}</option>)}</optgroup>}
-          {recorded.length > 0 && (
-            <optgroup label="From real battles">{recorded.map((r) => <option key={r.name} value={`rec:${r.name}`}>{r.name}</option>)}</optgroup>
-          )}
-        </select>
-      </label>
-      <details>
-        <summary>Save, or use an army link</summary>
-        <div className="keep">
-          <input type="text" aria-label="Army name" placeholder="Army name" value={name} onChange={(e) => setName(e.target.value)} />
-          <button type="button" disabled={!name.trim()} onClick={() => void attempt(async () => {
-            onMenu(await saveArmy(name.trim(), { attacker: roster.townHall, choice }));
-            return "Saved.";
-          })}>Save</button>
-          {own.some((a) => a.name === name) && (
-            <button type="button" onClick={() => void attempt(async () => {
-              onMenu(await remove("armies", name));
-              setName("");
-              return "Deleted.";
-            })}>Delete</button>
-          )}
+      {notice && <p role="status">{notice}</p>}
+      <div className="shelf">
+        <section>
+          <h3>Use an army</h3>
+          <button type="button" className="line" onClick={() => use("Suggested army", roster.suggested)}>Suggested army</button>
+          {own.map((a) => (
+            <div key={a.name} className="pair">
+              <button type="button" className="line" onClick={() => { use(a.name, a.choice); setName(a.name); }}>{a.name}</button>
+              <button type="button" className="red" aria-label={`Delete ${a.name}`} onClick={() => void attempt(async () => {
+                onMenu(await remove("armies", a.name));
+                return "Deleted.";
+              })}>Delete</button>
+            </div>
+          ))}
+          {recorded.map((r) => <button key={r.name} type="button" className="line" onClick={() => use(r.name, r.choice)}>{r.name} <small>from a real battle</small></button>)}
+        </section>
+        <div>
+          <section>
+            <h3>Keep this army</h3>
+            <div className="pair">
+              <input type="text" aria-label="Army name" placeholder="Army name" value={name} onChange={(e) => setName(e.target.value)} />
+              <button type="button" className="green" disabled={!name.trim()} onClick={() => void attempt(async () => {
+                onMenu(await saveArmy(name.trim(), { attacker: roster.townHall, choice }));
+                return "Saved.";
+              })}>Save</button>
+            </div>
+          </section>
+          <section>
+            <h3>Army links, as the game makes them</h3>
+            <div className="pair">
+              <input type="url" aria-label="Army link" placeholder="https://link.clashofclans.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
+              <button type="button" className="green" disabled={!link} onClick={() => void attempt(async () => {
+                onChange((await readLink(link)).choice);
+                return "Army taken from the link.";
+              })}>Use link</button>
+              <button type="button" onClick={() => void attempt(async () => {
+                const made = (await writeLink(choice)).link;
+                setLink(made);
+                await navigator.clipboard.writeText(made);
+                return "Link copied. It opens in the game.";
+              })}>Copy link</button>
+            </div>
+          </section>
         </div>
-        <div className="keep">
-          <input type="url" aria-label="Army link" placeholder="https://link.clashofclans.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
-          <button type="button" disabled={!link} onClick={() => void attempt(async () => {
-            onChange((await readLink(link)).choice);
-            return "Army taken from the link.";
-          })}>Use</button>
-          <button type="button" onClick={() => void attempt(async () => {
-            const made = (await writeLink(choice)).link;
-            setLink(made);
-            await navigator.clipboard.writeText(made);
-            return "Link copied. It opens in the game.";
-          })}>Copy link</button>
-        </div>
-        {notice && <p role="status">{notice}</p>}
-      </details>
+      </div>
     </>
   );
 }

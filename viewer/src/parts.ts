@@ -1,3 +1,4 @@
+import type { Located } from "./atlas";
 import { z } from "zod";
 
 const id = z.number().int();
@@ -60,7 +61,7 @@ export const Index = z.object({
 
 export type Actions = z.infer<typeof Actions>;
 export type Index = z.infer<typeof Index>;
-export type Sprites = Pick<z.infer<typeof File>, "shapes" | "clips" | "matrices" | "colors"> & { page: number };
-export type Model = NonNullable<z.infer<typeof File>["model"]> & { page: number };
+export type Sprites = Pick<z.infer<typeof File>, "shapes" | "clips" | "matrices" | "colors"> & Pick<Located, "page" | "order">;
+export type Model = NonNullable<z.infer<typeof File>["model"]> & Pick<Located, "page" | "order">;
 export type Clip = z.infer<typeof File>["clips"][string];
 export type Part<K extends keyof Entries> = Sprites & { model: Model | null; entry: Entries[K] };

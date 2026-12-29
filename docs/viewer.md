@@ -8,27 +8,31 @@ python -m cocsim.viewer.server                      # --checkpoint runs/first/la
 
 Then open http://localhost:8790. Only this machine can connect.
 
+It opens with what an attack needs: a village, an army and who attacks. The map fills the window, with only the controls for what
+you are doing; the eye at the top right sets what is shown and heard, and has a gold dot when that differs from the start.
+
 - **Attack a village** of any Town Hall: a starter village, one of yours or an imported one.
 - **Set up the whole army**: troops, super troops, spells, siege machines, squads, heroes with their equipment and pets, and what
-  the Clan Castle gives, at the levels a Town Hall allows. Start from a suggested army, a recorded battle's, one you saved, or an
+  the Clan Castle gives, at the levels a Town Hall allows. Click a picture to add one, right-click to take one out. Start from a suggested army, a recorded battle's, one you saved, or an
   army link from the game; **Copy link** makes one.
 - **Watch a real battle** played back from its recorded taps, or open a replay you saved.
-- **Change an attack**: drag a troop, spell or hero to another place, give it another time, take it out or add one. The battle is
+- **Try something different** at any moment of a battle: take over, hand it to the automatic attacker, or move its troops.
+  It goes on from exactly there; the first battle is kept.
+- **Move troops**: drag a troop, spell or hero to another place, give it another time, take it out or add one. The battle is
   played again from just before the change, with undo and redo. A tap the game refuses is struck out and says why.
 - **Compare** two battles side by side on one clock: the attack before and after a change, or any two.
-- **Record a clip** of what is on screen as a video file, with the battle's sounds.
-- **Take over** either at any moment, or hand it to the automatic attacker. It goes on from exactly there; the first battle is
-  kept. Tapping where no troop can be put shows that ground in red for a few seconds. An attack places one siege machine,
-  however many it brings.
+- **Share**: record a clip of what is on screen as a video file, with the battle's sounds, or save the battle as a replay
+  document, which `cocsim run` plays the same.
+- **Attack it yourself**. Tapping where no troop can be put shows that ground in red for a few seconds. An attack places one siege
+  machine, however many it brings.
 - **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
 - **See what a policy weighs**: the odds of each kind of action, where it would put it, and the result it expects. Policies are
   trained for Town Hall 9 ([rl.md](rl.md)).
-- **Save** the battle as a replay document, which `cocsim run` plays the same.
 
 ## Village editor
 
 Open a starter village, an empty map, one of yours or an imported one. Pick a building, trap or hero below the map and click to
-place it; hold and drag to draw walls. Drag things to move them, click one for its level and mode. The numbers show how many
+place it; hold and drag to draw walls. Drag things to move them, click one for its level and mode beside it. The numbers show how many
 your Town Hall still allows. Save it, export it as a file, or attack it right away.
 
 Your villages and armies are kept in `~/.cocsim/own/`. An exported village is the `base` of a [scenario](scenarios.md).
@@ -71,7 +75,7 @@ traps and Teslas can be shown; the policy never sees them.
 ## Changing it
 
 The client is in `viewer/` (TypeScript, React, WebGL) and its build in `python/cocsim/viewer/static/`: after a change, run
-`npm run build` there. `npm run dev` serves it with live reload against a running server.
+`npm run build` there. Headings use Lilita One (SIL Open Font License, `viewer/public/lilita-one-license.txt`). `npm run dev` serves it with live reload against a running server.
 
 `python/cocsim/art/` turns the game's files into one small image and JSON file per thing (`catalogue.py` lists them,
 `parts.py` writes them), which `viewer/src/art.ts` loads when a battle first shows that thing.
