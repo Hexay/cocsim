@@ -48,7 +48,7 @@ impl Default for Owned {
 
 pub(super) fn copy_bytes(dst: &mut Image, src: &Image, combat: Ptr, offs: &[u64]) {
     let Some(o) = src.objs.get(&combat) else { return };
-    let Some(d) = dst.objs.get(&combat).filter(|d| !std::ptr::eq(*d, o)) else { return };
+    let Some(d) = dst.objs.get(&combat).filter(|d| !d.bytes.same(&o.bytes)) else { return };
     let offs = offs.iter().filter(|&&off| (off as usize) < o.bytes.len());
     let differ: Vec<u64> = offs.filter(|&&off| d.bytes.get(off as usize) != Some(&o.bytes[off as usize])).copied().collect();
     for off in differ {
@@ -69,7 +69,7 @@ fn retag(img: &mut Image, t1: &Image, list: &[Entry]) {
     let tag = |o: &crate::image::Obj, off: u64| o.bytes.get(off as usize..off as usize + 8).map(|b| (b[..7].to_vec(), b[7]));
     for e in list {
         let (Some(o), Some(n)) = (img.objs.get(&e.combat), t1.objs.get(&e.combat)) else { continue };
-        if std::ptr::eq(o, n) {
+        if o.bytes.same(&n.bytes) {
             continue;
         }
         let differ: Vec<(u64, u8)> = own::instances_of(own::FIELDS).filter(|f| f.1 == 8).filter_map(|(off, _)| {
@@ -106,7 +106,7 @@ pub fn run_pass(s: &Step, owned: &Owned, tally: &mut Tally, l: &Lists, mut sub: 
     hitpoint_order(s.img_t, &mut hps);
     let mut movers: Vec<Entry> = l.movers.iter().copied().filter(live).collect();
     order_movers(s.img_t, &mut movers);
-    let mut img = s.t1.clone();
+    let mut img = groups.spares.copy(s.t1);
     for e in list {
         copy_bytes(&mut img, s.img_t, e.combat, &owned.0);
     }
@@ -129,7 +129,7 @@ pub fn run_pass(s: &Step, owned: &Owned, tally: &mut Tally, l: &Lists, mut sub: 
         let chains_before = env.chains.get(&e.combat).cloned();
         env.hp_t = Some(s.img_t);
         env.t1 = Some(s.t1);
-        (env.births, env.recall_lists, env.frame_counted) = (true, true, true);
+        (env.births, env.recall_lists, env.frame_counted, env.lands_here) = (true, true, true, true);
         (env.cc_slots, env.hit_casts) = (Some(Vec::new()), Some(Vec::new()));
         let r = combat_tick(&mut env, e.combat);
         let (stores, fb) = (heap.take_back(&mut env.m.writes, lent), std::mem::take(&mut env.fallbacks));

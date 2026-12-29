@@ -35,11 +35,11 @@ fn row(overlay: &mut Overlay, img: &mut Image, at: Ptr, gid: u32, flies: i64) {
 fn a_walker_without_a_spot_leaves_the_pulse_to_the_next_original() {
     let (mut img, mut overlay) = (Image::default(), Overlay::default());
     for (a, pool) in [(LEVEL, 255), (SPELL, 35)] {
-        img.objs.insert(a, Obj { pool, bytes: vec![0; 0x800] });
+        img.objs.insert(a, Obj::new(pool, vec![0; 0x800]));
     }
     for (i, unit) in [WALKER, FLYER].into_iter().enumerate() {
         for (a, pool) in [(unit, 0), (unit + PART, 13), (unit + 2 * PART, 14)] {
-            img.objs.insert(a, Obj { pool, bytes: vec![0; 0x800] });
+            img.objs.insert(a, Obj::new(pool, vec![0; 0x800]));
         }
         row(&mut overlay, &mut img, unit + DATA, 4_000_001 + i as u32, i as i64);
         for (a, v) in [(unit + 8, LEVEL), (unit + 0x18, unit + DATA), (unit + 0x48, unit + PART), (unit + 0x58, unit + 2 * PART)] {

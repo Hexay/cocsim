@@ -136,7 +136,7 @@ pub fn ticked(b: &[u8]) -> Vec<[i32; 3]> {
 }
 
 pub fn new_record(pool: u8) -> Obj {
-    Obj { pool, bytes: vec![0; LEN] }
+    Obj::new(pool, vec![0; LEN])
 }
 
 pub fn apply_slows(img: &mut Image, adds: Vec<SlowAdd>) {

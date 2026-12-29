@@ -33,7 +33,7 @@ fn put(img: &mut Image, a: Ptr, n: u64, v: u64) {
 fn image(sub_step: u64) -> Image {
     let mut img = Image::default();
     for (a, pool) in [(UNIT, 0), (COMBAT, 12), (LEVEL, 255), (ABILITY, 38), (ROW, 255), (DATA, 255)] {
-        img.objs.insert(a, Obj { pool, bytes: vec![0; 0x800] });
+        img.objs.insert(a, Obj::new(pool, vec![0; 0x800]));
     }
     let mut head = vec![0; 0x40];
     head[0x18..0x1c].copy_from_slice(&ROW_GID.to_le_bytes());
@@ -76,7 +76,7 @@ fn a_slow_acts_in_the_stage_that_adds_it() {
 fn a_dash_ends_the_slow_on_its_unit() {
     const MOV: Ptr = 0x16_0000;
     let (mut img, overlay) = (image(0), Overlay::default());
-    img.objs.insert(MOV, Obj { pool: 14, bytes: vec![0; 0x800] });
+    img.objs.insert(MOV, Obj::new(14, vec![0; 0x800]));
     put(&mut img, UNIT + 0x58, 8, MOV);
     let mut env = BattleEnv::new(Memory::new(&img, &overlay, None));
     env.births = true;
@@ -94,9 +94,9 @@ fn a_hero_revived_before_the_pass_is_on_the_candidate_list() {
     const HERO_HP: Ptr = 0x21_0000;
     const UNIT_HP: Ptr = 0x22_0000;
     let (mut img, overlay) = (image(0), Overlay::default());
-    img.objs.insert(HERO, Obj { pool: 0, bytes: vec![0; 0x800] });
+    img.objs.insert(HERO, Obj::new(0, vec![0; 0x800]));
     for (o, hp, team) in [(UNIT, UNIT_HP, 1), (HERO, HERO_HP, 0)] {
-        img.objs.insert(hp, Obj { pool: 13, bytes: vec![0; 0x200] });
+        img.objs.insert(hp, Obj::new(13, vec![0; 0x200]));
         put(&mut img, o + 0x48, 8, hp);
         put(&mut img, o + 0x34, 1, 1 << 2);
         put(&mut img, hp + 0x14, 4, team);
@@ -115,7 +115,7 @@ fn a_hero_revived_before_the_pass_is_on_the_candidate_list() {
 fn alone_state(age: u64) -> i32 {
     const COMP: Ptr = 0x20_0000;
     let (mut img, mut overlay) = (image(6128), Overlay::default());
-    img.objs.insert(COMP, Obj { pool: 255, bytes: vec![0; 0x800] });
+    img.objs.insert(COMP, Obj::new(255, vec![0; 0x800]));
     for (a, v) in [(COMP + 0x18, COMP + 0x400), (COMP + 0x400, ABILITY), (UNIT + 0xd0, COMP), (LEVEL + 0x58, LEVEL + 0x700)] {
         put(&mut img, a, 8, v);
     }
@@ -143,8 +143,8 @@ fn a_newborns_health_override_sets_its_hp() {
     const COMP: Ptr = 0x20_0000;
     const HP: Ptr = 0x21_0000;
     let (mut img, mut overlay) = (image(5741), Overlay::default());
-    img.objs.insert(COMP, Obj { pool: 255, bytes: vec![0; 0x800] });
-    img.objs.insert(HP, Obj { pool: 13, bytes: vec![0; 0x200] });
+    img.objs.insert(COMP, Obj::new(255, vec![0; 0x800]));
+    img.objs.insert(HP, Obj::new(13, vec![0; 0x200]));
     let mut queen = vec![0; 0x40];
     queen[0x18..0x1c].copy_from_slice(&28_000_001u32.to_le_bytes());
     img.defs.insert(COMP + 0x10_0000, queen);
@@ -169,7 +169,7 @@ fn a_newborns_health_override_sets_its_hp() {
 fn a_character_born_of_a_buildings_tick_ticks_in_the_same_step() {
     const HP: Ptr = 0x21_0000;
     let (mut img, mut overlay) = (image(2788), Overlay::default());
-    img.objs.insert(HP, Obj { pool: 13, bytes: vec![0; 0x200] });
+    img.objs.insert(HP, Obj::new(13, vec![0; 0x200]));
     put(&mut img, UNIT + 0x48, 8, HP);
     put(&mut img, UNIT + 0x18, 8, ROW);
     overlay.data.insert(ROW_GID, (0..0x500).map(|off| (CHAR_LEVEL + off, vec![0])).collect());

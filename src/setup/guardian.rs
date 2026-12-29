@@ -77,7 +77,7 @@ pub(super) fn load_guardians(s: &mut Setup, lv: &Lv, replay: &Value) {
         block[comp::OWNER as usize..][..8].copy_from_slice(&b.to_le_bytes());
         block[comp::CLOCK as usize..][..4].copy_from_slice(&(-1i32).to_le_bytes());
         block[comp::GID as usize..][..4].copy_from_slice(&gid.to_le_bytes());
-        s.img.objs.insert(at, Obj { pool: RUN_HEAP, bytes: block });
+        s.img.objs.insert(at, Obj::new(RUN_HEAP, block));
         let lvl = manager_level(level, gid, town_hall);
         if let Some(lvl) = lvl {
             spawn(s, lv, b, at, gid, lvl);
@@ -97,7 +97,7 @@ fn patrol(s: &mut Setup, b: Ptr, at: Ptr, r: R<Row>) {
         Ok(())
     });
     let list = s.alloc.heap(at + comp::POINTS).unwrap_or(0) & ADDR_MASK;
-    s.img.objs.insert(list, Obj { pool: RUN_HEAP, bytes: point_bytes(&points) });
+    s.img.objs.insert(list, Obj::new(RUN_HEAP, point_bytes(&points)));
     s.stage("guardian patrol list", |c| w64(c, at + comp::POINTS, list));
 }
 
@@ -176,8 +176,8 @@ fn spawn(s: &mut Setup, lv: &Lv, b: Ptr, at: Ptr, gid: u32, lvl: i32) {
     }
     let list = |off: u64| s.alloc.heap(at + off).unwrap_or(0) & ADDR_MASK;
     let (chars, flags) = (list(comp::CHARS), list(comp::FLAGS));
-    s.img.objs.insert(chars, Obj { pool: RUN_HEAP, bytes: ch.to_le_bytes().to_vec() });
-    s.img.objs.insert(flags, Obj { pool: RUN_HEAP, bytes: vec![0; 8] });
+    s.img.objs.insert(chars, Obj::new(RUN_HEAP, ch.to_le_bytes().to_vec()));
+    s.img.objs.insert(flags, Obj::new(RUN_HEAP, vec![0; 8]));
     s.stage("guardian combat_init", |c| {
         place_combat(c, &born)?;
         w32(c, combat + 0x278, INSIDE)?;

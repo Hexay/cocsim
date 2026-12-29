@@ -28,7 +28,7 @@ pub fn load_bunker(s: &mut Setup, b: &Born, data: Ptr, lvl: i32, j: &Value) {
     let Some(bk) = s.make(s.alloc.child(b.ch, 0x38 + 8 * 7, BUNKER), BUNKER) else { return };
     if s.stage("bunker setup", |c| bunker(c, b, bk, data, lvl).and_then(|()| w32(c, bk + MODE, mode(j)))) {
         // the BunkerSlots record (bunker.rs slot_record): no slot; its length is the sampler's buffer
-        s.img.synth.insert(bk | 4, Obj { pool: SLOTS, bytes: vec![0; super::alloc::pool_len(SLOTS)] });
+        s.img.synth.insert(bk | 4, Obj::new(SLOTS, vec![0; super::alloc::pool_len(SLOTS)]));
     }
 }
 

@@ -39,7 +39,7 @@ pub fn lay_paths(img: &mut Image, laid: Vec<Laid>) {
                 continue;
             }
         };
-        img.synth.insert(key, Obj { pool, bytes });
+        img.synth.insert(key, Obj::new(pool, bytes));
     }
 }
 

@@ -115,7 +115,7 @@ pub(super) fn grant(img: &mut Image, g: &Grant, al: &dyn BirthAlloc, overlay: &O
     gone.iter().for_each(|a| {
         fr.objs.remove(a);
     });
-    fr.objs.insert(slot.at, Obj { pool: ABILITY, bytes: vec![0; len] });
+    fr.objs.insert(slot.at, Obj::new(ABILITY, vec![0; len]));
     let mut at = order.len();
     stage(&mut fr, overlay, |c| {
         if new_modifier {

@@ -68,7 +68,7 @@ pub fn run_hitpoints(s: &Step, img: &mut Image, list: &[Entry], tally: &mut Tall
         }
         let mut env = BattleEnv::new(Memory::new(img, s.overlay, None));
         env.hp_t = Some(s.img_t);
-        (env.births, env.frame_counted) = (true, true);
+        (env.births, env.frame_counted, env.lands_here) = (true, true, true);
         env.hit_casts = Some(Vec::new());
         if heap.any_in(e.combat | SHADOW, hit_offs[hit_offs.len() - 1] + 1) {
             env.m.writes = hit_offs.iter().map(|o| (e.combat + o) | SHADOW)

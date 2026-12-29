@@ -1,5 +1,5 @@
 //! The memory a mechanic works on: the battle image, its own writes on top, and the game's tables.
-use super::fast_hash::FastMap;
+use super::columns::Columns;
 use super::image::Image;
 use super::data_names::Names;
 use super::mem::{ADDR_MASK, Mem, Ptr, R, missing};
@@ -65,7 +65,7 @@ pub struct Memory<'a> {
     pub(super) near: Near<'a>,
     names: OnceCell<Arc<Names>>,
     /// the static rows read last, by data address
-    rows: [Cell<(Ptr, Option<&'a FastMap<u64, i64>>)>; ROWS],
+    rows: [Cell<(Ptr, Option<&'a Columns<i64>>)>; ROWS],
     /// `own_item` (readers.rs) of the context it was looked up for
     pub(super) own: Cell<Option<((Ptr, u32, usize), Option<OwnItem<'a>>)>>,
 }
@@ -82,7 +82,7 @@ impl<'a> Memory<'a> {
         self.names().prefs.get_or_init(|| super::preferences::pref_objects(self.img, self.overlay))
     }
 
-    fn row(&self, def: Ptr) -> Option<&'a FastMap<u64, i64>> {
+    fn row(&self, def: Ptr) -> Option<&'a Columns<i64>> {
         let slot = &self.rows[(def >> 6 ^ def >> 12) as usize % ROWS];
         let (at, row) = slot.get();
         if at == def && row.is_some() {

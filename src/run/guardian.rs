@@ -113,7 +113,7 @@ fn leave(img: &mut Image, before: &Image, al: &dyn BirthAlloc, overlay: &Overlay
     let mov = al.word(ch + 0x58).unwrap_or(0) & ADDR_MASK;
     let born = Born { ch, combat: word(img, ch + 0x40), hp: word(img, ch + 0x48), mov, heap10: 0,
                       delta: load_delta(img).unwrap_or(0), dump: al };
-    img.objs.insert(mov, Obj { pool: MOVEMENT, bytes: vec![0; pool_len(MOVEMENT)] });
+    img.objs.insert(mov, Obj::new(MOVEMENT, vec![0; pool_len(MOVEMENT)]));
     path_lists(img, mov);
     let next = level_mgr(img).map_or(0, |(_, mgr)| int(img, mgr + NEXT_ID));
     let done = run(img, before, overlay, |c| {
@@ -138,7 +138,7 @@ pub(super) fn re_lay(img: &mut Image, overlay: &Overlay, tally: &mut Tally) {
         match r {
             Ok(points) => {
                 let list = word(img, comp + POINTS);
-                img.objs.insert(list, Obj { pool: RUN_HEAP, bytes: point_bytes(&points) });
+                img.objs.insert(list, Obj::new(RUN_HEAP, point_bytes(&points)));
                 tally.tick("reveal 7080: guardian patrol points");
             }
             Err(e) => stopped(tally, "guardian patrol", &e.0),

@@ -194,7 +194,7 @@ pub fn add_births(img: &mut Image, born: Vec<Vec<u8>>) {
                 b[s..s + 8].copy_from_slice(&at.to_le_bytes());
             }
         }
-        img.objs.insert(HEAP + 0x300 * gid as u64, Obj { pool: PROJECTILE, bytes: b });
+        img.objs.insert(HEAP + 0x300 * gid as u64, Obj::new(PROJECTILE, b));
     }
 }
 
@@ -218,7 +218,7 @@ fn object_seed(img: &Image, level: Ptr, gid: u32) -> Option<u32> {
 pub fn add_point(img: &mut Image, at: Ptr, p: (i32, i32)) {
     let mut bytes = p.0.to_le_bytes().to_vec();
     bytes.extend_from_slice(&p.1.to_le_bytes());
-    img.objs.insert(at, Obj { pool: RUN_HEAP, bytes });
+    img.objs.insert(at, Obj::new(RUN_HEAP, bytes));
 }
 
 /// A run hit-once list for projectile `gid` holding `members` (capacity 8, or the next power-of-two grow that
@@ -243,7 +243,7 @@ pub fn add_run_list(img: &mut Image, base: Ptr, gid: u32, members: &[Ptr]) -> Pt
     for (i, m) in members[..n].iter().enumerate() {
         data[8 * i..8 * i + 8].copy_from_slice(&m.to_le_bytes());
     }
-    img.objs.insert(list, Obj { pool: RUN_HEAP, bytes: head });
-    img.objs.insert(list + 0x10, Obj { pool: RUN_HEAP, bytes: data });
+    img.objs.insert(list, Obj::new(RUN_HEAP, head));
+    img.objs.insert(list + 0x10, Obj::new(RUN_HEAP, data));
     list
 }

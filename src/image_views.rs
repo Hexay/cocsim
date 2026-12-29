@@ -56,12 +56,21 @@ impl Image {
         let at = p.at & ADDR_MASK;
         let (first, last) = (p.mask.trailing_zeros() as u64, 63 - p.mask.leading_zeros() as u64);
         let whole = run_list_of(at).is_none() && run_list_of(at + last).is_none();
-        if let Some((base, o)) = self.objs.holding_mut(at + first).filter(|(b, o)| whole && at + last - b < o.bytes.len() as u64) {
-            for i in p.offsets() {
-                o.bytes[(at + i as u64 - base) as usize] = p.bytes[i];
+        let held = self.objs.at(at + first).filter(|_| whole).map(|i| (i, self.objs.key(i)));
+        if let Some((i, base)) = held.filter(|&(i, b)| at + last - b < self.objs.nth(i).bytes.len() as u64) {
+            // storing what is there already must not make this copy's own object
+            let old = &self.objs.nth(i).bytes;
+            let differ = p.offsets().filter(|&k| old[(at + k as u64 - base) as usize] != p.bytes[k]).fold(0, |m, k| m | 1 << k);
+            if differ == 0 {
+                return p.mask;
             }
-            let pool = o.pool;
-            self.stored(pool, p.offsets().map(|i| at + i as u64 - base));
+            let o = self.objs.touch(i);
+            let (pool, to) = (o.pool, &mut *o.bytes);
+            let changed = Patch { mask: differ, ..*p };
+            for k in changed.offsets() {
+                to[(at + k as u64 - base) as usize] = p.bytes[k];
+            }
+            self.stored(pool, changed.offsets().map(|k| at + k as u64 - base));
             return p.mask;
         }
         p.offsets().filter(|&i| self.poke(p.at + i as u64, p.bytes[i])).fold(0, |m, i| m | 1 << i)

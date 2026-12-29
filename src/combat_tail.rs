@@ -30,7 +30,7 @@ pub fn tail(c: &mut impl TickCalls, combat: Ptr, dt: i32, dtc: i32, alt: bool) -
     if r.is_ok() {
         r = c.stage(|c| surfacing(c, combat));
     }
-    r.err().map(|m| m.0)
+    r.err().map(|m| *m.0)
 }
 
 /// (timer, value) pairs. The value clears when its timer reaches 0.

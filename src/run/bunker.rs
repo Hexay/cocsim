@@ -42,7 +42,7 @@ pub(crate) fn slot_record(slots: &[Slot]) -> Obj {
         b[o + 8..o + 12].copy_from_slice(&s.level.to_le_bytes());
         b[o + 12..o + 16].copy_from_slice(&s.count.to_le_bytes());
     }
-    Obj { pool: SLOT_POOL, bytes: b }
+    Obj::new(SLOT_POOL, b)
 }
 
 pub(super) fn slots_of(img: &Image, bk: Ptr) -> Option<Vec<Slot>> {

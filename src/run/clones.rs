@@ -28,7 +28,7 @@ fn originals(img: &Image, spell: Ptr) -> Option<Vec<Ptr>> {
 }
 
 fn record(list: &[Ptr]) -> Obj {
-    Obj { pool: ORIGINALS, bytes: list.iter().flat_map(|p| p.to_le_bytes()).collect() }
+    Obj::new(ORIGINALS, list.iter().flat_map(|p| p.to_le_bytes()).collect())
 }
 
 #[allow(clippy::too_many_arguments)]

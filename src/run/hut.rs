@@ -97,7 +97,7 @@ impl HutTrack {
                 });
                 lay_paths(img, paths);
                 let bytes = points.iter().flat_map(|p| [p.0, p.1]).flat_map(i32::to_le_bytes).collect();
-                img.objs.insert(list, Obj { pool: RUN_HEAP, bytes });
+                img.objs.insert(list, Obj::new(RUN_HEAP, bytes));
                 tally.tick("reveal 7080: defender re-homed");
             }
         }

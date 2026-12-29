@@ -22,6 +22,8 @@ pub struct Groups {
     /// dropped.
     pub unlist_next: Vec<Ptr>,
     pub unlisted: HashSet<(Ptr, u32)>,
+    /// no state: the images the next copies are made from
+    pub spares: crate::objs::Spares,
 }
 
 /// The combats whose +0x380 array is not allocated.

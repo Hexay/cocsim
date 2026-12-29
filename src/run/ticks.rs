@@ -40,7 +40,7 @@ pub(super) fn run_object_ticks(s: &Step, l: &Lists, sweep: &mut Sweep, tally: &m
     env.hp_t = Some(s.img_t);
     env.t1 = Some(s.t1);
     env.hit_casts = Some(Vec::new());
-    (env.hatch_births, env.frame_counted, env.recall_lists) = (true, true, true);
+    (env.hatch_births, env.frame_counted, env.recall_lists, env.lands_here) = (true, true, true, true);
     // the end of 3b (component list 19): after the moves, before the characters' ages advance
     for e in l.clocks.chars.iter().chain(l.clocks.able_buildings()).filter(|e| s.t1.objs.contains_key(&e.owner)) {
         if let Err(m) = env.attempt(|c| proximity_tick(c, e.owner)) {

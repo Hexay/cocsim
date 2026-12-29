@@ -1,5 +1,6 @@
 //! Reads a recorded stream of game memory into a memory image, one sample at a time. `Stream::next` returns a sample's
 //! call records before applying its object changes, so the caller first sees the state after the previous sub-step.
+use super::bytes::Bytes;
 use super::image_views::Views;
 use super::mem::ADDR_MASK;
 use super::objs::Objs;
@@ -17,7 +18,13 @@ pub mod kind {
 #[derive(Clone)]
 pub struct Obj {
     pub pool: u8,
-    pub bytes: Vec<u8>,
+    pub bytes: Bytes,
+}
+
+impl Obj {
+    pub fn new(pool: u8, bytes: Vec<u8>) -> Self {
+        Obj { pool, bytes: bytes.into() }
+    }
 }
 
 /// A wall's cached tile cost and its state at the last sub-step. The stream does not record it.
@@ -64,7 +71,7 @@ impl Image {
         let a = addr & ADDR_MASK;
         for (l, n) in blocks_of(a) {
             if !self.objs.contains_key(&l) {
-                self.objs.insert(l, Obj { pool: RUN_HEAP, bytes: vec![0; n] });
+                self.objs.insert(l, Obj::new(RUN_HEAP, vec![0; n]));
             }
         }
         let Some((base, o)) = self.objs.holding_mut(a) else { return false };

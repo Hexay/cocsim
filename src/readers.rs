@@ -1,6 +1,6 @@
 //! How a read is answered: directly from a recorded object when no store is near, else from the stores, the context's
 //! weapon data or the underlying sources.
-use super::fast_hash::FastMap;
+use super::columns::Columns;
 use super::mem::{Ptr, R};
 use super::memory::{DATA_DMG_TARGET, Memory};
 use super::writes::Cover;
@@ -17,7 +17,7 @@ const ITEM: u64 = 0x300;
 #[derive(Clone, Copy)]
 pub struct OwnItem<'a> {
     head: u64,
-    row: &'a FastMap<u64, Vec<i64>>,
+    row: &'a Columns<Vec<i64>>,
     level: usize,
 }
 

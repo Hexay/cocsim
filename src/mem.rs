@@ -4,14 +4,16 @@
 pub type Ptr = u64;
 pub const ADDR_MASK: u64 = (1 << 56) - 1;
 
-/// An input the logic needed and the source lacks, by name.
+/// An input the logic needed and the source lacks, by name. One pointer wide, so that a read returns in registers.
+#[allow(clippy::box_collection)]
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Missing(pub String);
+pub struct Missing(pub Box<String>);
 
 pub type R<T> = Result<T, Missing>;
 
+#[cold]
 pub fn missing<T>(what: impl Into<String>) -> R<T> {
-    Err(Missing(what.into()))
+    Err(Missing(Box::new(what.into())))
 }
 
 pub trait Mem {

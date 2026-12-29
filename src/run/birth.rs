@@ -75,7 +75,7 @@ pub fn ability_list(modifier: u64, order: &[Ptr]) -> Obj {
     for (i, a) in order.iter().enumerate() {
         b[0x10 + 8 * i..0x18 + 8 * i].copy_from_slice(&a.to_le_bytes());
     }
-    Obj { pool: ABILITY_LIST, bytes: b }
+    Obj::new(ABILITY_LIST, b)
 }
 
 /// Load offset of the game program, found from a building combat component's vtable.
@@ -172,8 +172,8 @@ pub fn run_places(img: &mut Image, m: u32, cmds: &Commands, al: &dyn BirthAlloc,
         } else {
             let mut fr = img.clone();
             let len = al.len(SPELL);
-            fr.objs.insert(b.ch, Obj { pool: SPELL, bytes: vec![0; len] });
-            fr.objs.insert(b.heap10, Obj { pool: 255, bytes: vec![0; 8] });
+            fr.objs.insert(b.ch, Obj::new(SPELL, vec![0; len]));
+            fr.objs.insert(b.heap10, Obj::new(255, vec![0; 8]));
             let s = Cast { data, level, lvl: cmd.level - 1, x: cmd.x, y: cmd.y };
             let built = stage(&mut fr, overlay, |c| cast_spell(c, &b, &s, mgr, cmd.ct < 0));
             fr.objs.remove(&b.heap10);
@@ -251,16 +251,16 @@ pub(super) fn blank(fr: &mut Image, al: &dyn BirthAlloc, b: &Born, gids: &[u32])
     // a bunker character's component (bit 7, +0x70): bunker_ctor.rs
     objs.extend(al.bunker(b.ch).map(|a| (a, BUNKER)));
     for &(a, pool) in &objs {
-        fr.objs.insert(a, Obj { pool, bytes: vec![0; al.len(pool)] });
+        fr.objs.insert(a, Obj::new(pool, vec![0; al.len(pool)]));
     }
-    fr.objs.insert(b.heap10, Obj { pool: 255, bytes: vec![0; 8] });
+    fr.objs.insert(b.heap10, Obj::new(255, vec![0; 8]));
     (slots, objs)
 }
 
 /// The empty Path / Walls lists (mov | 1, mov | 2) of a new movement; its first plan writes them.
 pub(crate) fn path_lists(img: &mut Image, mov: Ptr) {
     for (k, rec) in [(mov | 1, PATH), (mov | 2, WALLS)] {
-        img.synth.insert(k, Obj { pool: rec, bytes: vec![0; 0x10] });
+        img.synth.insert(k, Obj::new(rec, vec![0; 0x10]));
     }
 }
 

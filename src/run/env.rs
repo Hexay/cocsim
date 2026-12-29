@@ -68,6 +68,8 @@ pub struct BattleEnv<'a> {
     pub tail: Option<Ptr>,
     /// 3b, 3c: the image's level +0x60 already counts this frame (clocks.rs `rest`), the client's does not yet
     pub frame_counted: bool,
+    /// The writes land on the very image they were read over: one that changes nothing is dropped.
+    pub lands_here: bool,
 }
 
 impl<'a> BattleEnv<'a> {
@@ -76,7 +78,7 @@ impl<'a> BattleEnv<'a> {
                   astar_map: None, roster: None,cand_lists: HashMap::default(), chains: HashMap::default(),freed_teams: None, laid: Vec::new(), move_rngs: Vec::new(), births: false, hatch_births: false,
                   born: Vec::new(), slows: Vec::new(), hit_casts: None, cast_after: Vec::new(), cast_kills: Vec::new(), summons: Vec::new(), recalls: Vec::new(), spawns: Vec::new(), kills: Vec::new(), season: None,
                   grants: None, cc_slots: None, grid_stale: false, evolves: Vec::new(),
-                  recall_lists: false, free_run: false, tail: None, frame_counted: false }
+                  recall_lists: false, free_run: false, tail: None, frame_counted: false, lands_here: false }
     }
 
     /// Runs `f`; on `Err` its writes are rolled back.
@@ -144,6 +146,9 @@ impl Mem for BattleEnv<'_> {
     fn def_word(&mut self, d: Ptr, off: u64, w: &str) -> R<i64> { self.m.def_word(d, off, w) }
     fn level_word(&mut self, d: Ptr, off: u64, l: i32, w: &str) -> R<i64> { self.m.level_word(d, off, l, w) }
     fn write(&mut self, a: Ptr, n: usize, v: u64, w: &str) -> R<()> {
+        if self.lands_here && self.m.quick(a, n) == Some(v) {
+            return Ok(());
+        }
         self.m.write(a, n, v, w)
     }
     fn ptr_list(&mut self, b: Ptr, d: u64, c: u64, w: &str) -> R<Vec<Ptr>> { self.m.ptr_list(b, d, c, w) }

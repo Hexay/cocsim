@@ -22,7 +22,7 @@ fn word(b: &[u8], o: usize) -> i32 {
 /// Stores the movement LogicRandom states a pass left as MoveRng records (state word +0).
 pub fn keep_move_rngs(img: &mut Image, rngs: Vec<(Ptr, u32)>) {
     for (mov, s) in rngs {
-        let rec = img.synth.get_or_insert_with(mov | 3, ||crate::image::Obj { pool: MOVE_RNG, bytes: vec![0; 4] });
+        let rec = img.synth.get_or_insert_with(mov | 3, ||crate::image::Obj::new(MOVE_RNG, vec![0; 4]));
         rec.pool = MOVE_RNG;
         rec.bytes[0..4].copy_from_slice(&s.to_le_bytes());
     }

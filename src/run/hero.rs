@@ -136,14 +136,14 @@ fn placement_pick(img: &mut Image, overlay: &Overlay, b: &Born) -> R<Vec<HitCast
     if ours {
         // room for every character the pick could take; cut to the capacity below
         let room = img.objs.of_pool(0).count().max(GROWN as usize);
-        img.objs.insert(arr, Obj { pool: RUN_HEAP, bytes: vec![0; 8 * room] });
+        img.objs.insert(arr, Obj::new(RUN_HEAP, vec![0; 8 * room]));
         poke(img, b.combat + MEMBERS, arr, 8);
         poke(img, b.combat + MEMBERS + 8, GROWN, 4);
     }
     let casts = hold_pick(img, overlay, b.combat, Pick::Placed)?;
     let cap = (0..4u64).filter_map(|i| img.byte(b.combat + MEMBERS + 8 + i)).rev().fold(0usize, |v, x| v << 8 | x as usize);
     if let Some(o) = img.objs.get_mut(&arr).filter(|_| ours) {
-        o.bytes.truncate(8 * cap.max(GROWN as usize));
+        o.bytes.resize(o.bytes.len().min(8 * cap.max(GROWN as usize)), 0);
     }
     // no group formed: the client never grew the array
     let held = |img: &Image| (0..8u64).any(|i| img.objs.get(&arr).is_some_and(|o| o.bytes[i as usize] != 0));
