@@ -1,7 +1,7 @@
 //! Game memory as the simulation logic sees it: little-endian words at the game's addresses, read through one trait so
 //! the same logic can run on different sources. A read the source cannot answer is a `Missing` input, never a default.
 
-use super::layout::View;
+use super::layout::{Placed, View};
 
 pub type Ptr = u64;
 pub const ADDR_MASK: u64 = (1 << 56) - 1;
@@ -22,6 +22,12 @@ pub trait Mem {
     /// The object at `a` as a struct; None: read it word by word (the source has no whole objects, or a store is near).
     #[inline(always)]
     fn view<'s, V: View<'s>>(&'s self, _a: Ptr) -> Option<V> {
+        None
+    }
+
+    /// Position and size of a character or building; None: as for `view`.
+    #[inline(always)]
+    fn placed(&self, _obj: Ptr) -> Option<Placed> {
         None
     }
 

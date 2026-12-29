@@ -50,6 +50,12 @@ layout! {
         stun: i32 @ 0x118,
         timer: i32 @ 0x120,
     }
+    /// Where an object stands and the data that gives its size.
+    Place [0x28] {
+        data: u64 @ 0x18,
+        x: i32 @ 0x20,
+        y: i32 @ 0x24,
+    }
     Building [0x1a4] {
         wall_timer: i32 @ 0x160,
         hidden: u8 @ 0x167,
@@ -61,9 +67,52 @@ layout! {
         groups: u8 @ 0x2a4,
         activation_delay: i32 @ 0x478,
     }
+    Ability [0x5c] {
+        levels: u64 @ 0x10,
+        level: i32 @ 0x58,
+    }
     Hitpoint [0x24] {
         team: i32 @ 0x14,
         hp: i32 @ 0x20,
+    }
+}
+
+/// A building type's size in tiles.
+#[derive(Clone, Copy)]
+pub struct Size {
+    pub width: i32,
+    pub height: i32,
+    /// how far its footprint lies inside: 0 for walls
+    pub inset: i32,
+    pub wall: bool,
+}
+
+impl Size {
+    pub const UNIT: Size = Size { width: 1, height: 1, inset: 1, wall: false };
+
+    pub fn new(width: i32, height: i32, inner: i32, wall: bool) -> Self {
+        Size { width, height, inset: if wall { 0 } else { width.wrapping_sub(inner).max(1) }, wall }
+    }
+}
+
+/// A character or building on the map.
+#[derive(Clone, Copy)]
+pub struct Placed {
+    pub building: bool,
+    /// a building's corner
+    pub x: i32,
+    pub y: i32,
+    pub size: Size,
+}
+
+impl Placed {
+    #[inline]
+    pub fn centre(&self) -> (i32, i32) {
+        if self.building {
+            (self.x.wrapping_add(self.size.width << 8), self.y.wrapping_add(self.size.height << 8))
+        } else {
+            (self.x, self.y)
+        }
     }
 }
 

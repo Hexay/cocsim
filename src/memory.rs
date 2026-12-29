@@ -2,6 +2,7 @@
 use super::columns::Columns;
 use super::image::{Image, Obj};
 use super::data_names::Names;
+use super::layout::{Place, Placed, Size, View};
 use super::mem::{ADDR_MASK, Mem, Ptr, R, missing};
 use super::readers::{NEAR, Near, OwnItem};
 pub use super::overlay_csv::Overlay;
@@ -54,7 +55,7 @@ fn combat_data(img: &Image, weapons: &HashMap<u32, u32>) -> BTreeMap<Ptr, (u32, 
     out
 }
 
-const ROWS: usize = 16;
+pub(super) const ROWS: usize = 16;
 
 /// `Mem` over the recorded image, the CSV overlay and the simulation's own writes.
 pub struct Memory<'a> {
@@ -65,9 +66,11 @@ pub struct Memory<'a> {
     /// the objects read last, by page: (start, bytes)
     pub(super) near: Near<'a>,
     names: OnceCell<Arc<Names>>,
-    units: OnceCell<Arc<UnitLists>>,
+    pub(super) units: OnceCell<Arc<UnitLists>>,
     /// the static rows read last, by data address
     rows: [Cell<(Ptr, Option<&'a Columns<i64>>)>; ROWS],
+    /// the rows of per-level columns read last, by data address
+    pub(super) levels: [Cell<(Ptr, Option<&'a Columns<Vec<i64>>>)>; ROWS],
     /// `own_item` (readers.rs) of the context it was looked up for
     pub(super) own: Cell<Option<((Ptr, u32, usize), Option<OwnItem<'a>>)>>,
 }
@@ -85,8 +88,9 @@ impl<'a> Memory<'a> {
 
     pub fn new(img: &'a Image, overlay: &'a Overlay, data: DataCtx) -> Self {
         Memory { img, overlay, data, writes: Writes::default(),
-                 near: [const { Cell::new((0, &[])) }; NEAR], names: OnceCell::new(), units: OnceCell::new(),
+                 near: [const { Cell::new((0, &[], 0)) }; NEAR], names: OnceCell::new(), units: OnceCell::new(),
                  rows: [const { Cell::new((0, None)) }; ROWS],
+                 levels: [const { Cell::new((0, None)) }; ROWS],
                  own: Cell::new(None) }
     }
 
@@ -94,7 +98,7 @@ impl<'a> Memory<'a> {
         self.names().prefs.get_or_init(|| super::preferences::pref_objects(self.img, self.overlay))
     }
 
-    fn row(&self, def: Ptr) -> Option<&'a Columns<i64>> {
+    pub(super) fn row(&self, def: Ptr) -> Option<&'a Columns<i64>> {
         let slot = &self.rows[(def >> 6 ^ def >> 12) as usize % ROWS];
         let (at, row) = slot.get();
         if at == def && row.is_some() {
@@ -105,7 +109,7 @@ impl<'a> Memory<'a> {
         row
     }
 
-    fn names(&self) -> &Names {
+    pub(super) fn names(&self) -> &Arc<Names> {
         self.names.get_or_init(|| self.img.names())
     }
 }
@@ -117,6 +121,17 @@ pub fn ability_ptrs(o: &Obj) -> impl Iterator<Item = Ptr> + '_ {
 }
 
 impl Mem for Memory<'_> {
+    #[inline]
+    fn placed(&self, obj: Ptr) -> Option<Placed> {
+        let at = Place::of(self.clean_in(obj, Place::SIZE, Place::LINES)?)?;
+        let (building, size) = match self.pool_at(obj)? {
+            0 => (false, Size::UNIT),
+            3 if at.data() >> 48 & 0xff != 0xff => (true, self.size(at.data() & ADDR_MASK)?),
+            _ => return None,
+        };
+        Some(Placed { building, x: at.x(), y: at.y(), size })
+    }
+
     #[inline(always)]
     fn read(&mut self, addr: Ptr, n: usize, what: &str) -> R<u64> {
         match self.quick(addr, n) {
@@ -145,6 +160,10 @@ impl Mem for Memory<'_> {
     }
 
     fn level_word(&mut self, def: Ptr, off: u64, level: i32, what: &str) -> R<i64> {
+        let lv = self.level_row(def).and_then(|r| r.get(&off));
+        if let Some(v) = lv.and_then(|lv| lv.get(level.max(0) as usize).or(lv.last())) {
+            return Ok(*v as u32 as i32 as i64);
+        }
         let gid = self.img.defs.gid_at(def)
             // A served row may point to data the image does not hold.
             .or_else(|| self.pref_at(def).filter(|p| p.0 == def).map(|p| p.1));
@@ -155,7 +174,7 @@ impl Mem for Memory<'_> {
     }
 
     fn get_type(&mut self, obj: Ptr) -> R<i32> {
-        match self.img.objs.get(&obj).map(|o| o.pool) {
+        match self.pool_at(obj).or_else(|| self.img.objs.get(&obj).map(|o| o.pool)) {
             Some(0) => Ok(1),
             Some(1) => Ok(2),
             Some(2) => Ok(4),
@@ -200,7 +219,7 @@ impl Memory<'_> {
         Some((data, self.datas().get(&data).map_or(gid, |e| e.0), level))
     }
 
-    fn column(&self, gid: u32, off: u64, level: usize, what: &str) -> Option<R<u64>> {
+    pub(super) fn column(&self, gid: u32, off: u64, level: usize, what: &str) -> Option<R<u64>> {
         let lv = self.overlay.data.get(&gid)?.get(&off)?;
         Some(if lv.is_empty() { missing(format!("{what} (empty column)")) } else { Ok(lv[level.min(lv.len() - 1)] as u64) })
     }
@@ -210,51 +229,6 @@ impl Memory<'_> {
     pub(super) fn item_column(&self, gid: u32, off: u64, level: usize, what: &str) -> Option<R<u64>> {
         let v = self.column(gid, off, level, what)?;
         Some(if off == DATA_DMG_TARGET { v.map(|g| self.data_addr(g as u32)) } else { v })
-    }
-
-    pub(super) fn raw(&self, addr: Ptr, n: usize, what: &str) -> R<u64> {
-        if let Some(v) = word(self.img, addr, n) {
-            return Ok(v);
-        }
-        if let Some((_, gid, _)) = self.data.filter(|d| d.0 == addr && n == 8) {
-            if let Some(def) = self.def_by_gid(gid) {
-                return Ok(def);
-            }
-        }
-        if let Some((data, gid, level)) = self.data_gid() {
-            if addr >= data && addr < data + 0x300 {
-                return self.item_column(gid, addr - data, level, what)
-                    .unwrap_or_else(|| missing(format!("{what} (no overlay column for gid {gid})")));
-            }
-        }
-        // another combat's AttackerItemData, by its owner's GlobalID and level
-        let datas = self.datas();
-        if let Some((base, (gid, level))) = datas.range(..=addr).next_back() {
-            if addr == *base && n == 8 {
-                if let Some(def) = self.def_by_gid(*gid) {
-                    return Ok(def);
-                }
-            }
-            if addr - base < 0x300 {
-                if let Some(v) = self.item_column(*gid, addr - base, *level, what) {
-                    return v;
-                }
-            }
-        }
-        if let Some(v) = self.pref_word(addr, what) {
-            return v;
-        }
-        // static data past its F head: the head's GlobalID, level 0 (level-invariant columns only)
-        if let Some((base, gid)) = self.img.defs.before(addr).filter(|(base, _)| addr - base < 0x300) {
-            if let Some(v) = self.column(gid, addr - base, 0, what) {
-                return v;
-            }
-        }
-        if let Some(v) = super::strict_read::shell(self.img, addr, n, what) {
-            return Ok(v);
-        }
-        super::strict_read::note(self.img, addr, what);
-        missing(format!("{what} (not recorded)"))
     }
 
     pub fn data_pseudo(&self, data: Ptr, off: u64, what: &str) -> R<i64> {
@@ -274,7 +248,7 @@ impl Memory<'_> {
     }
 
     /// Falls back to a weapon's parent data when the image does not hold the item's own head.
-    fn def_by_gid(&self, gid: u32) -> Option<Ptr> {
+    pub(super) fn def_by_gid(&self, gid: u32) -> Option<Ptr> {
         self.img.defs.head_of(gid)
     }
 

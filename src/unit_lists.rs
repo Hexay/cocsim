@@ -3,6 +3,7 @@
 use super::bytes::Bytes;
 use super::defs::Defs;
 use super::fast_hash::FastMap;
+use super::layout::Size;
 use super::mem::Ptr;
 use super::memory::DataCtx;
 use super::objs::Objs;
@@ -28,6 +29,8 @@ pub struct UnitLists {
     pub contexts: OnceLock<FastMap<Ptr, (DataCtx, Option<Weapon>)>>,
     /// ability component → its AbilityList record and every property its abilities have, active or not
     pub properties: OnceLock<FastMap<Ptr, (Bytes, u128)>>,
+    /// the size of each building type, by its data address
+    pub sizes: OnceLock<FastMap<Ptr, Size>>,
     /// the buildings that may hold guardians
     pub guarded: OnceLock<Vec<Ptr>>,
     of: [Arc<Vec<Ptr>>; POOLS.len()],

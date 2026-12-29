@@ -9,6 +9,7 @@ use super::footprints::Footprints;
 use super::mem::{ADDR_MASK, Mem, R};
 use super::memory::ability_ptrs;
 use super::shot_object::run_list_of;
+use super::statics::Statics;
 use super::tile_map::TileMap;
 use super::unit_lists::UnitLists;
 use super::writes::{Patch, Writes};
@@ -23,6 +24,7 @@ pub struct Views {
     names: RefCell<Option<Arc<Names>>>,
     roster: RefCell<Option<Arc<Roster>>>,
     units: RefCell<Option<Arc<UnitLists>>>,
+    statics: Statics,
     /// (`synth`'s stamp, ability component → key of its first AbilityList record)
     ability_lists: RefCell<(Option<u64>, Arc<FastMap<u64, u64>>)>,
 }
@@ -56,6 +58,10 @@ impl Image {
         self.stored(pool, (0..now.len() as u64).filter(|&i| was[i as usize] != now[i as usize]));
         debug_assert_eq!(base, k);
         true
+    }
+
+    pub(super) fn statics(&self) -> &Statics {
+        &self.views.statics
     }
 
     /// The lists the passes walk.
