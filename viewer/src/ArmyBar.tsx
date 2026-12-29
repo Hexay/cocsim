@@ -16,7 +16,7 @@ interface ArmyBarProps {
   dragOf: (kind: number) => CardDrag;
 }
 
-const iconOf = (kind: Kind) => `${kind.method === "ability" ? "ability" : kind.table}/${kind.name}`;
+const iconOf = (kind: Kind) => `${kind.table}/${kind.name}`;
 
 export function ArmyBar({ layout, frame, chosen, anyAbility, onChoose, onAbility, dragOf }: ArmyBarProps) {
   const icons = useIcons();
@@ -24,16 +24,25 @@ export function ArmyBar({ layout, frame, chosen, anyAbility, onChoose, onAbility
   return (
     <div className={watching ? "army still" : "army"}>
       {layout.kinds.map((kind, i) => {
-        const ability = kind.method === "ability";
-        if (kind.method === "wait" || (ability && watching)) return null;
+        if (kind.method === "wait" || kind.method === "ability") return null;
         const count = frame.left[i] ?? 0;
+        const title = kind.castle ? `${kind.label}, from the Clan Castle` : kind.label;
+        const ability = layout.kinds.findIndex((k) => k.method === "ability" && k.id === kind.id);
+        // a hero's card becomes its ability where it is
+        if (kind.method === "hero" && count === 0 && !watching && ability >= 0) {
+          const [{ label, name }, ready] = [layout.kinds[ability]!, anyAbility || Boolean(frame.ready[ability])];
+          return (
+            <Card
+              key={i} label={label} picture={icons[`ability/${name}`] ?? icons[iconOf(kind)]} ready={ready} disabled={!ready}
+              onClick={() => onAbility(ability)}
+            />
+          );
+        }
         return (
           <Card
-            key={i} label={kind.label} title={kind.castle ? `${kind.label}, from the Clan Castle` : kind.label} picture={icons[iconOf(kind)]}
-            count={ability ? undefined : count} pressed={!ability && chosen === i}
-            disabled={ability ? !anyAbility && !frame.ready[i] : count === 0 || (!watching && kind.method === "carried")}
-            drag={watching || ability ? undefined : dragOf(i)}
-            onClick={watching ? undefined : () => (ability ? onAbility : onChoose)(i)}
+            key={i} label={kind.label} title={title} picture={icons[iconOf(kind)]} count={count} pressed={chosen === i}
+            disabled={count === 0 || (!watching && kind.method === "carried")}
+            drag={watching ? undefined : dragOf(i)} onClick={watching ? undefined : () => onChoose(i)}
           />
         );
       })}

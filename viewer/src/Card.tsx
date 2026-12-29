@@ -12,6 +12,8 @@ interface CardProps {
   named?: boolean;
   pressed?: boolean;
   disabled?: boolean;
+  /** glows: it can be used now */
+  ready?: boolean;
   onClick?: () => void;
   drag?: CardDrag;
   /** by right-click or Delete */
@@ -19,11 +21,11 @@ interface CardProps {
 }
 
 /** A troop, spell, building or anything else that comes as a picture. */
-export function Card({ label, picture, title = label, count, named, pressed, disabled, onClick, drag, onRemove }: CardProps) {
+export function Card({ label, picture, title = label, count, named, pressed, disabled, ready, onClick, drag, onRemove }: CardProps) {
   const { carried, handlers } = useCardDrag(drag);
   return (
     <button
-      type="button" className={drag ? "card loose" : "card"} title={title} aria-label={count === undefined ? label : `${label}, ${count}`} aria-pressed={pressed} disabled={disabled}
+      type="button" className={`card ${drag ? "loose" : ""} ${ready ? "ready" : ""}`} title={title} aria-label={count === undefined ? label : `${label}, ${count}`} aria-pressed={pressed} disabled={disabled}
       onClick={onClick} {...handlers}
       onContextMenu={(e) => { e.preventDefault(); onRemove?.(); }}
       onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") onRemove?.(); }}

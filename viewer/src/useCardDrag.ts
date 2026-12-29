@@ -25,8 +25,10 @@ export function useCardDrag(drag: CardDrag | undefined) {
   };
   const handlers = drag && {
     onPointerDown(e: PointerEvent<HTMLButtonElement>) {
-      dropped.current = false;
-      if (e.button === 0) from.current = { x: e.clientX, y: e.clientY, carrying: false };
+      if (e.button !== 0) return;
+      from.current = { x: e.clientX, y: e.clientY, carrying: false };
+      // from the start: a quick hand is off the card before the first move is told
+      e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove(e: PointerEvent<HTMLButtonElement>) {
       const start = from.current;
@@ -35,24 +37,24 @@ export function useCardDrag(drag: CardDrag | undefined) {
       if (!start.carrying) {
         if (Math.hypot(x - start.x, y - start.y) < START) return;
         start.carrying = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
       }
       setCarried({ x, y, fits: drag.move(x, y) });
     },
     onPointerUp(e: PointerEvent<HTMLButtonElement>) {
       if (!end()) return;
       dropped.current = !e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY));
-      if (dropped.current) drag.drop(e.clientX, e.clientY);
-      else drag.cancel();
+      if (!dropped.current) return drag.cancel();
+      // the stray click, if there is one, comes before this
+      window.setTimeout(() => { dropped.current = false; });
+      drag.drop(e.clientX, e.clientY);
     },
     onPointerCancel() {
       if (end()) drag.cancel();
     },
-    // the browser also sends a click to the card a drag began on
-    onClickCapture(e: MouseEvent) {
-      if (dropped.current) e.stopPropagation();
-      dropped.current = false;
-    },
   };
-  return { carried, handlers };
+  /** Some browsers also send a click to the card a drag began on, which may have changed by then. */
+  const onClickCapture = (e: MouseEvent) => {
+    if (dropped.current) e.stopPropagation();
+  };
+  return { carried, handlers: { ...handlers, onClickCapture } };
 }
