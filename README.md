@@ -5,6 +5,14 @@ A deterministic battle simulator for [Clash of Clans](https://clashofclans.com/)
 Give it a village, an army and a plan, or a replay document, and it plays the attack in the game's own 16 ms steps on
 the game's own data tables. The same input always gives the same battle.
 
+> [!IMPORTANT]
+> **Matches the game step for step.** All 92 recorded war battles, Town Hall 5 to 19, play out the same from the first
+> step to the last. A battle cocsim cannot play exactly raises an error instead of returning a guess.
+
+| Speed, one core | Real time | Typical war battle | Memory |
+| :---: | :---: | :---: | :---: |
+| **3,000 steps/s** | **48× faster** | **2.5 s** | **170 MB** |
+
 ## Install
 
 You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+. Only Linux is tested.
@@ -54,6 +62,28 @@ trap of the game's tables. Known limits:
 - Event items, crafted defenses of past seasons and some rarely seen troops, squads, equipment and guardian levels are
   implemented but were never compared with a recorded battle.
 - Only the home village is simulated.
+
+## Performance
+
+The 92 recorded war battles on a Ryzen 7 9700X that was also running other work, four battles at a time:
+
+| | |
+| --- | --- |
+| Steps per second, per core | 3,000 (one step is 16 ms of battle) |
+| CPU time per battle | 2.5 s median, 0.2 to 5.9 s |
+| Battle length | 137 s median |
+| Peak memory | 170 MB, mostly the game's tables |
+
+Small battles are much faster. The example battle, 93 s on a small Town Hall 9 base, shows how threads scale:
+
+| Threads | Battles/s | Steps/s | Peak memory |
+| ---: | ---: | ---: | ---: |
+| 1 | 2.8 | 16,000 | 183 MB |
+| 4 | 9.9 | 58,000 | 254 MB |
+| 8 | 14.2 | 83,000 | 349 MB |
+
+Loading the tables takes 0.8 s, once per `Simulator`. Measure your own machine or battle with
+`python examples/benchmark.py [BATTLE.json]`.
 
 ## Development
 
