@@ -83,6 +83,11 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .card:disabled img { filter: grayscale(1); }
 .card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--main); }
 .still .card { cursor: default; }
+.loose { touch-action: pan-x; }
+/* The card in hand hangs above the pointer, so that the place under it stays in sight. */
+.carried { position: fixed; z-index: 20; width: 52px; height: 52px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--tile); box-shadow: 0 0 0 2px var(--main), var(--float); font-size: 10px; text-align: center; transform: translate(-50%, calc(-100% - 34px)); pointer-events: none; }
+.carried img { width: 100%; height: 100%; object-fit: cover; }
+.carried.off { opacity: 0.55; box-shadow: var(--float); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, 76px); gap: 10px; padding: 4px; }
 .cards .card { width: 76px; }
 

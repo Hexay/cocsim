@@ -170,6 +170,15 @@ export function useGame() {
     setShownSub(to);
   }, []);
 
+  /** Plays or pauses; at the end it plays again from the start. */
+  const toggle = useCallback(() => {
+    const now = battle.current;
+    if (!now) return;
+    const ended = now.over !== null && sub.current >= reach(now, rival.current);
+    if (ended) seek(firstSub(now));
+    setPlaying((on) => ended || !on);
+  }, [seek]);
+
   const tap = useCallback(async (kind: number, x: number, y: number) => {
     const now = battle.current;
     if (!now || now.over) return;
@@ -191,7 +200,7 @@ export function useGame() {
   const refuse = useCallback((reason: string) => setNotice(why(reason)), []);
 
   return {
-    refuse, state, sub, rivalSub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, play, takeOver, tap, arriving, notice,
+    refuse, state, sub, rivalSub, shownSub, playing, setPlaying, toggle, speed, setSpeed, seek, start, watch, play, takeOver, tap, arriving, notice,
     editing, setEditing, edit, undo, redo, compare,
     canUndo: steps.current.past.length > 0, canRedo: steps.current.future.length > 0,
   };

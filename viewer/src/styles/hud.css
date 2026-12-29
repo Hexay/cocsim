@@ -34,7 +34,9 @@
 
 .dock { position: relative; grid-area: 3 / 1 / 4 / 3; justify-self: center; display: grid; gap: 10px; justify-items: center; max-width: calc(100% - 24px); margin: 12px; }
 .toast, .hint { padding: 7px 14px; color: var(--ink); }
-.toast { position: absolute; bottom: calc(100% + 10px); left: 50%; width: max-content; max-width: 90vw; transform: translateX(-50%); }
+/* What comes and goes hangs over the bar, which stays where it is. */
+.above { position: absolute; bottom: calc(100% + 10px); left: 50%; width: max-content; max-width: calc(100vw - 24px); display: grid; gap: 10px; justify-items: center; transform: translateX(-50%); pointer-events: none; }
+.paused { width: min(680px, calc(100vw - 24px)); display: grid; grid-template: "track track" auto "clock actions" auto / auto 1fr; gap: 8px 14px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--float); pointer-events: auto; }
 .army { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .army .card { width: 60px; }
 .army .card img, .army .card .blank { height: 66px; }
@@ -47,15 +49,15 @@
 
 /* One bar: the cards and the clock of a battle, whether it is fought or watched. */
 .player { display: flex; gap: 14px; align-items: center; padding: 10px 14px; }
-.timeline { display: contents; }
 .player .play { order: -1; }
 .player.whole { display: grid; grid-template: "track track track track track" auto "play clock army actions speed" auto / auto auto 1fr auto auto; gap: 8px 14px; justify-items: stretch; width: 1100px; }
 .whole .sheet.up { bottom: calc(100% + 48px); }
 .whole .play { grid-area: play; }
-.whole .track { grid-area: track; }
-.whole .clock { grid-area: clock; }
+:is(.whole, .paused) .track { grid-area: track; }
+:is(.whole, .paused) .clock { grid-area: clock; }
 .whole .army { grid-area: army; justify-self: start; }
-.whole .actions { grid-area: actions; }
+:is(.whole, .paused) .actions { grid-area: actions; }
+.paused .actions { justify-self: end; }
 .whole select { grid-area: speed; }
 /* cards that can be picked are large and get a row of their own */
 .player.whole:has(.army:not(.still)) { grid-template: "track track track track" auto "army army army army" auto "play clock actions speed" auto / auto 1fr auto auto; }
@@ -104,4 +106,7 @@
   .player:not(.whole) { flex-wrap: wrap; justify-content: center; }
   .player.whole, .player.whole:has(.army:not(.still)) { grid-template: "track track track" auto "army army army" auto "actions actions actions" auto "play clock speed" auto / auto 1fr auto; }
   .actions { justify-content: center; }
+  .paused { grid-template: "track clock" auto "actions actions" auto / 1fr auto; }
+  .paused .actions { justify-self: center; }
+  .paused .sheet { position: fixed; right: 12px; left: 12px; bottom: calc(100% + 10px); width: auto; }
 }

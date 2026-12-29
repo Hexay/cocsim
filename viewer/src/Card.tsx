@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { type CardDrag, useCardDrag } from "./useCardDrag";
+
 interface CardProps {
   label: string;
   /** an image address; without one the label is written out */
@@ -10,22 +13,28 @@ interface CardProps {
   pressed?: boolean;
   disabled?: boolean;
   onClick?: () => void;
+  drag?: CardDrag;
   /** by right-click or Delete */
   onRemove?: () => void;
 }
 
 /** A troop, spell, building or anything else that comes as a picture. */
-export function Card({ label, picture, title = label, count, named, pressed, disabled, onClick, onRemove }: CardProps) {
+export function Card({ label, picture, title = label, count, named, pressed, disabled, onClick, drag, onRemove }: CardProps) {
+  const { carried, handlers } = useCardDrag(drag);
   return (
     <button
-      type="button" className="card" title={title} aria-label={count === undefined ? label : `${label}, ${count}`} aria-pressed={pressed} disabled={disabled}
-      onClick={onClick}
+      type="button" className={drag ? "card loose" : "card"} title={title} aria-label={count === undefined ? label : `${label}, ${count}`} aria-pressed={pressed} disabled={disabled}
+      onClick={onClick} {...handlers}
       onContextMenu={(e) => { e.preventDefault(); onRemove?.(); }}
       onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") onRemove?.(); }}
     >
-      {picture ? <img src={picture} alt="" /> : <span className="blank">{!named && label}</span>}
+      {picture ? <img src={picture} alt="" draggable={false} /> : <span className="blank">{!named && label}</span>}
       {count !== undefined && <b>{count}</b>}
       {named && <small>{label}</small>}
+      {carried && createPortal(
+        <div className={carried.fits ? "carried" : "carried off"} style={{ left: carried.x, top: carried.y }} aria-hidden="true">
+          {picture ? <img src={picture} alt="" /> : label}
+        </div>, document.body)}
     </button>
   );
 }

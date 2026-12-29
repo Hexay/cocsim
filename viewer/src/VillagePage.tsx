@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Menu, Placeable } from "./api";
 import type { Shows } from "./Arena";
 import { Palette } from "./Palette";
@@ -6,7 +6,7 @@ import { PiecePanel } from "./PiecePanel";
 import type { VillageState } from "./useVillage";
 import { keyOf } from "./village";
 import { VillageBar } from "./VillageBar";
-import { VillageMap } from "./VillageMap";
+import { type Carrier, VillageMap } from "./VillageMap";
 
 interface VillagePageProps {
   menu: Menu;
@@ -21,6 +21,7 @@ const FIRST = { type: "starter", townHall: 9 } as const;
 export function VillagePage({ menu, state, shows, top, onMenu }: VillagePageProps) {
   const { village, things, placeable, chosen, setChosen, open, remove, undo, redo } = state;
   const [brush, setBrush] = useState<Placeable | null>(null);
+  const carrier = useRef<Carrier>(null);
   const piece = village?.pieces.find((p) => p.id === chosen);
   const thing = piece && things.get(keyOf(piece));
 
@@ -48,7 +49,7 @@ export function VillagePage({ menu, state, shows, top, onMenu }: VillagePageProp
     <>
       <section className="stage">
         {village && things.size > 0 && (
-          <VillageMap state={state} village={village} brush={brush} shows={shows}>
+          <VillageMap ref={carrier} state={state} village={village} brush={brush} shows={shows}>
             {piece && thing && <PiecePanel key={piece.id} state={state} village={village} piece={piece} thing={thing} guards={state.guards} />}
           </VillageMap>
         )}
@@ -58,8 +59,16 @@ export function VillagePage({ menu, state, shows, top, onMenu }: VillagePageProp
         {top}
         {village && (
           <div className="dock">
-            <p className="hint">{brush ? `Click the map to place: ${brush.name}. Escape stops.${brush.name === "Wall" ? " Hold and drag for a line." : ""}` : "Drag a building to move it, click it to change it."}</p>
-            <Palette village={village} placeable={placeable} brush={brush} onBrush={(t) => { setBrush(t); setChosen(null); }} />
+            <p className="hint">{brush ? `Click the map to place: ${brush.name}. Escape stops.${brush.name === "Wall" ? " Hold and drag for a line." : ""}` : "Drag a card onto the map, or click it and then the map. Drag a building to move it, click it to change it."}</p>
+            <Palette
+              village={village} placeable={placeable} brush={brush}
+              dragOf={(t) => ({
+                move: (x, y) => carrier.current?.carry(t, x, y) ?? false,
+                drop: () => carrier.current?.drop(),
+                cancel: () => carrier.current?.cancel(),
+              })}
+              onBrush={(t) => { setBrush(t); setChosen(null); }}
+            />
           </div>
         )}
       </div>

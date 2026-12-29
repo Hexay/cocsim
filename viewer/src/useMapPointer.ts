@@ -1,4 +1,4 @@
-import { type PointerEvent, type RefObject, useEffect, useRef } from "react";
+import { type PointerEvent, type RefObject, useEffect, useImperativeHandle, useRef } from "react";
 import { type Camera, toMap } from "./projection";
 
 /** Takes the pointer from the map while something on it is held. Places are in tiles. */
@@ -7,6 +7,9 @@ export interface Grip {
   move: (x: number, y: number) => void;
   drop: () => void;
 }
+
+/** The tile at a pixel of the window, if the map is what is there. */
+export type TileAt = (x: number, y: number) => [number, number] | undefined;
 
 /** Places are in tiles. */
 export interface MapPointer {
@@ -20,6 +23,8 @@ export interface MapPointer {
   grip?: Grip;
   /** where the pointer is when it holds nothing */
   onHover?: (x: number, y: number) => void;
+  /** filled in for what is dragged onto the map from elsewhere */
+  tiles?: RefObject<TileAt | null>;
 }
 
 /** Pixels a click may slide before it moves the map instead: a quick hand slides a few. */
@@ -64,6 +69,7 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
     const box = canvas.current!.getBoundingClientRect();
     return toMap(camera.current, x - box.left, y - box.top);
   };
+  useImperativeHandle(wants.tiles, () => (x, y) => (document.elementFromPoint(x, y) === canvas.current ? tileAt({ x, y }) : undefined));
   const spot = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
   const release = () => {
     const from = press.current;

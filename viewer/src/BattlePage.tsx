@@ -9,11 +9,15 @@ import { Loading } from "./Loading";
 import { MindPanel } from "./MindPanel";
 import { mindName } from "./minds";
 import { TILE, momentAt } from "./playback";
+import { PlayControls } from "./PlayControls";
 import { onMap, openSpot, redGround } from "./redGround";
 import { Timeline } from "./Timeline";
+import type { CardDrag } from "./useCardDrag";
 import { useClip } from "./useClip";
 import { type Battle, RECORDED, firstSub, reach, type useGame } from "./useGame";
+import type { TileAt } from "./useMapPointer";
 import { useSounds } from "./useSounds";
+import { useSpaceKey } from "./useSpaceKey";
 
 interface BattlePageProps {
   menu: Menu;
@@ -38,6 +42,7 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
   const [aimed, setAimed] = useState<Arriving | null>(null);
   const [refusedAt, setRefusedAt] = useState(-Infinity);
   const stage = useRef<HTMLElement>(null);
+  const tiles = useRef<TileAt>(null);
   const { editing, state } = game;
   const [battle, rival] = state.type === "playing" ? [state.battle, state.rival] : [null, null];
   const beside = rival && rival !== battle ? rival : null;
@@ -46,39 +51,65 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
     ...(beside ? [caption(beside, game.rivalSub.current)] : []), ...(battle ? [caption(battle, game.sub.current)] : []),
   ], sounds);
   useEffect(() => setChosen(null), [editing]);
+  useSpaceKey(game.toggle);
 
   const moment = battle && momentAt(battle.frames, battle.decisions, game.shownSub);
   const person = battle?.mind === "person";
-  const live = person && game.playing && battle.over === null;
+  /** the bar keeps its shape through an attack, paused or not */
+  const fought = person && !editing && battle.over === null;
   const thinking = shows.thinking && !person && !editing && battle?.mind !== RECORDED;
   const change = (taps: Tap[]) => void game.edit(taps);
   const add = (kind: number, where: [number, number] | null) => {
     if (battle) change([...battle.taps, { sub: Math.max(Math.round(game.sub.current), firstSub(battle)), kind, where, refused: null }]);
   };
-  const { method } = battle?.layout.kinds[troop] ?? {};
-  const placing = (person || editing) && (method === "deploy" || method === "hero") && moment?.frame.over === null;
+  const methodOf = (kind: number) => battle?.layout.kinds[kind]?.method;
+  const lands = (kind: number) =>
+    (person || editing) && (methodOf(kind) === "deploy" || methodOf(kind) === "hero") && moment?.frame.over === null;
   const closed = battle?.layout.closed;
   const ground = useMemo(() => redGround(closed ?? []), [closed]);
   const coming = moment ? stillArriving(game.arriving, moment.frame.sub) : [];
   const left = moment?.frame.left.map((n, kind) => Math.max(n - coming.filter((a) => a.kind === kind).length, 0)) ?? [];
-  const spotOf = (x: number, y: number) => {
-    const spot = placing && closed ? openSpot(closed, x, y) : onMap(x, y);
+  const spotOf = (kind: number, x: number, y: number) => {
+    const spot = lands(kind) && closed ? openSpot(closed, x, y) : onMap(x, y);
     return spot && ([Math.round(spot[0] * TILE), Math.round(spot[1] * TILE)] as [number, number]);
   };
-  const press = (x: number, y: number) => {
-    const spot = spotOf(x, y);
-    if (spot && left[troop]) setAimed({ key: AIMED, kind: troop, x: spot[0], y: spot[1], sub: null });
+  const aim = (kind: number, x: number, y: number) => {
+    const spot = left[kind] ? spotOf(kind, x, y) : undefined;
+    setAimed(spot ? { key: AIMED, kind, x: spot[0], y: spot[1], sub: null } : null);
+    return spot !== undefined;
   };
-  const tap = (x: number, y: number) => {
+  const place = (kind: number, x: number, y: number) => {
     setAimed(null);
-    const spot = spotOf(x, y);
+    const spot = spotOf(kind, x, y);
     if (!spot) {
-      if (placing) setRefusedAt(performance.now());
+      if (lands(kind)) setRefusedAt(performance.now());
       game.refuse("tile");
-    } else if (editing) add(troop, spot);
-    else if (!left[troop]) game.refuse("army");
-    else void game.tap(troop, ...spot);
+    } else if (editing) add(kind, spot);
+    else if (!left[kind]) game.refuse("army");
+    else void game.tap(kind, ...spot);
   };
+  const dragOf = (kind: number): CardDrag => ({
+    move: (x, y) => {
+      setTroop(kind);
+      const at = tiles.current?.(x, y);
+      if (at) return aim(kind, ...at);
+      setAimed(null);
+      return false;
+    },
+    drop: (x, y) => {
+      const at = tiles.current?.(x, y);
+      if (at) place(kind, ...at);
+      else setAimed(null);
+    },
+    cancel: () => setAimed(null),
+  });
+  const last = battle ? reach(battle, rival) : 0;
+  const seek = (to: number) => {
+    game.setPlaying(false);
+    game.seek(to);
+  };
+  const timeline = battle && <Timeline battle={battle} last={last} sub={game.shownSub} onSeek={seek} />;
+  const actions = battle && <BattleActions menu={menu} battle={battle} game={game} clip={clip} beside={beside !== null} />;
   return (
     <>
       <section ref={stage} className={`stage ${beside ? "two" : ""}`}>
@@ -89,8 +120,9 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
           <Arena
             battle={battle} sub={game.sub} shownSub={game.shownSub} shows={shows} title={beside ? "Now" : undefined}
             thought={thinking ? watched : undefined} arriving={aimed ? [...game.arriving, aimed] : game.arriving}
-            onTap={person || editing ? tap : () => undefined} onPress={person && !editing ? press : undefined} onLift={() => setAimed(null)}
-            repeats={person && !editing && method === "deploy" && (left[troop] ?? 0) > 0} red={placing ? { ground, refusedAt } : null}
+            tiles={tiles} onTap={(x, y) => { if (person || editing) place(troop, x, y); }}
+            onPress={person && !editing ? (x, y) => void aim(troop, x, y) : undefined} onLift={() => setAimed(null)}
+            repeats={person && !editing && methodOf(troop) === "deploy" && (left[troop] ?? 0) > 0} red={lands(troop) ? { ground, refusedAt } : null}
             taps={editing ? { chosen, onChoose: setChosen, onChange: change } : undefined}
           />
         )}
@@ -103,7 +135,7 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
         {battle && editing && (
           <EditPanel
             battle={battle} chosen={chosen} canUndo={game.canUndo} canRedo={game.canRedo} notice={game.notice}
-            onChoose={setChosen} onChange={change} onSeek={(to) => { game.setPlaying(false); game.seek(to); }}
+            onChoose={setChosen} onChange={change} onSeek={seek}
             onUndo={game.undo} onRedo={game.redo} onDone={() => game.setEditing(false)}
           />
         )}
@@ -111,16 +143,20 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
           <MindPanel layout={battle.layout} decision={moment.decision} mind={mindName(battle.mind)} watched={watched} onWatch={setWatched} />
         )}
         {battle && moment && (
-          <div className={live ? "dock player" : "dock player whole"}>
-            {(live || editing) && game.notice && <p className="toast" role="status">{game.notice}</p>}
+          <div className={fought ? "dock player" : "dock player whole"}>
+            <div className="above">
+              {(fought || editing) && game.notice && <p className="toast" role="status">{game.notice}</p>}
+              {fought && !game.playing && <div className="paused">{timeline}{actions}</div>}
+            </div>
             <ArmyBar
               layout={battle.layout} frame={{ ...moment.frame, left }} chosen={person || editing ? troop : null} anyAbility={editing}
-              onChoose={setTroop} onAbility={(kind) => { if (editing) add(kind, null); else void game.tap(kind, 0, 0); }}
+              dragOf={dragOf} onChoose={setTroop} onAbility={(kind) => { if (editing) add(kind, null); else void game.tap(kind, 0, 0); }}
             />
-            {!live && !editing && <BattleActions menu={menu} battle={battle} game={game} clip={clip} beside={beside !== null} />}
-            <Timeline
-              battle={battle} last={reach(battle, rival)} sub={game.shownSub} playing={game.playing} speed={game.speed} live={live}
-              onPlay={game.setPlaying} onSpeed={game.setSpeed} onSeek={game.seek}
+            {!fought && !editing && actions}
+            {!fought && timeline}
+            <PlayControls
+              playing={game.playing} ended={battle.over !== null && game.shownSub >= last} speed={game.speed}
+              onToggle={game.toggle} onSpeed={game.setSpeed}
             />
           </div>
         )}
