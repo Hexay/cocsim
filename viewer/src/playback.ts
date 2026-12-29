@@ -1,4 +1,5 @@
 import type { Decision, Frame } from "./api";
+import { type Shot, shotsAt } from "./shots";
 
 export const SUB_MS = 16;
 export const TILE = 512;
@@ -21,7 +22,9 @@ export interface Moment {
    * before it: a live battle is often shown right up to there, and nothing has stopped. */
   heading: readonly [Frame, Frame];
   units: Frame["units"];
-  shots: Frame["shots"];
+  shots: Shot[];
+  /** building id -> where its weapon points, in degrees, while that changes */
+  turning: ReadonlyMap<number, number>;
   decision: Decision | undefined;
 }
 
@@ -32,11 +35,12 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
   if (!frame) return undefined;
   const decision = decisions[lastAt(decisions, sub)];
   const before = frame.over === null ? (frames[at - 1] ?? frame) : frame;
-  if (!next) return { sub, frame, heading: [before, frame], units: frame.units, shots: frame.shots, decision };
+  const shots = shotsAt(frames, at, sub);
+  if (!next) return { sub, frame, heading: [before, frame], units: frame.units, shots, turning: new Map(), decision };
   const t = Math.min(Math.max((sub - frame.sub) / (next.sub - frame.sub), 0), 1);
   const between = (a: number, b: number) => a + (b - a) * t;
   const units = new Map(next.units.map((u) => [u[0], u]));
-  const shots = new Map(next.shots.map((s) => [s[0], s]));
+  const aims = new Map(next.buildings.map((b) => [b[0], b[3]]));
   return {
     sub,
     frame,
@@ -45,10 +49,11 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
       const to = units.get(u[0]) ?? u;
       return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6], u[7], u[8], u[9]];
     }),
-    shots: frame.shots.map((s) => {
-      const to = shots.get(s[0]) ?? s;
-      return [s[0], between(s[1], to[1]), between(s[2], to[2]), s[3]];
-    }),
+    shots,
+    turning: new Map(frame.buildings.flatMap(([id, , , aim]) => {
+      const turn = (((aims.get(id) ?? aim) - aim + 540) % 360) - 180;
+      return turn ? [[id, aim + turn * t] as const] : [];
+    })),
     decision,
   };
 }

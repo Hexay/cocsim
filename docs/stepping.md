@@ -17,6 +17,7 @@ sim.run(session.replay())                               # the same battle again
 | `deploy`, `spell`, `hero`, `ability`, `surrender` | queue an action for the next sub-step |
 | `step(n)` | plays up to `n` sub-steps, fewer when the battle ends, and returns how many |
 | `observe(reveal_all=False)` | what the attacker sees |
+| `shots()` | only its projectiles, for looking at them more often |
 | `fork()` | an independent copy, usable from any thread |
 | `replay()` | the battle so far as a replay document |
 | `summary()` | the simulator's whole answer, as in `Result.raw` |
@@ -32,7 +33,8 @@ Things are named by GlobalID and positions are in 1/512 tile (`session.TILE`).
 A refused action changes nothing.
 
 **Observations.** A dict of rows; `session.FIELDS` names the columns. Hitpoints are x100, levels are indexes from 0, and
-team 0 attacks. A unit is `waiting` while it is a squad member that has yet to come out. `time_left` is in sub-steps, None
+team 0 attacks. A unit is `waiting` while it is a squad member that has yet to come out. `invisible` is what a spell or an
+ability cloaks. `time_left` is in sub-steps, None
 until the first deploy starts the clock. Traps appear once triggered and Hidden Teslas once they come up; `reveal_all=True`
 adds both and the defending Clan Castle's troops.
 

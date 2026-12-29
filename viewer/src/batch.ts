@@ -2,10 +2,13 @@ import { type Atlas, PAGE } from "./atlas";
 
 /** a, b, c, d, x, y: (px, py) goes to (a px + c py + x, b px + d py + y) */
 export type Matrix = readonly number[];
-/** red, green, blue and alpha to multiply by, red, green and blue to add, and 0 to add to what is behind, 1 to cover it, 2 to darken it */
+/** red, green, blue and alpha to multiply by, red, green and blue to add, and 0 to add to what is behind, 1 to cover it, 2 to darken it,
+ * 3 to lighten it */
 export type Tint = readonly number[];
 
 export const PLAIN: Tint = [1, 1, 1, 1, 0, 0, 0, 1];
+/** Of what is invisible: a pale shade of itself. */
+export const CLOAKED: Tint = [0.7, 0.8, 1, 0.4, 0.15, 0.2, 0.3, 1];
 
 const SAME: Matrix = [1, 0, 0, 1, 0, 0];
 const FLOATS = 12;
@@ -32,7 +35,8 @@ in vec2 uv; in vec4 mul; in vec4 add;
 out vec4 color;
 void main() {
   vec4 t = texture(page, uv);
-  color = add.a > 1.5 ? vec4(0., 0., 0., (t.a - dot(t.rgb, vec3(1. / 3.))) * mul.a)
+  float gray = dot(t.rgb * mul.rgb, vec3(1. / 3.));
+  color = add.a > 2.5 ? vec4(t.rgb * mul.rgb, gray) * mul.a : add.a > 1.5 ? vec4(0., 0., 0., (t.a - dot(t.rgb, vec3(1. / 3.))) * mul.a)
     : vec4((t.rgb * mul.rgb + add.rgb * t.a) * mul.a, t.a * mul.a * add.a);
 }`;
 

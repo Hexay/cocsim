@@ -117,6 +117,9 @@ const Layout = z.object({
   ring: z.array(z.tuple([z.number(), z.number()])),
 });
 
+/** id, x, y, data */
+const Shot = z.tuple([int, z.number(), z.number(), int]);
+
 const Frame = z.object({
   sub: int,
   percent: z.number(),
@@ -127,6 +130,8 @@ const Frame = z.object({
   left: z.array(int),
   ready: z.array(z.boolean()),
   hidden: z.array(int),
+  /** ids of the units and buildings that a spell or an ability cloaks */
+  invisible: z.array(int),
   /** id, hitpoints, full hitpoints, degrees its turret points from +x towards +y, how often it attacked */
   buildings: z.array(z.tuple([int, z.number(), z.number(), z.number(), int])),
   /** ids of the triggered ones */
@@ -135,8 +140,9 @@ const Frame = z.object({
   units: z.array(z.tuple([int, int, z.number(), z.number(), z.number(), z.number(), int, int, int, int])),
   /** id, data, x, y, team, radius in tiles */
   spells: z.array(z.tuple([int, int, z.number(), z.number(), int, z.number()])),
-  /** id, x, y, data */
-  shots: z.array(z.tuple([int, z.number(), z.number(), int])),
+  shots: z.array(Shot),
+  /** the shots at sub-steps between the frame before and this one */
+  flown: z.array(z.tuple([int, z.array(Shot)])),
 });
 
 const Decision = z.object({

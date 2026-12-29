@@ -3,8 +3,8 @@ import type { Frame } from "./api";
 import { heard } from "./events";
 
 const quiet: Frame = {
-  sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: 0, over: "", left: [], ready: [], hidden: [], traps: [],
-  buildings: [[1, 50, 100, 0, 3], [2, 50, 100, 0, 0]], units: [[37, 40, 0, 0, 10, 10, 0, 3, 1, 5]], spells: [], shots: [],
+  sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: 0, over: "", left: [], ready: [], hidden: [], invisible: [], traps: [],
+  buildings: [[1, 50, 100, 0, 3], [2, 50, 100, 0, 0]], units: [[37, 40, 0, 0, 10, 10, 0, 3, 1, 5]], spells: [], shots: [], flown: [],
 };
 const buildings = new Map([[1, { data: 70, class: "Defense" }], [2, { data: 71, class: "Wall" }]] as const);
 

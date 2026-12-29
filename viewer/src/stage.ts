@@ -1,6 +1,6 @@
 import type { Building, Layout } from "./api";
-import { type Batch, type Matrix, PLAIN, type Tint } from "./batch";
-import { type Scene, makeBrush } from "./brush";
+import { type Batch, type Matrix, CLOAKED, PLAIN, type Tint } from "./batch";
+import { RISE, type Scene, makeBrush } from "./brush";
 import { facing } from "./facing";
 import { COLLAPSE_MS, drawBlast, drawCollapse } from "./particles";
 import { type Moment, TILE } from "./playback";
@@ -12,6 +12,8 @@ import { act, drawUnit } from "./units";
 
 const DYING_MS = 700;
 const TRAP_MS = 1500;
+/** Where the guards of a tower with several stand, back to front, in tiles from its middle. */
+const TOGETHER = [[0, 0], [0.1, 0.8], [0.8, 0.1]] as const;
 /** How long a guard goes on with an attack. */
 const SHOOTING_MS = 1000;
 /** A hero lies knocked out this long; the game leaves it there until the battle ends. */
@@ -31,6 +33,7 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
   const widths = new Map(layout.buildings.map((b) => [b.id, b.w]));
   const states = new Map(frame.buildings.map((b) => [b[0], b]));
   const hidden = new Set(frame.hidden);
+  const invisible = new Set(frame.invisible);
   const sprung = new Set(frame.traps);
   const standing = (b: Building) => (states.get(b.id)?.[1] ?? 0) > 0;
   const walls = new Set(layout.buildings.filter((b) => b.class === "Wall" && standing(b)).map((b) => b.x * MAP + b.y));
@@ -59,16 +62,20 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
     }
     const join = b.class === "Wall" ? Number(walls.has((b.x - 1) * MAP + b.y)) + 2 * Number(walls.has(b.x * MAP + b.y - 1)) : 0;
     const state = states.get(b.id);
-    const aim = state?.[3] ?? 0;
+    const aim = moment.turning.get(b.id) ?? state?.[3] ?? 0;
     const fired = history.sinceAttack(b.id, moment.sub);
-    const weapon: Weapon = { aim: ((aim % 360) + 360) % 360, awake: fired !== undefined || (state?.[1] ?? 0) < (state?.[2] ?? 0), fired };
+    const weapon: Weapon = { aim: ((Math.round(aim) % 360) + 360) % 360, awake: fired !== undefined || (state?.[1] ?? 0) < (state?.[2] ?? 0), fired };
     const playing: Playing = part.entry.turret ? { type: "frame", frame: weapon.aim, ms } : { type: "loop", ms };
-    drawSprite(batch, part, part.entry.sprites[join], playing, at(b.x, b.y), hidden.has(b.id) ? GHOST : PLAIN, weapon);
+    const tint = hidden.has(b.id) ? GHOST : invisible.has(b.id) ? CLOAKED : PLAIN;
+    drawSprite(batch, part, part.entry.sprites[join], playing, at(b.x, b.y), tint, weapon);
     const { guard } = part.entry;
     if (guard) {
       const turn = (aim * Math.PI) / 180;
       const shooting = fired !== undefined && fired < SHOOTING_MS;
-      act(brush, part, guard.actions, shooting ? "attack" : "idle", facing([Math.cos(turn), Math.sin(turn)]), shooting ? fired : ms, [b.x + b.w / 2, b.y + b.h / 2, guard.up]);
+      for (const [dx, dy] of guard.count > 1 ? TOGETHER.slice(0, guard.count) : [[0, 0]] as const) {
+        act(brush, part, guard.actions, shooting ? "attack" : "idle", facing([Math.cos(turn), Math.sin(turn)]), shooting ? fired : ms,
+          [b.x + b.w / 2 + dx, b.y + b.h / 2 + dy, guard.up * RISE], tint);
+      }
     }
   }
 

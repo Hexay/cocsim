@@ -9,11 +9,11 @@ const Actions = z.record(Action);
 export const entries = {
   building: z.object({
     sprites: z.array(sprite), base: sprite, ruin: sprite, turret: z.boolean(),
-    guard: z.object({ actions: Actions, up: z.number() }).optional(),
+    guard: z.object({ actions: Actions, count: id, up: z.number() }).optional(),
   }),
   trap: z.object({ set: sprite, sprung: sprite }),
   unit: z.object({ actions: Actions.optional() }),
-  shot: z.object({ views: z.array(id), up: z.number(), turns: z.boolean() }),
+  shot: z.object({ views: z.array(id), up: z.number(), turns: z.boolean(), scale: z.number() }),
   icons: z.record(id),
   effects: z.object({
     named: z.record(sprite),

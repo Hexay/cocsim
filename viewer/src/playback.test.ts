@@ -4,8 +4,8 @@ import { clockText, lastAt, momentAt } from "./playback";
 import { makeCamera, toMap, toScreen } from "./projection";
 
 const frame = (sub: number, x: number): Frame => ({
-  sub, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [],
-  buildings: [], traps: [], units: [[1, 4_000_008, x, 0, 10, 10, 0, 3, 0, 0]], spells: [], shots: [],
+  sub, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], invisible: [],
+  buildings: [], traps: [], units: [[1, 4_000_008, x, 0, 10, 10, 0, 3, 0, 0]], spells: [], shots: [], flown: [],
 });
 
 test("finds the last frame at or before a moment", () => {
@@ -27,6 +27,16 @@ test("units go on walking at the last frame of a battle still being played", () 
   expect(heading(frames, 116)).toEqual([108, 116]);
   expect(heading([...frames, { ...frame(124, 1024), over: "spent" }], 124)).toEqual([124, 124]);
   expect(heading([frame(100, 0)], 100)).toEqual([100, 100]);
+});
+
+test("an arrow that flies between two frames is seen, and turrets turn the short way", () => {
+  const [first, second] = [frame(100, 0), frame(108, 0)];
+  first.buildings = [[7, 1, 1, 350, 0]];
+  second.buildings = [[7, 1, 1, 10, 0]];
+  second.flown = [[102, [[5, 0, 0, 9]]], [104, [[5, 100, 0, 9]]], [106, []]];
+  const at = (sub: number) => momentAt([first, second], [], sub)!;
+  expect([101, 102, 103, 104, 105, 107].map((sub) => at(sub).shots[0]?.x)).toEqual([undefined, 0, 50, 100, 150, undefined]);
+  expect(at(104).turning.get(7)).toBe(360);
 });
 
 test("a click lands on the tile that was drawn there", () => {

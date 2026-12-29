@@ -25,7 +25,7 @@ export function scaleOf(c: Camera): number {
 }
 
 /** The clean part of the scenery, in tiles across from the middle of the map: beyond it the art has loose edges. */
-export const SCENE = { left: -57, right: 55, top: -35, bottom: 42 };
+export const SCENE = { left: -65, right: 62, top: -40, bottom: 48 };
 /** Zooming out ends where the scenery fills the window, or in a long one where this much of the map is in it. */
 const [WIDE, HIGH] = [88, 56];
 

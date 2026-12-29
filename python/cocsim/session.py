@@ -72,6 +72,10 @@ class Session:
         """What the attacker sees, as a dict of rows (`FIELDS`); `reveal_all` adds what the game hides."""
         return json.loads(self._call(self._native.observe, reveal_all))
 
+    def shots(self):
+        """Only the projectiles of `observe`: fast ones come and go within a few sub-steps."""
+        return json.loads(self._call(self._native.shots))
+
     def fork(self):
         """An independent copy that can go another way."""
         twin = object.__new__(Session)

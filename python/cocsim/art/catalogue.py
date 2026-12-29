@@ -73,7 +73,8 @@ def _building(name, level, other, animations, part):
     out = _standing(sprites, part.use(file, row["ExportNameBase"]), row, part)
     guard = _clips(animations.get(row["DefenderCharacter"]), part)
     if guard:
-        out["guard"] = {"actions": guard, "up": (other and row["AltDefenderZ"] or row["DefenderZ"] or 0) / 100}
+        out["guard"] = {"actions": guard, "count": row["DefenderCount"] or 1,
+                        "up": (other and row["AltDefenderZ"] or row["DefenderZ"] or 0) / 100}
     return out
 
 
@@ -86,7 +87,8 @@ def _shot(name, part):
     row = content.table("projectiles")[name][0]
     count = (row["DirectionCount"] or 0) // 2       # of a full circle, whose left half is the right one mirrored
     views = [part.use(row["SWF"], (row["ExportName"] or "") + e) for e in _views(count) or [""]]
-    return None if None in views else {"views": views, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"])}
+    return None if None in views else {"views": views, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"]),
+                                            "scale": _scale(row)}
 
 
 def _sprite_unit(animation, part):
@@ -134,6 +136,13 @@ def _units(library, animations) -> tuple[dict, dict]:
     return parts, index
 
 
+def _ground(part):
+    sprite = part.use("sc/background_gamearea.sc", "Player_village_bg")
+    # a mark on the middle of the map, in two pieces
+    del part.clips[sprite]["frames"][0][3:], next(iter(part.shapes.values()))[-1]
+    return {"sprite": sprite}
+
+
 def _icons(part):
     out = {}
     for table in ("characters", "heroes", "spells"):
@@ -167,6 +176,6 @@ def catalogue(library, animations) -> tuple[dict, dict]:
         parts["shots/%d" % id] = functools.partial(_shot, name)
     parts["icons"] = _icons
     parts["effects"] = effects
-    parts["ground"] = lambda part: {"sprite": part.use("sc/background_gamearea.sc", "Player_village_bg")}
+    parts["ground"] = _ground
     parts["scenery"] = lambda part: {"sprite": part.use("sc/background_player.sc", "Player_Background")}
     return parts, index

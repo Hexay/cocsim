@@ -6,12 +6,14 @@ use super::cmd::HERO;
 use super::tally::data_gid;
 use crate::image::{Image, Obj};
 use crate::mem::{ADDR_MASK, Ptr};
+use crate::memory::Memory;
+use crate::target_tests::cloaked;
 use serde_json::{Value, json};
 
 /// (list, its columns)
 pub const FIELDS: [(&str, &[&str]); 5] = [
-    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim", "attacks"]),
-    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting"]),
+    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim", "attacks", "invisible"]),
+    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting", "invisible"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
     ("shots", &["id", "data", "x", "y"]),
@@ -87,22 +89,18 @@ impl Battle {
     /// Teslas before they come up and the defending Clan Castle's troops.
     pub fn observe(&self, reveal_all: bool) -> Value {
         let img = &self.img;
-        let rows = |pool: u8, row: &dyn Fn(Ptr, &Obj) -> Option<Vec<i64>>| -> Vec<Vec<i64>> {
-            img.objs.of_pool(pool).filter_map(|(a, o)| row(*a, o)).collect()
-        };
+        let rows = |pool, row: &dyn Fn(Ptr, &Obj) -> Option<Vec<i64>>| self.rows(pool, row);
         let mut out = result(img);
         out["sub"] = json!(self.now());
         out["over"] = json!(self.ended().map(|e| e.1.name()));
         out["time_left"] = json!(self.time_left());
         out["buildings"] = json!(rows(BUILDING, &|a, o| {
-            if reveal_all || !flag(o, HIDDEN) { building(img, a, o) } else { None }
+            if reveal_all || !flag(o, HIDDEN) { self.with_cloak(a, building(img, a, o)?) } else { None }
         }));
         out["traps"] = json!(rows(TRAP, &|a, o| (reveal_all || triggered(img, o)).then(|| head(img, a, o, 0x140))));
-        out["units"] = json!(rows(CHARACTER, &|a, o| unit(img, a, o)));
+        out["units"] = json!(rows(CHARACTER, &|a, o| self.with_cloak(a, unit(img, a, o)?)));
         out["spells"] = json!(rows(SPELL, &|a, o| spell(img, a, o)));
-        out["shots"] = json!(rows(PROJECTILE, &|a, o| {
-            Some(vec![int(o, 0x30) as i64, data_gid(img, a) as i64, int(o, 0x20) as i64, int(o, 0x24) as i64])
-        }));
+        out["shots"] = self.shots();
         out["army"] = self.army.to_json();
         out["abilities"] = json!(self.ready_heroes());
         if reveal_all {
@@ -110,6 +108,23 @@ impl Battle {
             out["clan_castle"] = json!(self.cmds.cc);
         }
         out
+    }
+
+    fn rows(&self, pool: u8, row: &dyn Fn(Ptr, &Obj) -> Option<Vec<i64>>) -> Vec<Vec<i64>> {
+        self.img.objs.of_pool(pool).filter_map(|(a, o)| row(*a, o)).collect()
+    }
+
+    /// Only the projectiles, which can come and go between two looks at the whole battle.
+    pub fn shots(&self) -> Value {
+        json!(self.rows(PROJECTILE, &|a, o| {
+            Some(vec![int(o, 0x30) as i64, data_gid(&self.img, a) as i64, int(o, 0x20) as i64, int(o, 0x24) as i64])
+        }))
+    }
+
+    /// The row of `obj` and whether a spell or an ability makes it invisible.
+    fn with_cloak(&self, obj: Ptr, mut row: Vec<i64>) -> Option<Vec<i64>> {
+        row.push(cloaked(&mut Memory::new(&self.img, &self.overlay, None), obj).unwrap_or(false) as i64);
+        Some(row)
     }
 
     /// Sub-steps until time runs out; None before the first deploy starts the clock.

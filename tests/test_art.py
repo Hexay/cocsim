@@ -13,7 +13,7 @@ from cocsim import content  # noqa: E402
 from cocsim.art import catalogue, effects, sounds  # noqa: E402
 from cocsim.art.flat import root  # noqa: E402
 from cocsim.art.models import _matrices, _track  # noqa: E402
-from cocsim.art.parts import Part, Rows  # noqa: E402
+from cocsim.art.parts import Part, Rows, _drawn  # noqa: E402
 from cocsim.art.states import role, states  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -68,13 +68,18 @@ def test_rows_keep_images_apart():
         spot[:] = True
 
 
+def test_a_stencil_is_not_drawn():
+    kinds = [None, 38, None, 39, None, 40, None]        # start of the mask, what it cuts, its end
+    assert [piece[0] for piece in _drawn([(i, -1, -1) for i in range(7)], kinds)] == [0, 4, 6]
+
+
 def test_a_part_holds_the_pixels_its_shapes_use(tmp_path):
     texture = np.random.default_rng(0).integers(0, 255, (64, 64, 4), np.uint8)
     corners = [(0, 0, 10 / 64, 20 / 64), (5, 0, 15 / 64, 20 / 64), (0, 5, 10 / 64, 25 / 64)]
     clip = SimpleNamespace(rate=24, children=[1, 2], names=["", "bounds"], labels=[""], blends=[0, 0], bank=0,
                            frames=[[(0, 0, 0xFFFF), (1, 0xFFFF, 0xFFFF)]])
     file = SimpleNamespace(exports={"cannon": 9}, shapes={1: [(0, corners)], 2: [(0, corners)]}, clips={9: clip},
-                           banks={0: SimpleNamespace(matrices=[(1, 0, 0, 1, 3, 4)], colors=[])})
+                           banks={0: SimpleNamespace(matrices=[(1, 0, 0, 1, 3, 4)], colors=[])}, masks={})
     part = Part(SimpleNamespace(sprites=lambda name: file, image=lambda name, number: texture))
     assert part.use("a.sc", "nothing") is None and part.use(None, "cannon") is None
     cannon = part.use("a.sc", "cannon")

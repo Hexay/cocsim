@@ -92,6 +92,10 @@ impl PySession {
         self.with(py, |s| Ok(s.observe(reveal_all).to_string()))
     }
 
+    fn shots(&self, py: Python<'_>) -> PyResult<String> {
+        self.with(py, |s| Ok(s.shots().to_string()))
+    }
+
     fn summary(&self, py: Python<'_>) -> PyResult<String> {
         self.with(py, |s| Ok(s.summary().to_string()))
     }

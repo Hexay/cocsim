@@ -1,4 +1,4 @@
-import { type Batch, PLAIN } from "./batch";
+import type { Batch, Tint } from "./batch";
 import type { Model } from "./parts";
 
 type Motion = Model["motions"][string];
@@ -33,7 +33,7 @@ function frameAt(motion: Motion, ms: number, loops: boolean): number {
 }
 
 /** Draws a model standing at (px, py), turned `yaw` radians from facing the viewer towards the right. */
-export function drawModel(batch: Batch, model: Model, action: string, ms: number, yaw: number, px: number, py: number, scale: number) {
+export function drawModel(batch: Batch, model: Model, action: string, ms: number, yaw: number, px: number, py: number, scale: number, tint: Tint) {
   const motion = model.motions[action] ?? model.motions.idle;
   if (!motion) return;
   const size = scale * motion.scale;
@@ -51,7 +51,7 @@ export function drawModel(batch: Batch, model: Model, action: string, ms: number
     places[4 * v + 3] = model.uvs[2 * v + 1]!;
     depths[v] = near * STEEP + y * size * FLAT;
   }
-  batch.triangles(model.page, places, farthestFirst(model.corners, places, depths), PLAIN);
+  batch.triangles(model.page, places, farthestFirst(model.corners, places, depths), tint);
 }
 
 /** The triangles that face the viewer, ordered by depth into buckets: enough at this size, and linear. */

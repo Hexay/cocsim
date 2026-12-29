@@ -4,8 +4,8 @@ import { History } from "./history";
 import { compose } from "./sprite";
 
 const frame = (sub: number, hitpoints: number, units: Frame["units"]): Frame => ({
-  sub, percent: 0, stars: 0, townHall: false, timeLeft: 0, over: "", left: [], ready: [], hidden: [], traps: [],
-  buildings: [[1, hitpoints, 100, 0, sub >= 8 ? 1 : 0]], units, spells: [], shots: [],
+  sub, percent: 0, stars: 0, townHall: false, timeLeft: 0, over: "", left: [], ready: [], hidden: [], invisible: [], traps: [],
+  buildings: [[1, hitpoints, 100, 0, sub >= 8 ? 1 : 0]], units, spells: [], shots: [], flown: [],
 });
 const unit: Frame["units"][number] = [7, 1, 0, 0, 10, 10, 0, 3, 0, 0];
 

@@ -73,6 +73,10 @@ impl Session {
         self.battle.observe(reveal_all)
     }
 
+    pub fn shots(&self) -> Value {
+        self.battle.shots()
+    }
+
     /// As `Tables::run` returns it for the battle so far.
     pub fn summary(&self) -> Value {
         let mut out = self.battle.summary();

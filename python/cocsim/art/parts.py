@@ -15,6 +15,7 @@ from cocsim.art.states import role, states
 from cocsim.art.textures import read_texture
 
 LARGEST = 4096      # pixels an image is wide or high, what every graphics card takes
+MASK = 38           # the kind that starts a mask
 GAP = 8             # keeps neighbours out of the smaller versions a zoomed-out view uses
 # parts the game shows only outside battles, and a treasury that is half full
 HIDDEN = {"gearup", "bounds", "Bounds", "CoinsBackHalf", "CoinsFrontHalf", "CoinsRoofHalf"}
@@ -60,6 +61,17 @@ class Sources:
         return np.load(path, mmap_mode="r")
 
 
+def _drawn(frame: list, kinds: list):
+    """The pieces of a frame that show. Those after a mask's start only cut others to shape; what they would cut stays whole."""
+    cutting = False
+    for piece in frame:
+        kind = kinds[piece[0]]
+        if kind is not None:
+            cutting = kind == MASK
+        elif not cutting:
+            yield piece
+
+
 def _flat(values: np.ndarray) -> list[float]:
     return values.round(4).ravel().tolist()
 
@@ -89,7 +101,8 @@ class Part:
             return new
         clip, bank = source.clips[id], source.banks.get(source.clips[id].bank)
         children = [None if name in HIDDEN else self._add(file, child) for child, name in zip(clip.children, clip.names)]
-        frames = [[n for child, matrix, color in frame if children[child] is not None
+        kinds = [source.masks.get(child) for child in clip.children]
+        frames = [[n for child, matrix, color in _drawn(frame, kinds) if children[child] is not None
                    for n in (child, -1 if matrix == NONE else self._number(self.matrices, bank.matrices[matrix]),
                              -1 if color == NONE else self._number(self.colors, bank.colors[color]))]
                   for frame in clip.frames]

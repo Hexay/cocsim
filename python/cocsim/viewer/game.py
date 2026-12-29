@@ -7,6 +7,7 @@ from cocsim.geometry import TILE
 from cocsim.viewer.layout import layout
 
 FRAME_SUBS = 8          # sub-steps between frames
+SHOT_SUBS = 2           # and between looks at the projectiles: an arrow can land before the next frame
 SNAPSHOT_FRAMES = 10    # frames between the moments a fork starts from
 
 
@@ -17,7 +18,7 @@ class Game:
     def __init__(self, attack, mind, name):
         self.attack, self.mind, self.name = attack, mind, name
         self.lock = threading.Lock()
-        self.frames, self.decisions, self.snapshots = [], [], []
+        self.frames, self.decisions, self.snapshots, self.flown = [], [], [], []
         self.taps, self.done = [{**t, "refused": None} for t in attack.script], 0
         self.next_choice = attack.session.sub
         self._frame()
@@ -35,11 +36,13 @@ class Game:
         frames.append({
             "sub": attack.session.sub, "percent": seen["pct"], "stars": seen["stars"], "townHall": seen["town_hall"],
             "timeLeft": seen["time_left"], "over": seen["over"], "left": attack.left(), "ready": attack.ready(),
-            "hidden": seen["hidden"], "buildings": [[b[0], b[5], b[6], b[7], b[8]] for b in seen["buildings"]],
+            "hidden": seen["hidden"], "invisible": [r[0] for r in seen["buildings"] + seen["units"] if r[-1]],
+            "buildings": [[b[0], b[5], b[6], b[7], b[8]] for b in seen["buildings"]],
             "traps": [t[0] for t in attack.seen["traps"]],
             "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8], u[9]] for u in seen["units"] if not u[10]],
             "spells": [[s[0], s[1], s[3], s[4], s[5], _radius(s[1], s[2])] for s in seen["spells"]],
-            "shots": [[s[0], s[2], s[3], s[1]] for s in seen["shots"]]})
+            "shots": _placed(seen["shots"]), "flown": self.flown})
+        self.flown = []
 
     def _choose(self):
         attack, sub = self.attack, self.attack.session.sub
@@ -63,6 +66,18 @@ class Game:
             self.done += 1
         return None
 
+    def _play(self, stop):
+        """Plays to sub-step `stop` or the end, looking at the projectiles on the way."""
+        session, last = self.attack.session, self.frames[-1]["sub"]
+        while session.sub < stop:
+            # counted from the frame, so that stopping for a tap or a decision changes nothing
+            count = min(SHOT_SUBS - (session.sub - last) % SHOT_SUBS, stop - session.sub)
+            if session.step(count) < count:
+                return
+            since = session.sub - last
+            if since < FRAME_SUBS and since % SHOT_SUBS == 0:
+                self.flown.append([session.sub, _placed(session.shots())])
+
     def advance(self, until):
         """Plays to sub-step `until` or the end."""
         session = self.attack.session
@@ -72,7 +87,7 @@ class Game:
             due = self.frames[-1]["sub"] + FRAME_SUBS
             tap = self._follow()
             stop = min(due, self.next_choice if self.mind else due, due if tap is None else tap)
-            session.step(stop - session.sub)
+            self._play(stop)
             if session.sub >= due or session.sub < stop:
                 self._frame()
 
@@ -108,7 +123,7 @@ class Game:
         twin.snapshots = [s for s in self.snapshots if s[0] <= at]
         twin.decisions = [d for d in self.decisions if d["sub"] < at]
         twin.taps = [dict(t) for t in self.taps if t["sub"] < at]
-        twin.done = len(twin.taps)
+        twin.done, twin.flown = len(twin.taps), []
         twin.next_choice = next_choice
         attack.look()
         return twin
@@ -123,6 +138,10 @@ class Game:
 
     def replay(self):
         return json.dumps(self.attack.session.replay())
+
+
+def _placed(shots):
+    return [[id, x, y, data] for id, data, x, y in shots]
 
 
 def _radius(spell, level):

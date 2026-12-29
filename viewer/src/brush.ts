@@ -7,8 +7,10 @@ import { type Camera, scaleOf, toScreen } from "./projection";
 import type { RedGround } from "./redGround";
 import { type Playing, drawSprite } from "./sprite";
 
-/** The art's units per half tile across. */
-const ART_TILE = 32;
+/** The art's units per half tile across: the squares of the ground's grass are tiles. */
+const ART_TILE = 28;
+/** How far up the screen, in half tiles across, one tile of the tables' heights goes. Matched by eye to the floors of towers. */
+export const RISE = 1.5;
 
 export interface Scene {
   art: Art;

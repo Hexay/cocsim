@@ -1,5 +1,5 @@
 import type { Frame } from "./api";
-import type { Tint } from "./batch";
+import { CLOAKED, PLAIN, type Tint } from "./batch";
 import { type Facing, MOVED, type Way, facing, viewOf } from "./facing";
 import { drawModel } from "./model";
 import { drawBreath } from "./particles";
@@ -43,6 +43,7 @@ export function drawUnit(brush: Brush, middle: ReadonlyMap<number, readonly [num
   const part = scene.art.unit(data, level);
   if (!part) return;
   const [x, y] = [px / TILE, py / TILE];
+  const tint = moment.frame.invisible.includes(id) ? CLOAKED : PLAIN;
   const [from, to] = moment.heading.map((f) => f.units.find((n) => n[0] === id));
   let way: Way = to && from ? [to[2] - from[2], to[3] - from[3]] : [0, 0];
   const moving = Math.hypot(...way) > MOVED;
@@ -54,13 +55,13 @@ export function drawUnit(brush: Brush, middle: ReadonlyMap<number, readonly [num
   if (part.model) {
     const [sx, sy] = toScreen(brush.camera, x, y);
     shadow(brush, sx, sy, size * 26);
-    drawModel(brush.batch, part.model, doing, time, Math.atan2(way[0] - way[1], way[0] + way[1]), sx, sy, size * MODEL);
+    drawModel(brush.batch, part.model, doing, time, Math.atan2(way[0] - way[1], way[0] + way[1]), sx, sy, size * MODEL, tint);
     return;
   }
   const fading = 1 - (dying ?? 0) / PUFF_MS;
   const { actions } = part.entry;
   const faces = (moving && scene.history.facings.at(id, moment.sub)) || facing(way);
-  if (actions && (dying === undefined || actions.die)) act(brush, part, actions, doing, faces, time, [x, y], [1, 1, 1, fading, 0, 0, 0, 1]);
+  if (actions && (dying === undefined || actions.die)) act(brush, part, actions, doing, faces, time, [x, y], dying === undefined ? tint : [1, 1, 1, fading, 0, 0, 0, 1]);
   if (dying !== undefined) brush.effect("smoke", { type: "once", ms: dying }, brush.at(x, y, 0.5, 0.5));
   if (doing === "attack" && FIRE.has(data) && foe) drawBreath(brush, [x, y, 2.6], foe);
 }

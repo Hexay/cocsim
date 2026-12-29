@@ -119,7 +119,7 @@ function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, flier
     const flies = fliers.has(data);
     const size = Math.max(s * (flies ? 0.8 : hero ? 0.7 : 0.45), 3);
     if (art?.look(data, level)) {
-      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, flies ? 4.6 : hero ? 3.3 : 2.4);
+      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, flies ? 5.2 : hero ? 3.8 : 2.7);
       if (hp < full) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
       continue;
     }
@@ -205,7 +205,7 @@ export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown)
   drawUnits(g, c, moment, shown.flying, art);
   if (art) return;
   g.fillStyle = "#fff3b0";
-  for (const [, x, y] of moment.shots) {
+  for (const { x, y } of moment.shots) {
     const [px, py] = toScreen(c, x / TILE, y / TILE, 1.5);
     g.fillRect(px - 2, py - 2, 4, 4);
   }

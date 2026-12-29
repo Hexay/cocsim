@@ -2,7 +2,7 @@ import { Batch, type Matrix, PLAIN, type Tint } from "./batch";
 import type { Atlas } from "./atlas";
 import type { Clip, Part, Sprites } from "./parts";
 
-/** The game's numbers for how a piece covers what is behind it. A screen looks nearly the same added. */
+/** The game's numbers for how a piece covers what is behind it. */
 const [MULTIPLY, SCREEN, ADD] = [3, 4, 8];
 
 export function compose(m: Matrix, n: Matrix): Matrix {
@@ -12,7 +12,7 @@ export function compose(m: Matrix, n: Matrix): Matrix {
 }
 
 function tinted(t: Tint, color: readonly number[] | undefined, blend: number | undefined): Tint {
-  const cover = blend === ADD || blend === SCREEN ? 0 : blend === MULTIPLY ? 2 : t[7]!;
+  const cover = blend === ADD ? 0 : blend === MULTIPLY ? 2 : blend === SCREEN ? 3 : t[7]!;
   if (!color && cover === t[7]) return t;
   const [r, g, b, a, ar, ag, ab] = (color ?? [255, 255, 255, 255, 0, 0, 0]) as [number, number, number, number, number, number, number];
   return [t[0]! * r / 255, t[1]! * g / 255, t[2]! * b / 255, t[3]! * a / 255,

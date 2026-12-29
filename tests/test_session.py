@@ -159,6 +159,17 @@ def test_hidden_things_are_hidden(simulator, scenario):
     assert len(full["buildings"]) == len(seen["buildings"]) + 2
 
 
+def test_what_an_invisibility_spell_cloaks(simulator, scenario):
+    scenario["plan"] = {"seed": 3}
+    scenario["army"]["spells"] = [{"spell": "Invisibility", "level": 1, "count": 1}]
+    session = simulator.reset(scenario)
+    target = rows(session.observe(), "buildings")[0]
+    assert not target["invisible"]
+    assert session.spell(content_id(simulator, "spells", "Invisibility"), target["x"], target["y"]) is None
+    session.step(120)
+    assert target["id"] in [b["id"] for b in rows(session.observe(), "buildings") if b["invisible"]]
+
+
 def test_observation_follows_the_battle(simulator, scenario):
     scenario["plan"] = {"seed": 3}
     session = simulator.reset(scenario)
