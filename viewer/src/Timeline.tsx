@@ -33,7 +33,7 @@ export function Timeline({ battle, sub, playing, speed, onPlay, onSpeed, onSeek 
       </button>
       <div className="track">
         <div className="marks" aria-hidden="true">
-          {battle.taps.map((t, i) => <i key={i} className="tap" style={{ left: left(t.sub) }} />)}
+          {battle.taps.filter((t) => t.sub <= last).map((t, i) =><i key={i} className="tap" style={{ left: left(t.sub) }} />)}
           {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}>★</b>)}
         </div>
         <input

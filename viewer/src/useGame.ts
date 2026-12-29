@@ -5,6 +5,8 @@ import { SUB_MS } from "./playback";
 /** Sub-steps the battle plays ahead of what is shown: little for a person, whose taps join at its latest moment. */
 const AHEAD = { person: 12, attacker: 900 };
 const PANELS_MS = 100;
+/** The attacker of a battle that is only played back. */
+export const RECORDED = "recorded";
 
 export type Battle = Omit<api.Started, "over"> & { mind: string; over: string | null };
 
@@ -44,8 +46,8 @@ export function useGame() {
     }
   }, [fail]);
 
-  const start = useCallback((split: string, index: number, mind: string, seed: number) =>
-    open(api.start(split, index, mind, seed), mind), [open]);
+  const start = useCallback((order: api.Order) => open(api.start(order), order.mind), [open]);
+  const watch = useCallback((name: string) => open(api.watch(name), RECORDED), [open]);
 
   const takeOver = useCallback((mind: string) => {
     const now = battle.current;
@@ -110,7 +112,7 @@ export function useGame() {
     }
   }, []);
 
-  return { state, sub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, takeOver, tap, notice };
+  return { state, sub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, takeOver, tap, notice };
 }
 
 const REFUSALS: Record<string, string> = {

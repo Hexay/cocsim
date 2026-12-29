@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 /// (list, its columns)
 pub const FIELDS: [(&str, &[&str]); 5] = [
-    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim"]),
-    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target"]),
+    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim", "attacks"]),
+    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
     ("shots", &["id", "data", "x", "y"]),
@@ -50,10 +50,15 @@ fn health(img: &Image, o: &Obj) -> Option<[i64; 3]> {
     held(img, o, 0x48).map(|h| [int(h, 0x20) as i64, int(h, 0x1c) as i64, int(h, 0x14) as i64])
 }
 
+/// How often it has attacked.
+fn attacks(img: &Image, o: &Obj) -> i64 {
+    held(img, o, 0x40).map_or(0, |combat| int(combat, 0x110) as i64)
+}
+
 fn building(img: &Image, a: Ptr, o: &Obj) -> Option<Vec<i64>> {
     let mut row = head(img, a, o, 0x158);
     row.extend(&health(img, o)?[..2]);
-    row.push(int(o, AIM) as i64 / 1000);
+    row.extend([int(o, AIM) as i64 / 1000, attacks(img, o)]);
     Some(row)
 }
 
@@ -61,6 +66,7 @@ fn unit(img: &Image, a: Ptr, o: &Obj) -> Option<Vec<i64>> {
     let mut row = head(img, a, o, 0x140);
     row.extend(health(img, o)?);
     row.push(held(img, o, 0x40).and_then(|c| held(img, c, 0x28)).map_or(0, |t| int(t, 0x30) as i64));
+    row.push(attacks(img, o));
     Some(row)
 }
 

@@ -1,12 +1,17 @@
+import { type Atlas, PAGE } from "./atlas";
+
 /** a, b, c, d, x, y: (px, py) goes to (a px + c py + x, b px + d py + y) */
 export type Matrix = readonly number[];
-/** red, green, blue and alpha to multiply by, red, green and blue to add, and 0 to add to what is behind, 1 to cover it */
+/** red, green, blue and alpha to multiply by, red, green and blue to add, and 0 to add to what is behind, 1 to cover it, 2 to darken it */
 export type Tint = readonly number[];
 
 export const PLAIN: Tint = [1, 1, 1, 1, 0, 0, 0, 1];
 
 const FLOATS = 12;
 const VERTICES = 65_536;
+/** A page and its smaller versions. */
+const LEVELS = 3;
+const COPY_MS = 12;
 
 const VERTEX = `#version 300 es
 uniform vec2 size;
@@ -26,13 +31,16 @@ in vec2 uv; in vec4 mul; in vec4 add;
 out vec4 color;
 void main() {
   vec4 t = texture(page, uv);
-  color = vec4((t.rgb * mul.rgb + add.rgb * t.a) * mul.a, t.a * mul.a * add.a);
+  color = add.a > 1.5 ? vec4(0., 0., 0., (t.a - dot(t.rgb, vec3(1. / 3.))) * mul.a)
+    : vec4((t.rgb * mul.rgb + add.rgb * t.a) * mul.a, t.a * mul.a * add.a);
 }`;
 
 /** Draws textured triangle strips, as many at a time as share a page. */
 export class Batch {
   private readonly gl: WebGL2RenderingContext;
-  private readonly pages: WebGLTexture[];
+  private readonly pages: WebGLTexture[] = [];
+  private readonly stale = new Set<number>();
+  private copied = 0;
   private readonly size: WebGLUniformLocation | null;
   private readonly vertices = new Float32Array(VERTICES * FLOATS);
   private readonly corners = new Uint16Array(VERTICES * 3);
@@ -40,7 +48,7 @@ export class Batch {
   private cornerCount = 0;
   private page = -1;
 
-  constructor(canvas: HTMLCanvasElement, images: ImageBitmap[]) {
+  constructor(canvas: HTMLCanvasElement, private readonly atlas: Atlas) {
     const gl = canvas.getContext("webgl2", { alpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error("This browser can't draw with WebGL 2.");
     this.gl = gl;
@@ -66,21 +74,45 @@ export class Batch {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    this.pages = images.map((image) => {
-      const texture = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      gl.generateMipmap(gl.TEXTURE_2D);
+    const { page, x, y } = atlas.white;
+    this.open(page);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(8 * 8 * 4).fill(255));
+  }
+
+  /** Makes a page the one that is written to, and creates it at first. */
+  private open(page: number) {
+    const gl = this.gl;
+    while (this.pages.length <= page) {
+      gl.bindTexture(gl.TEXTURE_2D, this.pages[this.pages.push(gl.createTexture()) - 1]!);
+      gl.texStorage2D(gl.TEXTURE_2D, LEVELS, gl.RGBA8, PAGE, PAGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 2);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return texture;
-    });
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.pages[page]!);
+    this.stale.add(page);
+  }
+
+  /** Copies some of the images that are new, so that many at once don't stop the picture. */
+  private copyNew() {
+    const gl = this.gl;
+    const until = performance.now() + COPY_MS;
+    while (this.copied < this.atlas.images.length && performance.now() < until) {
+      const { page, x, y, bitmap } = this.atlas.images[this.copied++]!;
+      this.open(page);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    }
+    if (this.copied < this.atlas.images.length) return;
+    for (const page of this.stale) {
+      gl.bindTexture(gl.TEXTURE_2D, this.pages[page]!);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    this.stale.clear();
   }
 
   /** `width` and `height` in the units strips are given in. */
   begin(width: number, height: number, background: readonly [number, number, number]) {
+    this.copyNew();
     const gl = this.gl;
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     gl.clearColor(...background, 1);

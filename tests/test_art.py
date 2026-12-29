@@ -9,9 +9,12 @@ flatbuffers = pytest.importorskip("flatbuffers")
 for module in ("PIL", "texture2ddecoder", "zstandard"):
     pytest.importorskip(module)
 
+from cocsim import content  # noqa: E402
+from cocsim.art import effects, sounds  # noqa: E402
 from cocsim.art.flat import root  # noqa: E402
 from cocsim.art.models import _matrices, _track  # noqa: E402
-from cocsim.art.pack import PAGE, Pack, Pages  # noqa: E402
+from cocsim.art.parts import Part, Rows  # noqa: E402
+from cocsim.art.states import role, states  # noqa: E402
 from PIL import Image  # noqa: E402
 
 
@@ -44,29 +47,65 @@ def test_matrices_turn_then_move():
     assert np.allclose(m @ [0, 0, 1, 1], [7, 0, 0, 1])      # a quarter turn about y takes z to x
 
 
-def test_pages_keep_images_apart():
+def test_rows_keep_images_apart():
     rng = np.random.default_rng(0)
-    sizes = {i: tuple(int(n) for n in rng.integers(20, 900, 2)) for i in range(120)}
-    pages = Pages(sizes)
-    used = [np.zeros((h, PAGE), bool) for h in pages.heights]
-    for key, (page, x, y) in pages.at.items():
+    sizes = {i: tuple(int(n) for n in rng.integers(20, 300, 2)) for i in range(120)}
+    rows = Rows(sizes)
+    used = np.zeros((rows.height, rows.width), bool)
+    for key, (x, y) in rows.at.items():
         w, h = sizes[key]
-        spot = used[page][y:y + h, x:x + w]
+        spot = used[y:y + h, x:x + w]
         assert spot.shape == (h, w) and not spot.any()
         spot[:] = True
 
 
-def test_pack_keeps_a_models_colors(tmp_path):
-    pack = Pack(library=None)
+def test_a_part_holds_the_pixels_its_shapes_use(tmp_path):
+    texture = np.random.default_rng(0).integers(0, 255, (64, 64, 4), np.uint8)
+    corners = [(0, 0, 10 / 64, 20 / 64), (5, 0, 15 / 64, 20 / 64), (0, 5, 10 / 64, 25 / 64)]
+    clip = SimpleNamespace(rate=24, children=[1, 2], names=["", "bounds"], labels=[""], blends=[0, 0], bank=0,
+                           frames=[[(0, 0, 0xFFFF), (1, 0xFFFF, 0xFFFF)]])
+    file = SimpleNamespace(exports={"cannon": 9}, shapes={1: [(0, corners)], 2: [(0, corners)]}, clips={9: clip},
+                           banks={0: SimpleNamespace(matrices=[(1, 0, 0, 1, 3, 4)], colors=[])})
+    part = Part(SimpleNamespace(sprites=lambda name: file, image=lambda name, number: texture))
+    assert part.use("a.sc", "nothing") is None and part.use(None, "cannon") is None
+    cannon = part.use("a.sc", "cannon")
+    part.save(tmp_path / "x" / "Cannon-1", {"sprites": [cannon]})
+    saved = json.loads((tmp_path / "x" / "Cannon-1.json").read_text())
+    image = np.array(Image.open(tmp_path / "x" / "Cannon-1.png"))
+    assert list(image.shape[:2]) == saved["size"][::-1]
+    clip = saved["clips"][str(cannon)]
+    assert clip["frames"] == [[0, 0, -1]] and saved["matrices"] == [[1, 0, 0, 1, 3, 4]]
+    x, y, u, v = saved["shapes"][str(clip["children"][0])][0][:4]
+    assert (x, y) == (0, 0) and image[int(v), int(u)].tolist() == texture[20, 10].tolist()
+
+
+def test_what_named_clips_mean():
+    assert [role("turret", 360), role("turret", 1), role("d2", 20), role("resource", 100)] == ["aim", None, "fire", "full"]
+    tower = ["idle_start", "", "", "idle_end", "load_start", "", "load_end", "attack_start", "", "attack_end"]
+    assert states(tower) == {"asleep": [0, 3], "fire": [7, 9]}
+    reloads = ["idle", "attack_start", "", "attack_end", "load_start", "", "load_end"]
+    assert states(reloads) == {"asleep": [0, 1], "fire": [1, 6]}
+    hall = ["deactive_start", "deactive_idle", "", "active_start", "active_idle", "", "active_end"]
+    assert states(hall) == {"asleep": [1, 3], "awake": [4, 6]} and states(["", "38", ""]) == {}
+
+
+def test_a_part_keeps_a_models_colors(tmp_path):
+    part = Part(sources=None)
     skin = np.zeros((8, 8, 4), np.uint8)
     skin[2, 5] = 200, 100, 50, 0
     model = SimpleNamespace(points=np.zeros((1, 3)), uvs=np.array([[5.5 / 8, 2.5 / 8]]), joints=np.zeros((1, 4), int),
                             weights=np.array([[1.0, 0, 0, 0]]), corners=np.zeros((1, 3), int))
-    pack.add_model("king", model, {"idle": {"rate": 30.0, "start": 0, "bones": np.zeros((2, 1, 3, 4))}}, skin)
-    pack.save(tmp_path, {})
-    art = json.loads((tmp_path / "art.json").read_text())
-    king = art["models"]["king"]
-    page = np.array(Image.open(tmp_path / art["pages"][king["page"]]))
+    part.set_model(model, {"idle": {"rate": 30.0, "start": 0, "scale": 1.0, "bones": np.zeros((2, 1, 3, 4))}}, skin)
+    part.save(tmp_path / "king", {})
+    king = json.loads((tmp_path / "king.json").read_text())["model"]
     u, v = king["uvs"]
-    assert page[int(v * page.shape[0]), int(u * PAGE)].tolist() == [200, 100, 50, 255]
+    assert np.array(Image.open(tmp_path / "king.png"))[int(v), int(u)].tolist() == [200, 100, 50, 255]
     assert [len(f) for f in king["motions"]["idle"]["frames"]] == [12, 12]
+
+
+def test_every_named_sound_belongs_to_something(simulator):
+    with content.using(simulator.version):
+        units = {n for t in ("characters", "heroes", "pets") for n in content.table(t)}
+        assert set(sounds.UNITS) <= units
+        assert set(sounds.SPELLS) == set(effects.SPELLS) <= set(content.table("spells"))
+        assert set(sounds.SHOTS) <= set(content.table("buildings"))

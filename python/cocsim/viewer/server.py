@@ -1,7 +1,9 @@
 """The viewer's local web server: python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
 
-GET  /api/menu                                          -> {"minds", "bases"}
-POST /api/start    {"split", "index", "mind", "seed"}   -> {"id", "layout", "frames", "decisions", "taps", "over"}
+GET  /api/menu                                          -> {"minds", "villages", "replays", "rosters"}
+POST /api/start    {"townHall", "index", "attacker", "choice", "mind", "seed"}
+                                                        -> {"id", "layout", "frames", "decisions", "taps", "over"}
+POST /api/watch    {"name"}                             -> as start, a recorded battle
 POST /api/advance  {"id", "until", "frames", "decisions"} -> {"frames", "decisions", "taps", "over"}, the new ones
 POST /api/tap      {"id", "kind", "x", "y"}             -> {"refused", "taps"}
 POST /api/fork     {"id", "sub", "mind"}                -> as start
@@ -10,10 +12,12 @@ GET  /art/<file>                                        -> the downloaded art (c
 
 Errors are {"error": text} with status 400, 404 or 500. Only this machine can connect."""
 import argparse
+import contextlib
 import json
 import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 from cocsim import Unsupported
 from cocsim.viewer.service import Games
@@ -24,7 +28,9 @@ HOSTS = ("127.0.0.1", "localhost")
 LARGEST = 10_000    # bytes of a request
 
 ROUTES = {
-    "/api/start": lambda games, q: games.start(q["split"], int(q["index"]), q["mind"], int(q["seed"])),
+    "/api/start": lambda games, q: games.start(int(q["townHall"]), int(q["index"]), int(q["attacker"]), q["choice"], q["mind"],
+                                               int(q["seed"])),
+    "/api/watch": lambda games, q: games.watch(q["name"]),
     "/api/advance": lambda games, q: games.advance(int(q["id"]), int(q["until"]), int(q["frames"]), int(q["decisions"])),
     "/api/tap": lambda games, q: games.tap(int(q["id"]), int(q["kind"]), int(q["x"]), int(q["y"])),
     "/api/fork": lambda games, q: games.fork(int(q["id"]), int(q["sub"]), q["mind"]),
@@ -38,8 +44,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        with contextlib.suppress(ConnectionError):      # the page was closed or reloaded
+            self.end_headers()
+            self.wfile.write(body)
 
     def _json(self, status, value):
         self._send(status, json.dumps(value).encode())
@@ -77,7 +84,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(self.games.menu)
         if self.path.startswith("/api/replay/"):
             return self._answer(lambda: json.loads(self.games.replay(int(self.path.rsplit("/", 1)[1]))))
-        path = self.path.split("?")[0]
+        path = unquote(self.path.split("?")[0])
         folder, name = (self.games.art, path[len(ART):]) if path.startswith(ART) else (STATIC, path.lstrip("/") or "index.html")
         file = (folder / name).resolve()
         if not file.is_relative_to(folder.resolve()) or not file.is_file():

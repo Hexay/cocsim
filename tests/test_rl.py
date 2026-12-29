@@ -15,6 +15,7 @@ from cocsim.rl.env import AttackEnv  # noqa: E402
 from cocsim.rl.features import SPANS, targets  # noqa: E402
 from cocsim.rl.fleet import Fleet  # noqa: E402
 from cocsim.viewer.game import Game  # noqa: E402
+from cocsim.viewer.learner import LearnerAttack  # noqa: E402
 
 FIXED = {"base": 0, "symmetry": 0, "battle_seed": 5}
 
@@ -105,7 +106,7 @@ def chosen(game):
 
 
 def test_a_watched_battle_is_the_battle(simulator, env):
-    game = Game(env, ScriptedAttacker(), "example")
+    game = Game(LearnerAttack(env), ScriptedAttacker(), "example")
     for until in range(150, 20_000, 700):
         game.advance(until)
     last = game.frames[-1]
@@ -116,7 +117,7 @@ def test_a_watched_battle_is_the_battle(simulator, env):
 
 
 def test_a_fork_keeps_the_past_and_the_original(simulator, env):
-    game = Game(env, ScriptedAttacker(), "example")
+    game = Game(LearnerAttack(env), ScriptedAttacker(), "example")
     game.advance(2000)
     same, person = (game.fork(1500, mind, "fork") for mind in (game.mind, None))
     before = [f for f in game.frames if f["sub"] <= person.frames[-1]["sub"]]
@@ -128,10 +129,10 @@ def test_a_fork_keeps_the_past_and_the_original(simulator, env):
 
 
 def test_a_person_taps(simulator, env):
-    game = Game(env, None, "example")
+    game = Game(LearnerAttack(env), None, "example")
     dragon = LABELS.index("Dragon")
     assert game.tap(dragon, 25 * 512, 25 * 512) == "tile" and not game.taps
-    x, y = game.env.encoder.spots[SPANS["ring"].start].tolist()
+    x, y = env.encoder.spots[SPANS["ring"].start].tolist()
     assert game.tap(dragon, x, y) is None
     game.advance(300)
     assert game.frames[-1]["left"][dragon] == KINDS[dragon][4] - 1 and len(game.taps) == 1

@@ -1,7 +1,6 @@
-import type { Art } from "./art";
 import { type Batch, PLAIN } from "./batch";
+import type { Model } from "./parts";
 
-type Model = Art["models"][string];
 type Motion = Model["motions"][string];
 
 const BUCKETS = 512;
@@ -27,16 +26,18 @@ function pose(model: Model, bones: readonly number[]): Float32Array {
   return out;
 }
 
-function frameAt(motion: Motion, ms: number): number {
-  const loop = motion.frames.length - motion.start;
-  return motion.start + (Math.floor((Math.max(ms, 0) * motion.rate) / 1000) % loop);
+function frameAt(motion: Motion, ms: number, loops: boolean): number {
+  const frame = Math.floor((Math.max(ms, 0) * motion.rate) / 1000);
+  if (!loops) return Math.min(frame, motion.frames.length - 1);
+  return motion.start + (frame % (motion.frames.length - motion.start));
 }
 
 /** Draws a model standing at (px, py), turned `yaw` radians from facing the viewer towards the right. */
-export function drawModel(batch: Batch, model: Model, action: string, ms: number, yaw: number, px: number, py: number, size: number) {
+export function drawModel(batch: Batch, model: Model, action: string, ms: number, yaw: number, px: number, py: number, scale: number) {
   const motion = model.motions[action] ?? model.motions.idle;
   if (!motion) return;
-  const posed = pose(model, motion.frames[frameAt(motion, ms)]!);
+  const size = scale * motion.scale;
+  const posed = pose(model, motion.frames[frameAt(motion, ms, action === "walk" || action === "idle")]!);
   const [cos, sin] = [Math.cos(yaw) * size, Math.sin(yaw) * size];
   const count = posed.length / 3;
   const places = new Float32Array(4 * count);

@@ -41,7 +41,7 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
     next,
     units: frame.units.map((u) => {
       const to = units.get(u[0]) ?? u;
-      return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6], u[7], u[8]];
+      return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6], u[7], u[8], u[9]];
     }),
     shots: frame.shots.map((s) => {
       const to = shots.get(s[0]) ?? s;

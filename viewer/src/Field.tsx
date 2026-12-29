@@ -41,8 +41,9 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
     const g = notes.getContext("2d")!;
     // the game's art is drawn for one view only
     const used = view === "isometric" ? art : undefined;
-    if (used) batch.current ??= new Batch(scene, used.pages);
+    if (used) batch.current ??= new Batch(scene, used.atlas);
     const history = new History();
+    const flying = new Set(battle.layout.flying);
     let handle = 0;
     const draw = () => {
       const [ratio, width, height] = [window.devicePixelRatio || 1, notes.clientWidth, notes.clientHeight];
@@ -60,12 +61,12 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
         if (used && batch.current) {
           history.update(battle.frames);
           batch.current.begin(width, height, BEYOND);
-          drawStage(batch.current, c, { art: used, layout: battle.layout, history, hiddenThings }, moment);
+          drawStage(batch.current, c, { art: used, layout: battle.layout, history, hiddenThings, flying }, moment);
         } else {
           drawGround(g, c);
         }
         const kind = thought === "chosen" ? moment.decision?.kind : thought;
-        drawBattle(g, c, { layout: battle.layout, moment, thought: kind, hiddenThings, ranges, art: used });
+        drawBattle(g, c, { layout: battle.layout, moment, thought: kind, hiddenThings, ranges, flying, art: used });
       }
       handle = requestAnimationFrame(draw);
     };

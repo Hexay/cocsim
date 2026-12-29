@@ -1,4 +1,5 @@
 import type { Frame } from "./api";
+import { SUB_MS } from "./playback";
 
 export interface Fallen {
   sub: number;
@@ -12,17 +13,36 @@ export class History {
   readonly fallen: Fallen[] = [];
   /** spell id -> the sub-step it was first seen */
   readonly cast = new Map<number, number>();
+  /** trap id -> the sub-step it was first seen triggered */
+  readonly sprung = new Map<number, number>();
+  /** id of a unit or building -> the sub-steps it was seen to attack */
+  private readonly attacks = new Map<number, number[]>();
+  private readonly counts = new Map<number, number>();
   private seen = 0;
+
+  /** Milliseconds since something last attacked, undefined when it has not. */
+  sinceAttack(id: number, sub: number): number | undefined {
+    const last = this.attacks.get(id)?.findLast((s) => s <= sub);
+    return last === undefined ? undefined : (sub - last) * SUB_MS;
+  }
+
+  private count(id: number, attacks: number, sub: number) {
+    if (attacks > (this.counts.get(id) ?? 0)) this.attacks.set(id, [...(this.attacks.get(id) ?? []), sub]);
+    this.counts.set(id, attacks);
+  }
 
   update(frames: Frame[]) {
     for (; this.seen < frames.length; this.seen++) {
       const [frame, before] = [frames[this.seen]!, frames[this.seen - 1]];
-      for (const [id, hitpoints] of frame.buildings) {
+      for (const [id, hitpoints, , , attacks] of frame.buildings) {
+        this.count(id, attacks, frame.sub);
         if (hitpoints <= 0 && !this.ruined.has(id)) this.ruined.set(id, frame.sub);
       }
+      for (const unit of frame.units) this.count(unit[0], unit[9], frame.sub);
       for (const [id] of frame.spells) {
         if (!this.cast.has(id)) this.cast.set(id, frame.sub);
       }
+      for (const id of frame.traps) if (!this.sprung.has(id)) this.sprung.set(id, frame.sub);
       if (!before) continue;
       const alive = new Set(frame.units.filter((u) => u[4] > 0).map((u) => u[0]));
       for (const unit of before.units) {

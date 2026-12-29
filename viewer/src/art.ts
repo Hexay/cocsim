@@ -1,59 +1,69 @@
-import { z } from "zod";
+import { Atlas, PAGE } from "./atlas";
+import { type Entries, File, Index, type Part, entries } from "./parts";
 
-const id = z.number().int();
-const sprite = id.nullable();
-const Actions = z.record(z.object({ clips: z.array(id), loop: z.boolean() }));
+const address = (name: string) => `/art/parts/${name.split("/").map(encodeURIComponent).join("/")}`;
 
-/** What python/cocsim/art/pack.py writes. */
-const Pack = z.object({
-  pages: z.array(z.string()),
-  /** page, u, v of a white pixel */
-  white: z.tuple([id, z.number(), z.number()]),
-  /** per shape, its triangle strips: page, [x, y, u, v, ...] */
-  shapes: z.record(z.array(z.tuple([id, z.array(z.number())]))),
-  /** per frame, child, matrix and color, each an index or -1 for none */
-  clips: z.record(z.object({ rate: z.number(), children: z.array(sprite), blends: z.array(id), frames: z.array(z.array(id)) })),
-  matrices: z.array(z.array(z.number())),
-  colors: z.array(z.array(z.number())),
-  models: z.record(z.object({
-    page: id,
-    /** per vertex: x, y, z; u, v; four bones; four weights */
-    points: z.array(z.number()), uvs: z.array(z.number()), joints: z.array(id), weights: z.array(z.number()),
-    /** three vertices per triangle */
-    corners: z.array(id),
-    /** per frame, a 3 x 4 matrix per bone, row by row */
-    motions: z.record(z.object({ rate: z.number(), start: id, frames: z.array(z.array(z.number())) })),
-  })),
-  cast: z.object({
-    buildings: z.record(z.object({
-      sprites: z.array(sprite), base: sprite, ruin: sprite, turret: z.boolean(),
-      guard: z.object({ actions: Actions, up: z.number() }).optional(),
-    })),
-    traps: z.record(sprite),
-    units: z.record(Actions),
-    /** id -> model */
-    heroes: z.record(z.string()),
-    /** event -> file */
-    sounds: z.record(z.string()),
-    shots: z.record(z.object({ sprite: id, up: z.number(), turns: z.boolean() })),
-    icons: z.record(sprite),
-    effects: z.record(sprite),
-    ground: sprite,
-    scenery: sprite,
-  }),
-});
+async function get(url: string): Promise<Response> {
+  const reply = await fetch(url);
+  if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+  return reply;
+}
 
-export type Art = Omit<z.infer<typeof Pack>, "pages"> & { pages: ImageBitmap[] };
-export type Actions = z.infer<typeof Actions>;
+/** The downloaded art. A part is fetched when it is first asked for, and is undefined until it is there. */
+export class Art {
+  readonly atlas = new Atlas();
+  private readonly names: ReadonlySet<string>;
+  private readonly parts = new Map<string, Part<keyof Entries> | undefined>();
+
+  constructor(readonly index: Index) {
+    this.names = new Set(index.parts);
+  }
+
+  part<K extends keyof Entries>(kind: K, name: string): Part<K> | undefined {
+    if (!this.parts.has(name) && this.names.has(name)) {
+      this.parts.set(name, undefined);
+      this.load(kind, name).catch((e: unknown) => console.error(`Can't show ${name}:`, e));
+    }
+    return this.parts.get(name) as Part<K> | undefined;
+  }
+
+  /** The name of a unit's part at a level index. */
+  look(data: number, level: number): string | undefined {
+    const looks = this.index.units[data]?.looks;
+    return looks?.[Math.min(level, looks.length - 1)] ?? undefined;
+  }
+
+  unit(data: number, level: number): Part<"unit"> | undefined {
+    const name = this.look(data, level);
+    return name ? this.part("unit", name) : undefined;
+  }
+
+  building(name: string, level: number, other: boolean): Part<"building"> | undefined {
+    const plain = `buildings/${name}-${level}`;
+    return this.part("building", other && this.names.has(`${plain}+`) ? `${plain}+` : plain);
+  }
+
+  async load<K extends keyof Entries>(kind: K, name: string): Promise<Part<K>> {
+    const [json, image] = await Promise.all([get(`${address(name)}.json`), get(`${address(name)}.png`)]);
+    const file = File.parse(await json.json());
+    const entry = entries[kind].parse(file.entry) as Entries[K];
+    const bitmap = await createImageBitmap(await image.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    const { page, x, y } = this.atlas.add(bitmap);
+    for (const points of Object.values(file.shapes).flat()) {
+      for (let i = 0; i < points.length; i += 4) {
+        points[i + 2] = (points[i + 2]! + x) / PAGE;
+        points[i + 3] = (points[i + 3]! + y) / PAGE;
+      }
+    }
+    const model = file.model && { ...file.model, page, uvs: file.model.uvs.map((n, i) => (n + (i % 2 ? y : x)) / PAGE) };
+    const part = { ...file, page, model, entry };
+    this.parts.set(name, part);
+    return part;
+  }
+}
 
 /** The downloaded art, or undefined when it was not downloaded (docs/viewer.md). */
 export async function loadArt(): Promise<Art | undefined> {
-  const reply = await fetch("/art/art.json");
-  if (!reply.ok) return undefined;
-  const pack = Pack.parse(await reply.json());
-  const pages = await Promise.all(pack.pages.map(async (page) => {
-    const image = await (await fetch(`/art/${page}`)).blob();
-    return createImageBitmap(image, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-  }));
-  return { ...pack, pages };
+  const reply = await fetch("/art/index.json");
+  return reply.ok ? new Art(Index.parse(await reply.json())) : undefined;
 }

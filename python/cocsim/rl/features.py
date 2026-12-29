@@ -66,7 +66,7 @@ class Encoder:
             half = self.half[i] * TILE
             put(at, data, px + half[0], py + half[1], hp / full, np.log1p(full / 100) / 10, *self.stats[i], 1, self.hall[i])
         alive = sorted((u for u in seen["units"] if u[5] > 0), key=lambda u: (u[7], u[0]))[:UNITS]
-        for at, (_, data, _, px, py, hp, full, team, _) in enumerate(alive, SPANS["units"].start):
+        for at, (_, data, _, px, py, hp, full, team, *_) in enumerate(alive, SPANS["units"].start):
             put(at, data, px, py, hp / max(full, 1), np.log1p(full / 100) / 10, 0, 0, 0, team)
         for at, (_, data, _, px, py, team) in enumerate(seen["spells"][-SPELLS:], SPANS["spells"].start):
             put(at, data, px, py, 1, 0, 0, 0, 0, team)

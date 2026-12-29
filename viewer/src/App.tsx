@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Menu, getMenu, replayUrl } from "./api";
 import { ArmyBar } from "./ArmyBar";
 import { type Art, loadArt } from "./art";
@@ -9,10 +9,11 @@ import type { View } from "./projection";
 import { drawIcons } from "./sprite";
 import { MINDS, StartForm } from "./StartForm";
 import { Timeline } from "./Timeline";
-import { useGame } from "./useGame";
+import { RECORDED, useGame } from "./useGame";
 import { useSounds } from "./useSounds";
 
 const FIRST_TROOP = 1;
+const ICON = 112;
 
 export function App() {
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -23,27 +24,36 @@ export function App() {
   const [watched, setWatched] = useState<number | "chosen">("chosen");
   const [troop, setTroop] = useState(FIRST_TROOP);
   const [art, setArt] = useState<Art>();
+  const [icons, setIcons] = useState<Record<string, string>>({});
   const [sound, setSound] = useState(true);
-  const icons = useMemo(() => (art ? drawIcons(art, 112) : {}), [art]);
   const game = useGame();
-  const { start } = game;
+  const { start, watch } = game;
 
   useEffect(() => {
     getMenu().then((m) => {
       setMenu(m);
-      const [base, mind] = [m.bases[0], m.minds[0]];
-      if (base && mind) void start(base.split, base.index, mind, 1);
+      const [replay, village] = [m.replays[0], m.villages[0]];
+      const roster = m.rosters.find((r) => r.townHall === village?.townHall);
+      if (replay) void watch(replay.name);
+      else if (village && roster) {
+        const { townHall, suggested } = roster;
+        void start({ townHall, index: 0, attacker: townHall, choice: suggested, mind: m.minds[0] ?? "person", seed: 1 });
+      }
     }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [start]);
+  }, [start, watch]);
 
   useEffect(() => {
-    loadArt().then(setArt).catch((e: unknown) => console.error("The art can't be used:", e));
+    loadArt().then(async (loaded) => {
+      setArt(loaded);
+      if (loaded) setIcons(drawIcons(await loaded.load("icons", "icons"), loaded.atlas, ICON));
+    }).catch((e: unknown) => console.error("The art can't be used:", e));
   }, []);
 
   const battle = game.state.type === "playing" ? game.state.battle : null;
   useSounds(battle, game.sub, art, sound);
   const moment = battle && momentAt(battle.frames, battle.decisions, game.shownSub);
   const person = battle?.mind === "person";
+  const minds = menu?.minds.filter((m) => m !== "policy" || battle?.mind === "policy") ?? [];
   return (
     <main>
       <section className="stage">
@@ -62,6 +72,7 @@ export function App() {
         {game.state.type === "loading" && !error && <p className="cover">Building the village…</p>}
         {game.state.type === "failed" && <p className="cover">{game.state.error}</p>}
         {error && <p className="cover">Can't reach the viewer's server: {error}</p>}
+        {menu?.villages.length === 0 && !battle && <p className="cover">No villages yet. docs/viewer.md says how to import them.</p>}
         {moment && (
           <div className="score">
             <strong aria-label={`${moment.frame.stars} stars`}>{"★".repeat(moment.frame.stars)}<s>{"★".repeat(3 - moment.frame.stars)}</s></strong>
@@ -72,7 +83,7 @@ export function App() {
       </section>
       <aside>
         <h1>cocsim viewer</h1>
-        {menu && <StartForm menu={menu} onStart={(...a) => void game.start(...a)} />}
+        {menu && <StartForm menu={menu} icons={icons} onStart={(order) => void start(order)} onWatch={(name) => void watch(name)} />}
         <fieldset className="switches">
           <legend>Show</legend>
           <label><input type="checkbox" checked={view === "top"} onChange={(e) => setView(e.target.checked ? "top" : "isometric")} /> From above</label>
@@ -80,18 +91,18 @@ export function App() {
           <label><input type="checkbox" checked={hiddenThings} onChange={(e) => setHiddenThings(e.target.checked)} /> Hidden traps and Teslas</label>
           {art && <label><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> Sound</label>}
         </fieldset>
-        {battle && moment && !person && (
+        {battle && moment && !person && battle.mind !== RECORDED && (
           <section>
             <h2>{MINDS[battle.mind] ?? battle.mind}</h2>
-            <MindPanel layout={battle.layout} decision={moment.decision} mind={battle.mind} watched={watched} onWatch={setWatched} />
+            <MindPanel layout={battle.layout} decision={moment.decision} mind={MINDS[battle.mind] ?? battle.mind} watched={watched} onWatch={setWatched} />
           </section>
         )}
         {battle && (
           <section>
             <h2>From this moment</h2>
             <div className="row">
-              {menu?.minds.filter((m) => m !== battle.mind || m === "person").map((m) => (
-                <button key={m} type="button" onClick={() => game.takeOver(m)}>{m === "person" ? "Take over" : `Hand to ${m}`}</button>
+              {minds.filter((m) => m !== battle.mind || m === "person").map((m) => (
+                <button key={m} type="button" onClick={() => game.takeOver(m)}>{m === "person" ? "Take over" : `Hand to ${(MINDS[m] ?? m).toLowerCase()}`}</button>
               ))}
               <a href={replayUrl(battle.id)} download="battle.json">Save replay</a>
             </div>
@@ -100,17 +111,15 @@ export function App() {
       </aside>
       {battle && moment && (
         <footer>
-          {person && (
-            <ArmyBar
-              layout={battle.layout}
-              icons={icons}
-              frame={moment.frame}
-              chosen={troop}
-              notice={game.notice}
-              onChoose={setTroop}
-              onAbility={(kind) => void game.tap(kind, 0, 0)}
-            />
-          )}
+          <ArmyBar
+            layout={battle.layout}
+            icons={icons}
+            frame={moment.frame}
+            chosen={person ? troop : null}
+            notice={game.notice}
+            onChoose={setTroop}
+            onAbility={(kind) => void game.tap(kind, 0, 0)}
+          />
           <Timeline
             battle={battle}
             sub={game.shownSub}

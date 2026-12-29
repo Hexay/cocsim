@@ -1,12 +1,13 @@
 """The optional download of the game's art for the viewer: python -m cocsim.art.fetch
 
-It takes the sprite files that Town Hall 9 battles need from the game's public asset server and turns them into
+It takes the files that battles need, about 400 MB, from the game's public asset server and turns them into
 `~/.cocsim/art/<version>/` on this computer. The art is Supercell's: it is for your own use, and never part of cocsim
-(docs/viewer.md)."""
+(docs/viewer.md). Run it again to go on after a stop."""
 import argparse
 import csv
 import hashlib
 import json
+import tempfile
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -86,24 +87,50 @@ def animations(library: Library) -> dict[str, dict[str, dict]]:
     return out
 
 
+def build(sources, parts: dict, target: Path) -> tuple[list[str], list[str]]:
+    """Writes the parts that are not there yet. Returns all that are, and those that failed."""
+    from cocsim.art.parts import Part
+    saved, failed, empty = [], [], target / "empty.json"
+    nothing = set(json.loads(empty.read_text())) if empty.is_file() else set()
+    for i, (name, builder) in enumerate(parts.items()):
+        if i % 100 == 0:
+            print("%d of %d" % (i, len(parts)), flush=True)
+        if name in nothing or (target / (name + ".json")).is_file():
+            saved += [name] * (name not in nothing)
+            continue
+        try:
+            part = Part(sources)
+            entry = builder(part)
+            if entry is None:
+                nothing.add(name)
+                continue
+            part.save(target / name, entry)
+            saved.append(name)
+        except (KeyError, ValueError, IndexError, StopIteration) as e:
+            failed.append("%s: %s %s" % (name, type(e).__name__, e))
+    empty.write_text(json.dumps(sorted(nothing)))
+    return saved, failed
+
+
 def main():
-    from cocsim.art import heroes, sounds
-    from cocsim.art.cast import gather
-    from cocsim.art.pack import Pack
-    from cocsim.rl.army import ARMY
-    from cocsim.rl.bases import load
+    from cocsim.art import sounds
+    from cocsim.art.catalogue import catalogue
+    from cocsim.art.parts import Sources
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.parse_args()
+    ap.add_argument("--only", default="", help="parts whose name starts with this, such as units/")
+    a = ap.parse_args()
     version = content.DEFAULT
-    library = Library(version)
-    pack = Pack(library)
-    with content.using(version):
-        moves = animations(library)
-        cast = gather([b["base"] for split in ("train", "test") for b in load(split)], moves, pack.use)
-        cast["heroes"] = heroes.gather([h["hero"] for h in ARMY["heroes"]], library, moves, pack)
-        cast["sounds"] = sounds.gather(library, folder(version) / "sounds")
-    pack.save(folder(version), cast)
-    print("art saved to %s; it belongs to Supercell, so keep it to yourself" % folder(version))
+    library, target = Library(version), folder(version)
+    with content.using(version), tempfile.TemporaryDirectory(dir=target) as scratch:
+        parts, units = catalogue(library, animations(library))
+        wanted = {n: b for n, b in parts.items() if n.startswith(a.only)}
+        _, failed = build(Sources(library, Path(scratch)), wanted, target / "parts")
+        heard = sounds.gather(library, target / "sounds")
+    saved = [n for n in parts if (target / "parts" / (n + ".json")).is_file()]
+    (target / "index.json").write_text(json.dumps({"parts": saved, "units": units, "sounds": heard}, separators=(",", ":")))
+    print("%d of %d parts saved to %s; the art belongs to Supercell, so keep it to yourself" % (len(saved), len(parts), target))
+    if failed:
+        print("%d can't be read:" % len(failed), *failed, sep="\n  ")
 
 
 if __name__ == "__main__":

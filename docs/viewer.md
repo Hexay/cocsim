@@ -1,38 +1,47 @@
 # Viewer
 
 ```sh
-pip install ".[viewer]"         # ".[rl]" to watch a trained policy
-python -m cocsim.viewer.server --checkpoint runs/first/latest.pt
+pip install ".[viewer]"                             # ".[rl]" to watch a trained policy
+python -m cocsim.viewer.villages VILLAGES REPLAYS   # once: your villages and, if you have them, recorded battles
+python -m cocsim.viewer.server                      # --checkpoint runs/first/latest.pt adds a policy
 ```
 
-Then open http://localhost:8790. It needs imported bases ([rl.md](rl.md)). Only this machine can connect.
+Then open http://localhost:8790. Only this machine can connect.
 
-- **Watch** the policy, the scripted or the random attacker, at up to 8× speed. Drag the timeline to any moment; blue marks
-  are taps, stars are stars.
-- **See what the policy weighs**: the odds of each kind of action, where it would put it, and the result it expects.
-- **Take over** at any moment, or hand the battle to another attacker. It goes on from exactly there; the first battle
-  is kept.
-- **Play** yourself: choose You as the attacker, pick a troop, click the map.
+- **Attack a village** of any Town Hall with any army: troops, super troops, spells, siege machines, heroes and squads, at the
+  levels a Town Hall allows. Start from a suggested army or the one of a recorded battle.
+- **Watch a real battle** played back from its recorded taps.
+- **Take over** either at any moment, or hand it to the automatic attacker. It goes on from exactly there; the first battle is
+  kept.
+- **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
+- **See what a policy weighs**: the odds of each kind of action, where it would put it, and the result it expects. Policies are
+  trained for Town Hall 9 ([rl.md](rl.md)).
 - **Save** the battle as a replay document, which `cocsim run` plays the same.
+
+## Villages
+
+`cocsim.viewer.villages` reads a folder with `thN/NAME/base.json` files and a folder of replay documents, and keeps what the
+viewer needs in `~/.cocsim/villages/`, without players' names. Other people's villages stay on your computer: don't commit them.
 
 ## The game's own look and sound
 
-By default the viewer draws its own simple shapes. To see battles as the game draws them (Town Hall 9 and the agent's army):
+By default the viewer draws its own simple shapes. To see battles as the game draws them:
 
 ```sh
 pip install ".[art]"
-python -m cocsim.art.fetch      # about a minute the first time
+python -m cocsim.art.fetch      # about ten minutes the first time; run it again to go on after a stop
 ```
 
-This downloads the sprites, hero models and sounds from the game's public asset server to `~/.cocsim/art/` on your computer;
-the viewer uses them from then on. Delete that folder to go back to the shapes.
+This downloads the sprites, models and sounds from the game's public asset server to `~/.cocsim/art/` on your computer (about
+1 GB); the viewer uses them from then on. Delete that folder to go back to the shapes.
 
 They are Supercell's, for your own non-commercial use: don't commit, publish or share them, or screenshots passed off as the
 game. This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy:
 www.supercell.com/fan-content-policy.
 
-Positions, health, targets and turret angles come from the simulator. The size of the heroes, the dragons' breath and which
-sound goes with what are matched by eye and ear, since the game's files don't say.
+Positions, health, targets, turret angles and the moment of every attack come from the simulator. The game's files don't say
+what makes up an effect: spells, collapses and dragon fire, the size of 3D characters, and which sound goes with what are
+matched by eye and ear.
 
 ## Moving around
 
@@ -40,6 +49,8 @@ Drag to move the map and scroll to zoom. Hidden traps and Teslas can be shown; t
 
 ## Changing it
 
-The client is in `viewer/` (TypeScript, React, a canvas) and its build in `python/cocsim/viewer/static/`: after a change, run
-`npm run build` there. `npm run dev` serves it with live reload against a running server. `python/cocsim/art/` turns the
-game's files into the pages and `art.json` that `viewer/src/art.ts` reads.
+The client is in `viewer/` (TypeScript, React, WebGL) and its build in `python/cocsim/viewer/static/`: after a change, run
+`npm run build` there. `npm run dev` serves it with live reload against a running server.
+
+`python/cocsim/art/` turns the game's files into one small image and JSON file per thing (`catalogue.py` lists them,
+`parts.py` writes them), which `viewer/src/art.ts` loads when a battle first shows that thing.

@@ -23,7 +23,6 @@ const SHORT: Record<string, string> = {
 const RUBBLE = "#5d6b3c";
 export const OURS = "#1f6feb";
 const THEIRS = "#7a1f8f";
-const DRAGON = 4_000_008;
 const HERO = 28;
 export const RAGE = "#a63bd6";
 
@@ -96,20 +95,20 @@ function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[
   }
 }
 
-function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, art?: Art) {
+function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, fliers: ReadonlySet<number>, art?: Art) {
   const s = scaleOf(c);
   for (const [, data, ux, uy, hp, full, team, level] of [...moment.units].sort((a, b) => a[2] + a[3] - b[2] - b[3])) {
     if (hp <= 0) continue;
     const hero = Math.floor(data / 1_000_000) === HERO;
-    const flying = data === DRAGON ? 2.2 : 0;
-    const size = Math.max(s * (data === DRAGON ? 0.95 : hero ? 0.7 : 0.45), 3);
-    if (art?.cast.units[`${data}/${level}`]?.walk || art?.cast.heroes[data]) {
-      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, data === DRAGON ? 4.6 : hero ? 3.3 : 2.4);
+    const flies = fliers.has(data);
+    const size = Math.max(s * (flies ? 0.8 : hero ? 0.7 : 0.45), 3);
+    if (art?.look(data, level)) {
+      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, flies ? 4.6 : hero ? 3.3 : 2.4);
       if (hp < full) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
       continue;
     }
     const [gx, gy] = toScreen(c, ux / TILE, uy / TILE);
-    const [px, py] = toScreen(c, ux / TILE, uy / TILE, flying + 0.4);
+    const [px, py] = toScreen(c, ux / TILE, uy / TILE, (flies ? 2.2 : 0) + 0.4);
     g.fillStyle = "#0004";
     g.beginPath();
     g.ellipse(gx, gy, size, size / 2, 0, 0, 2 * Math.PI);
@@ -118,7 +117,7 @@ function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, art?:
     g.strokeStyle = "#fff";
     g.lineWidth = hero ? 2.5 : 1.5;
     g.beginPath();
-    if (data === DRAGON) {
+    if (flies) {
       g.moveTo(px - size * 1.3, py - size * 0.5);
       g.quadraticCurveTo(px, py + size * 0.2, px + size * 1.3, py - size * 0.5);
       g.quadraticCurveTo(px + size * 0.5, py + size * 0.9, px, py + size);
@@ -149,6 +148,8 @@ export interface Shown {
   thought: number | undefined;
   hiddenThings: boolean;
   ranges: boolean;
+  /** ids of everything that flies */
+  flying: ReadonlySet<number>;
   /** with it, only what goes over the art is drawn here */
   art?: Art;
 }
@@ -185,7 +186,7 @@ export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown)
     g.fill();
   }
   if (shown.thought !== undefined) drawThoughts(g, c, moment, shown.thought);
-  drawUnits(g, c, moment, art);
+  drawUnits(g, c, moment, shown.flying, art);
   if (art) return;
   g.fillStyle = "#fff3b0";
   for (const [, x, y] of moment.shots) {
