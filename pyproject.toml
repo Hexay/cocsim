@@ -16,9 +16,9 @@ cocsim = "cocsim.__main__:main"
 
 [project.optional-dependencies]
 viewer = ["gymnasium", "numpy"]
-art = ["numpy", "pillow", "texture2ddecoder", "zstandard"]
+art = ["flatbuffers", "numpy", "pillow", "texture2ddecoder", "zstandard"]
 rl = ["gymnasium", "numpy", "torch"]
-test = ["pytest", "gymnasium", "numpy"]
+test = ["pytest", "gymnasium", "numpy", "flatbuffers", "pillow", "texture2ddecoder", "zstandard"]
 
 [tool.maturin]
 python-source = "python"

@@ -103,8 +103,8 @@ function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, art?:
     const hero = Math.floor(data / 1_000_000) === HERO;
     const flying = data === DRAGON ? 2.2 : 0;
     const size = Math.max(s * (data === DRAGON ? 0.95 : hero ? 0.7 : 0.45), 3);
-    if (art?.cast.units[`${data}/${level}`]?.walk) {
-      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, data === DRAGON ? 4.6 : 2.4);
+    if (art?.cast.units[`${data}/${level}`]?.walk || art?.cast.heroes[data]) {
+      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, data === DRAGON ? 4.6 : hero ? 3.3 : 2.4);
       if (hp < full) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
       continue;
     }

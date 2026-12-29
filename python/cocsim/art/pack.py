@@ -32,6 +32,10 @@ class Pages:
         self.heights.append(y + row)
 
 
+def _flat(values: np.ndarray) -> list[float]:
+    return values.round(4).ravel().tolist()
+
+
 class Pack:
     def __init__(self, library):
         self.library = library
@@ -39,6 +43,7 @@ class Pack:
         self.ids: dict[tuple, int] = {}         # (file, id in the file) -> id in the pack
         self.shapes, self.clips = {}, {}
         self.matrices, self.colors = {}, {}
+        self.models, self.skins = {}, {}
 
     def use(self, file: str, export: str) -> int | None:
         if file not in self.files:
@@ -64,6 +69,15 @@ class Pack:
                   for frame in clip.frames]
         self.clips[new] = {"rate": clip.rate, "children": children, "blends": clip.blends, "frames": frames}
         return new
+
+    def add_model(self, key: str, model, motions: dict, skin: np.ndarray):
+        """`motions`: {action: {"rate", "start", "bones"}}, from read_motion."""
+        self.skins[key] = np.dstack([skin[..., :3], np.full(skin.shape[:2], 255, np.uint8)])
+        self.models[key] = {
+            "points": _flat(model.points), "uvs": model.uvs, "joints": model.joints.ravel().tolist(),
+            "weights": _flat(model.weights), "corners": model.corners.ravel().tolist(),
+            "motions": {action: {"rate": m["rate"], "start": m["start"], "frames": [_flat(b) for b in m["bones"]]}
+                        for action, m in motions.items()}}
 
     @staticmethod
     def _number(seen: dict, value: tuple) -> int:
@@ -97,6 +111,7 @@ class Pack:
     def save(self, folder: Path, cast: dict):
         pieces, boxes = self._pieces()
         pieces["white"] = np.full((4, 4, 4), 255, np.uint8)
+        pieces |= {("skin", key): skin for key, skin in self.skins.items()}
         pages = Pages({k: (p.shape[1] + GAP, p.shape[0] + GAP) for k, p in pieces.items()})
         sheets = [np.zeros((h, PAGE, 4), np.uint8) for h in pages.heights]
         for key, piece in pieces.items():
@@ -110,12 +125,18 @@ class Pack:
                 page, x, y = pages.at[boxes[id, i]]
                 shapes[id].append([page, [round(n, 5) for px, py, u, v in points
                                           for n in (px, py, (u + x) / PAGE, (v + y) / pages.heights[page])]])
+        for key, model in self.models.items():
+            page, x, y = pages.at["skin", key]
+            h, w = self.skins[key].shape[:2]
+            uvs = (model["uvs"] * [w, h] + [x, y]) / [PAGE, pages.heights[page]]
+            model |= {"page": page, "uvs": uvs.round(5).ravel().tolist()}
         for i, sheet in enumerate(sheets):
             Image.fromarray(sheet).save(folder / ("page%d.png" % i), compress_level=4)
         page, x, y = pages.at["white"]
         (folder / "art.json").write_text(json.dumps({
             "pages": ["page%d.png" % i for i in range(len(sheets))],
             "white": [page, (x + 2) / PAGE, (y + 2) / pages.heights[page]],
-            "shapes": shapes, "clips": self.clips, "matrices": list(self.matrices), "colors": list(self.colors), "cast": cast,
+            "shapes": shapes, "clips": self.clips, "matrices": list(self.matrices), "colors": list(self.colors),
+            "models": self.models, "cast": cast,
         }, separators=(",", ":")))
         print("%d shapes and %d clips on %d pages" % (len(shapes), len(self.clips), len(sheets)))

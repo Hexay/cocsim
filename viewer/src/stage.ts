@@ -2,9 +2,10 @@ import type { Building, Frame, Layout } from "./api";
 import type { Actions, Art } from "./art";
 import { type Batch, type Matrix, PLAIN, type Tint } from "./batch";
 import type { History } from "./history";
+import { drawModel } from "./model";
 import { type Moment, SUB_MS, TILE } from "./playback";
 import { type Camera, MAP, scaleOf, toScreen } from "./projection";
-import { drawSprite, type Playing } from "./sprite";
+import { compose, drawSprite, type Playing } from "./sprite";
 
 /** The art's units per half tile across. */
 const ART_TILE = 32;
@@ -12,6 +13,10 @@ const LIGHTNING = 26_000_000;
 const RAGE = 26_000_002;
 const DRAGON = 4_000_008;
 const BLAST_MS = 900;
+/** The art's units per unit of a hero's model, matched by eye: the files don't say. */
+const HERO = 4.6;
+/** Where the ground's sprite holds the scenery, from the middle of the map. */
+const SCENERY: Matrix = [1, 0, 0, 1, -1890.45, -1154.25];
 const GHOST: Tint = [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 1];
 
 type Draw = { depth: number; draw: () => void };
@@ -57,6 +62,7 @@ export function drawStage(batch: Batch, c: Camera, scene: Scene, moment: Moment)
   const walls = new Set(layout.buildings.filter((b) => b.class === "Wall" && standing(b)).map((b) => b.x * MAP + b.y));
   const queue: Draw[] = [];
 
+  drawSprite(batch, art, art.cast.scenery, { type: "loop", ms }, compose(at(MAP / 2, MAP / 2), SCENERY));
   drawSprite(batch, art, art.cast.ground, { type: "loop", ms }, at(MAP / 2, MAP / 2));
   for (const b of layout.buildings) {
     if (standing(b) && !hidden.has(b.id)) drawSprite(batch, art, look(b)?.base, { type: "loop", ms }, at(b.x, b.y));
@@ -86,7 +92,8 @@ export function drawStage(batch: Batch, c: Camera, scene: Scene, moment: Moment)
   function unit(u: Frame["units"][number], action?: Action, time = ms) {
     const [id, data, x, y, , , , level, target] = u;
     const actions = art.cast.units[`${data}/${level}`];
-    if (!actions) return;
+    const model = art.models[art.cast.heroes[data] ?? ""];
+    if (!actions && !model) return;
     const to = next.units.find((n) => n[0] === id);
     const from = frame.units.find((n) => n[0] === id);
     let [dx, dy] = to && from ? [to[2] - from[2], to[3] - from[3]] : [0, 0];
@@ -94,8 +101,24 @@ export function drawStage(batch: Batch, c: Camera, scene: Scene, moment: Moment)
     const foe = middle.get(target) ?? frame.units.filter((n) => n[0] === target).map((n) => [n[2] / TILE, n[3] / TILE] as const)[0];
     if (!moving) [dx, dy] = foe ? [foe[0] - x / TILE, foe[1] - y / TILE] : [1, 0];
     const doing = action ?? (moving ? "walk" : foe ? "attack" : "idle");
-    act(actions, doing, dx, dy, time + (id % 37) * 47, x / TILE, y / TILE);
+    if (model) {
+      if (doing === "die") return;
+      const [px, py] = toScreen(c, x / TILE, y / TILE);
+      shadow(px, py, size * 26);
+      drawModel(batch, model, doing, time, Math.atan2(dx - dy, dx + dy), px, py, size * HERO);
+      return;
+    }
+    if (actions) act(actions, doing, dx, dy, time + (id % 37) * 47, x / TILE, y / TILE);
     if (doing === "attack" && data === DRAGON && foe) breath(x / TILE, y / TILE, foe[0], foe[1]);
+  }
+
+  function shadow(px: number, py: number, radius: number) {
+    const [page, u, v] = art.white;
+    const points = Array.from({ length: 24 }, (_, i) => {
+      const turn = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
+      return [Math.cos(turn) * radius, Math.sin(turn) * radius * 0.6, u, v];
+    }).flat();
+    batch.strip(page, points, [1, 0, 0, 1, px, py], [0, 0, 0, 0.3, 0, 0, 0, 1]);
   }
 
   function breath(x: number, y: number, tx: number, ty: number) {

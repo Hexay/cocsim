@@ -11,8 +11,7 @@ WALL_JOINS = ("", "_1", "_2", "_3")     # joined to nothing, the wall at x - 1, 
 TURNS = 360                             # a clip with a frame per degree is a turret
 EFFECTS = {
     "blast": "small_explosion_01", "smoke": "smoke02", "fire": "dragon_fire",
-    "bolt1": "lightning_beam_1",
-    "bolt2": "lightning_beam_2", "bolt3": "lightning_beam_3",
+    "bolt1": "lightning_beam_1", "bolt2": "lightning_beam_2", "bolt3": "lightning_beam_3",
     "rageRing": "rage_rangeRing1", "rageSmoke": "rage_purpleSmoke", "rageDrop": "rage_bottleDrop",
     "boltDrop": "lightning2_bottleDrop",
 }
@@ -57,14 +56,14 @@ def _shots(rows, use):
     return out
 
 
-def _icon(table, name, use):
+def _icon(table, name, ability, use):
     row = content.table(table)[name][0]
-    return use(row["IconSWF"] or UI, row["IconExportName"])
+    return use(row["IconSWF"] or UI, row["AbilityIcon" if ability else "IconExportName"])
 
 
 def gather(bases, animations, use):
     """The cast: buildings by "name/level" ("+" for the other mode), traps by "name/level", units by "id/level index",
-    shots by id, effects and icons by name, and the ground."""
+    shots by id, effects and icons by name, the ground and what lies around it."""
     standing = {(b["name"], b["level"], bool(b.get("alt_mode"))) for base in bases for b in base["buildings"]}
     traps = {(t["name"], t["level"]) for base in bases for t in base["traps"]}
     buildings = {"%s/%d%s" % (n, lv, "+" * alt): _building(n, lv, alt, animations, use) for n, lv, alt in standing}
@@ -79,15 +78,12 @@ def gather(bases, animations, use):
 
     shooters = [content.table("buildings")[n][lv - 1] for n, lv, _ in standing] + trap_rows
     shooters += [r for name in dict.fromkeys(names) for r in content.table("characters")[name]]
-    icons = {}
-    for kind in KINDS:
-        for table in ("characters", "spells", "heroes"):
-            if kind[0] in content.table(table):
-                icons[kind[0]] = _icon(table, kind[0], use)
+    icons = {label: _icon(table, name, method == "ability", use) for label, method, table, name, _ in KINDS if table}
     return {
         "buildings": buildings,
         "traps": {"%s/%d" % (n, lv): use(r["SWF"], r["ExportName"]) for (n, lv), r in zip(traps, trap_rows)},
         "units": units, "shots": _shots(shooters, use), "icons": icons,
         "effects": {k: use(BUILDINGS, v) for k, v in EFFECTS.items()},
         "ground": use("sc/background_gamearea.sc", "Player_village_bg"),
+        "scenery": use("sc/background_player.sc", "Player_Background"),
     }

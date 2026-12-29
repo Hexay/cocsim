@@ -15,6 +15,15 @@ const Pack = z.object({
   clips: z.record(z.object({ rate: z.number(), children: z.array(sprite), blends: z.array(id), frames: z.array(z.array(id)) })),
   matrices: z.array(z.array(z.number())),
   colors: z.array(z.array(z.number())),
+  models: z.record(z.object({
+    page: id,
+    /** per vertex: x, y, z; u, v; four bones; four weights */
+    points: z.array(z.number()), uvs: z.array(z.number()), joints: z.array(id), weights: z.array(z.number()),
+    /** three vertices per triangle */
+    corners: z.array(id),
+    /** per frame, a 3 x 4 matrix per bone, row by row */
+    motions: z.record(z.object({ rate: z.number(), start: id, frames: z.array(z.array(z.number())) })),
+  })),
   cast: z.object({
     buildings: z.record(z.object({
       sprites: z.array(sprite), base: sprite, ruin: sprite, turret: z.boolean(),
@@ -22,10 +31,15 @@ const Pack = z.object({
     })),
     traps: z.record(sprite),
     units: z.record(Actions),
+    /** id -> model */
+    heroes: z.record(z.string()),
+    /** event -> file */
+    sounds: z.record(z.string()),
     shots: z.record(z.object({ sprite: id, up: z.number(), turns: z.boolean() })),
     icons: z.record(sprite),
     effects: z.record(sprite),
     ground: sprite,
+    scenery: sprite,
   }),
 });
 

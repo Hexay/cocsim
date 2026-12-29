@@ -20,7 +20,9 @@ interface FieldProps {
 }
 
 const DRAG = 5;
-const BEYOND = [0.17, 0.27, 0.13] as const;
+/** Fills the window with the scenery, whose edges the game never shows. */
+const CLOSE = 1.12;
+const BEYOND = [0.05, 0.08, 0.04] as const;
 
 /** Two canvases: the scene, and over it what explains the scene. */
 export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, onTap }: FieldProps) {
@@ -31,8 +33,8 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
-    camera.current = { ...camera.current, view, zoom: 1, panX: 0, panY: 0 };
-  }, [view]);
+    camera.current = { ...camera.current, view, zoom: art && view === "isometric" ? CLOSE : 1, panX: 0, panY: 0 };
+  }, [view, art]);
 
   useEffect(() => {
     const [scene, notes] = [under.current!, over.current!];

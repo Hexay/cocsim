@@ -104,6 +104,7 @@ cargo test --profile fast
 | `python/cocsim/tables/` | builds the simulator's tables from the game's |
 | `python/cocsim/replay/` | reads replay documents and scenarios |
 | `python/cocsim/rl/` | the attack environment, training and evaluation |
+| `python/cocsim/art/` | the viewer's optional download of the game's art |
 | `python/cocsim/viewer/`, `viewer/` | the viewer's server and its browser client |
 
 The most useful bug report is a replay document that cocsim plays differently from the game. Please never commit game
@@ -112,4 +113,5 @@ files.
 ## Legal
 
 cocsim is an independent project, not affiliated with or endorsed by Supercell. Clash of Clans and its assets belong to
-Supercell; the downloaded files are for your own use. cocsim is licensed under the [Apache License 2.0](LICENSE).
+Supercell; the downloaded files are for your own use, and none are part of this repository. This material is unofficial and is
+not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy. cocsim is licensed under the [Apache License 2.0](LICENSE).

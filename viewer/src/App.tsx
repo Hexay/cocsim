@@ -10,6 +10,7 @@ import { drawIcons } from "./sprite";
 import { MINDS, StartForm } from "./StartForm";
 import { Timeline } from "./Timeline";
 import { useGame } from "./useGame";
+import { useSounds } from "./useSounds";
 
 const FIRST_TROOP = 1;
 
@@ -22,6 +23,7 @@ export function App() {
   const [watched, setWatched] = useState<number | "chosen">("chosen");
   const [troop, setTroop] = useState(FIRST_TROOP);
   const [art, setArt] = useState<Art>();
+  const [sound, setSound] = useState(true);
   const icons = useMemo(() => (art ? drawIcons(art, 112) : {}), [art]);
   const game = useGame();
   const { start } = game;
@@ -39,6 +41,7 @@ export function App() {
   }, []);
 
   const battle = game.state.type === "playing" ? game.state.battle : null;
+  useSounds(battle, game.sub, art, sound);
   const moment = battle && momentAt(battle.frames, battle.decisions, game.shownSub);
   const person = battle?.mind === "person";
   return (
@@ -75,6 +78,7 @@ export function App() {
           <label><input type="checkbox" checked={view === "top"} onChange={(e) => setView(e.target.checked ? "top" : "isometric")} /> From above</label>
           <label><input type="checkbox" checked={ranges} onChange={(e) => setRanges(e.target.checked)} /> Anti-air ranges</label>
           <label><input type="checkbox" checked={hiddenThings} onChange={(e) => setHiddenThings(e.target.checked)} /> Hidden traps and Teslas</label>
+          {art && <label><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> Sound</label>}
         </fieldset>
         {battle && moment && !person && (
           <section>

@@ -87,8 +87,10 @@ def animations(library: Library) -> dict[str, dict[str, dict]]:
 
 
 def main():
+    from cocsim.art import heroes, sounds
     from cocsim.art.cast import gather
     from cocsim.art.pack import Pack
+    from cocsim.rl.army import ARMY
     from cocsim.rl.bases import load
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.parse_args()
@@ -96,7 +98,10 @@ def main():
     library = Library(version)
     pack = Pack(library)
     with content.using(version):
-        cast = gather([b["base"] for split in ("train", "test") for b in load(split)], animations(library), pack.use)
+        moves = animations(library)
+        cast = gather([b["base"] for split in ("train", "test") for b in load(split)], moves, pack.use)
+        cast["heroes"] = heroes.gather([h["hero"] for h in ARMY["heroes"]], library, moves, pack)
+        cast["sounds"] = sounds.gather(library, folder(version) / "sounds")
     pack.save(folder(version), cast)
     print("art saved to %s; it belongs to Supercell, so keep it to yourself" % folder(version))
 

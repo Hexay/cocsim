@@ -110,6 +110,20 @@ export class Batch {
     this.vertexCount += count;
   }
 
+  /** `places`: x, y, u, v per vertex, already on screen. `corners`: three vertices per triangle, back to front. */
+  triangles(page: number, places: Float32Array, corners: readonly number[], tint: Tint) {
+    const count = places.length / 4;
+    if (page !== this.page || this.vertexCount + count > VERTICES) this.flush();
+    this.page = page;
+    const first = this.vertexCount;
+    for (let v = 0; v < count; v++) {
+      this.vertices.set(places.subarray(4 * v, 4 * v + 4), (first + v) * FLOATS);
+      this.vertices.set(tint, (first + v) * FLOATS + 4);
+    }
+    for (const corner of corners) this.corners[this.cornerCount++] = first + corner;
+    this.vertexCount += count;
+  }
+
   flush() {
     if (this.cornerCount) {
       const gl = this.gl;
