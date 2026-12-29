@@ -35,7 +35,8 @@ interface FieldProps {
   overlay?: (g: CanvasRenderingContext2D, c: Camera) => void;
 }
 
-const DRAG = 5;
+/** Pixels a click may slide before it moves the map instead: a quick hand slides a few. */
+const DRAG = 16;
 /** Pixels the map starts higher than the middle, for the controls below it. */
 const RAISED = 50;
 const [FARTHEST, CLOSEST] = [0.7, 6];
@@ -129,9 +130,9 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
     return () => el.removeEventListener("wheel", zoom);
   }, []);
 
-  const tileAt = (e: PointerEvent<HTMLCanvasElement>) => {
+  const tileAt = (e: PointerEvent<HTMLCanvasElement>, { x, y } = { x: e.clientX, y: e.clientY }) => {
     const box = e.currentTarget.getBoundingClientRect();
-    return toMap(camera.current, e.clientX - box.left, e.clientY - box.top);
+    return toMap(camera.current, x - box.left, y - box.top);
   };
   return (
     <>
@@ -148,9 +149,11 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
           const from = drag.current;
           if (!from) return onHover?.(...tileAt(e));
           if (from.held) return grip?.move(...tileAt(e));
-          if ((!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG)) return;
-          camera.current.panX += e.clientX - from.x;
-          camera.current.panY += e.clientY - from.y;
+          if (!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG) return;
+          if (from.moved) {
+            camera.current.panX += e.clientX - from.x;
+            camera.current.panY += e.clientY - from.y;
+          }
           drag.current = { x: e.clientX, y: e.clientY, moved: true, held: false };
         }}
         onPointerUp={(e) => {
@@ -158,7 +161,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
           drag.current = null;
           if (from?.held) return grip?.drop();
           if (!from || from.moved) return;
-          const [x, y] = tileAt(e);
+          const [x, y] = tileAt(e, from);
           onTap(x * TILE, y * TILE);
         }}
       />

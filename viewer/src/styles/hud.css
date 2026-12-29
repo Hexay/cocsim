@@ -16,15 +16,14 @@
 .score .percent { font-size: 26px; }
 
 .hud { position: absolute; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; pointer-events: none; }
-.hud > * { pointer-events: auto; }
+.hud :is(button, input, select, a, .track, .popover, .side, .palette, .window) { pointer-events: auto; }
 .top { grid-area: 1 / 2; display: flex; gap: 8px; align-items: flex-start; padding: 12px; }
 .plate { grid-area: 1 / 1; justify-self: start; display: grid; gap: 6px; padding: 12px; }
 .plate input { width: 190px; }
 .plate > p { justify-self: start; padding: 4px 12px; border-radius: 8px; background: var(--paper); }
 .side { grid-area: 2 / 1 / 3 / 3; justify-self: end; align-self: start; width: 290px; max-height: 100%; margin: 0 12px; padding: 14px; display: grid; gap: 10px; overflow-y: auto; }
 
-.dock { position: relative; grid-area: 3 / 1 / 4 / 3; display: grid; gap: 8px; justify-items: center; padding: 26px 14px 12px; background: linear-gradient(#0000, var(--shade) 60%); pointer-events: none; }
-.dock > * { pointer-events: auto; }
+.dock { position: relative; grid-area: 3 / 1 / 4 / 3; display: grid; gap: 8px; justify-items: center; padding: 26px 14px 12px; background: linear-gradient(#0000, var(--shade) 60%); }
 .toast, .hint { color: #fff; font: 400 19px var(--loud); text-align: center; text-shadow: var(--outline); }
 .toast { color: #ffd0c9; }
 .hint { font-size: 16px; }
