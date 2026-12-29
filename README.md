@@ -49,6 +49,10 @@ A battle is a [scenario](docs/scenarios.md) or one of the game's own replay docu
 into a scenario you can edit. `run` releases the GIL, so one `Simulator` can play battles on many threads.
 `run(battle, trace=True)` also returns every unit and building over time in `result.raw["trace"]`.
 
+- [Play a battle step by step](docs/stepping.md): `sim.reset(battle)`, then deploy, step, observe and fork.
+- [Watch, fork and take over battles](docs/viewer.md) in the browser.
+- [Train a policy to attack](docs/rl.md) with reinforcement learning.
+
 ## Accuracy
 
 The goal is the same battle as the game, step for step. All 92 war battles recorded in the game so far, on Town Halls 5
@@ -88,7 +92,7 @@ Loading the tables takes 0.8 s, once per `Simulator`. Measure your own machine o
 ## Development
 
 ```sh
-pip install maturin pytest
+pip install maturin pytest gymnasium numpy
 maturin develop --profile fast
 pytest
 cargo test --profile fast
@@ -99,6 +103,8 @@ cargo test --profile fast
 | `src/` | the simulator; `api.rs` is its entry point |
 | `python/cocsim/tables/` | builds the simulator's tables from the game's |
 | `python/cocsim/replay/` | reads replay documents and scenarios |
+| `python/cocsim/rl/` | the attack environment, training and evaluation |
+| `python/cocsim/viewer/`, `viewer/` | the viewer's server and its browser client |
 
 The most useful bug report is a replay document that cocsim plays differently from the game. Please never commit game
 files.
