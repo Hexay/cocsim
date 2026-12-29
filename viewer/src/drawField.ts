@@ -75,7 +75,7 @@ function healthBar(g: CanvasRenderingContext2D, x: number, y: number, width: num
 }
 
 export function drawGround(g: CanvasRenderingContext2D, c: Camera) {
-  g.fillStyle = "#3f5a34";
+  g.fillStyle = "#1d2126";
   g.fillRect(0, 0, c.width, c.height);
   for (let x = 0; x < MAP; x += 2) {
     for (let y = 0; y < MAP; y += 2) {

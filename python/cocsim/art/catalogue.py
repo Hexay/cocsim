@@ -19,7 +19,9 @@ ACTIONS = ("walk", "idle", "attack", "die")
 DIRECTIONS = 3                          # a sprite is drawn in, if its animation doesn't say; siege machines have 9
 DETAIL = ".loda1.glb"                   # the middle of the game's three versions of a model
 UNITS = ("characters", "heroes", "pets")
-SLEEPERS = {"Clan Castle", "Builders Hut"}     # after their first frame they snore, which they don't in battle
+# at their first frame they rest; the others are for snoring, training, research or an open door, never in battle
+RESTING = {"Barracks", "Builders Hut", "Clan Castle", "Guardian Building", "Hero Hall",
+           "Laboratory", "Pet House", "Squad Barracks"}
 OTHER_BASE = "BB "                      # the Builder Base's
 
 
@@ -68,7 +70,7 @@ def _building(name, level, other, animations, part):
     if not export:
         return None
     sprites = [part.use(file, export + j) for j in (WALL_JOINS if name == "Wall" else ("",))]
-    if name in SLEEPERS and sprites[0] in part.clips:
+    if name in RESTING and sprites[0] in part.clips:
         part.clips[sprites[0]]["states"] = {"asleep": [0, 1]}
     out = _standing(sprites, part.use(file, row["ExportNameBase"]), row, part)
     guard = _clips(animations.get(row["DefenderCharacter"]), part)

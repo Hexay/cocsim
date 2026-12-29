@@ -2,10 +2,11 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import type { Placeable } from "./api";
 import type { Shows } from "./Arena";
 import { circle, drawPatch, sector } from "./drawField";
-import { Field, type Grip } from "./Field";
+import { Field } from "./Field";
 import { type Camera, toScreen } from "./projection";
 import type { VillageState } from "./useVillage";
 import { type Village, asBattle, clashes, countOf, keyOf, pieceAt } from "./village";
+import type { Grip } from "./useMapPointer";
 
 interface VillageMapProps {
   state: VillageState;

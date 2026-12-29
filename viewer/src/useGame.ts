@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
+import { type Arriving, stillArriving } from "./arriving";
 import { SUB_MS } from "./playback";
 
-/** Sub-steps the battle plays ahead of what is shown: little for a person, whose taps join at its latest moment. A person's
- * grow with the speed, as an answer takes as long at any. */
-const AHEAD = { person: 12, attacker: 900 };
+const FRAME_SUBS = 8;
+/** Sub-steps the battle plays ahead of what is shown: little for a person, whose taps join at its latest moment. */
+const ATTACKER_AHEAD = 900;
+/** The time between two frames, and what passes at `pace` while the server answers. */
+const personAhead = (pace: number) => FRAME_SUBS + 4 * Math.max(pace, 1);
 /** An attacker's battle arrives in parts of this many sub-steps, so that the first moments show at once. */
 const PART = 300;
 const PANELS_MS = 100;
@@ -39,6 +42,8 @@ export function useGame() {
   const [shownSub, setShownSub] = useState(0);
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(false);
+  const [arriving, setArriving] = useState<readonly Arriving[]>([]);
+  const placed = useRef(0);
   /** The moment on screen, read by the canvas on every animation frame, and the same moment of the rival. */
   const sub = useRef(0);
   const rivalSub = useRef(0);
@@ -52,6 +57,7 @@ export function useGame() {
   const show = useCallback((next: Battle) => {
     battle.current = next;
     setNotice("");
+    setArriving([]);
     setState({ type: "playing", battle: next, rival: rival.current });
   }, []);
 
@@ -117,7 +123,7 @@ export function useGame() {
   }, [show]);
 
   const load = useCallback(async (now: Battle, at: number, all: boolean, pace: number) => {
-    const ahead = all ? Infinity : now.mind === "person" ? AHEAD.person * Math.max(pace, 1) : AHEAD.attacker;
+    const ahead = all ? Infinity : now.mind === "person" ? personAhead(pace) : ATTACKER_AHEAD;
     const last = lastSub(now);
     if (asking.current.has(now.id) || now.over || last >= at + ahead) return;
     asking.current.add(now.id);
@@ -167,11 +173,16 @@ export function useGame() {
   const tap = useCallback(async (kind: number, x: number, y: number) => {
     const now = battle.current;
     if (!now || now.over) return;
+    const key = ++placed.current;
+    const settle = (at: number | null) => setArriving((all) => all.flatMap((a) => (a.key !== key ? [a] : at === null ? [] : [{ ...a, sub: at }])));
+    if (now.layout.kinds[kind]?.method !== "ability") setArriving((all) => [...stillArriving(all, sub.current - FRAME_SUBS), { key, kind, x, y, sub: null }]);
     try {
-      const { refused, taps } = await api.tap(now.id, kind, Math.round(x), Math.round(y));
+      const { refused, taps } = await api.tap(now.id, kind, x, y);
       now.taps = taps;
+      settle(refused ? null : (taps[taps.length - 1]?.sub ?? null));
       setNotice(refused ? why(refused) : "");
     } catch (e) {
+      settle(null);
       setNotice(message(e));
     }
   }, []);
@@ -180,7 +191,7 @@ export function useGame() {
   const refuse = useCallback((reason: string) => setNotice(why(reason)), []);
 
   return {
-    refuse, state, sub, rivalSub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, play, takeOver, tap, notice,
+    refuse, state, sub, rivalSub, shownSub, playing, setPlaying, speed, setSpeed, seek, start, watch, play, takeOver, tap, arriving, notice,
     editing, setEditing, edit, undo, redo, compare,
     canUndo: steps.current.past.length > 0, canRedo: steps.current.future.length > 0,
   };
@@ -189,7 +200,7 @@ export function useGame() {
 const REFUSALS: Record<string, string> = {
   tile: "Too close to a building, or off the map. Pick open grass.",
   start: "The battle can't begin yet at that moment.",
-  army: "None of those left.",
+  army: "None of those left. Pick another card.",
   ability: "That hero can't use an ability right now.",
   carried: "Those come out of the siege machine.",
   over: "The battle has ended.",

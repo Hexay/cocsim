@@ -2,12 +2,14 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Menu, Tap } from "./api";
 import { Arena, type Shows } from "./Arena";
 import { ArmyBar } from "./ArmyBar";
+import { type Arriving, stillArriving } from "./arriving";
 import { BattleActions } from "./BattleActions";
 import { EditPanel } from "./EditPanel";
+import { Loading } from "./Loading";
 import { MindPanel } from "./MindPanel";
 import { mindName } from "./minds";
 import { TILE, momentAt } from "./playback";
-import { isOpen, redGround } from "./redGround";
+import { onMap, openSpot, redGround } from "./redGround";
 import { Timeline } from "./Timeline";
 import { useClip } from "./useClip";
 import { type Battle, RECORDED, firstSub, reach, type useGame } from "./useGame";
@@ -21,6 +23,7 @@ interface BattlePageProps {
 }
 
 const FIRST_TROOP = 1;
+const AIMED = 0;
 
 const caption = (b: Battle, sub: number) => {
   const frame = momentAt(b.frames, b.decisions, sub)?.frame;
@@ -31,6 +34,8 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
   const [watched, setWatched] = useState<number | "chosen">("chosen");
   const [troop, setTroop] = useState(FIRST_TROOP);
   const [chosen, setChosen] = useState<number | null>(null);
+  /** where the button is down for a troop */
+  const [aimed, setAimed] = useState<Arriving | null>(null);
   const [refusedAt, setRefusedAt] = useState(-Infinity);
   const stage = useRef<HTMLElement>(null);
   const { editing, state } = game;
@@ -54,12 +59,25 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
   const placing = (person || editing) && (method === "deploy" || method === "hero") && moment?.frame.over === null;
   const closed = battle?.layout.closed;
   const ground = useMemo(() => redGround(closed ?? []), [closed]);
+  const coming = moment ? stillArriving(game.arriving, moment.frame.sub) : [];
+  const left = moment?.frame.left.map((n, kind) => Math.max(n - coming.filter((a) => a.kind === kind).length, 0)) ?? [];
+  const spotOf = (x: number, y: number) => {
+    const spot = placing && closed ? openSpot(closed, x, y) : onMap(x, y);
+    return spot && ([Math.round(spot[0] * TILE), Math.round(spot[1] * TILE)] as [number, number]);
+  };
+  const press = (x: number, y: number) => {
+    const spot = spotOf(x, y);
+    if (spot && left[troop]) setAimed({ key: AIMED, kind: troop, x: spot[0], y: spot[1], sub: null });
+  };
   const tap = (x: number, y: number) => {
-    if (placing && closed && !isOpen(closed, x / TILE, y / TILE)) {
-      setRefusedAt(performance.now());
+    setAimed(null);
+    const spot = spotOf(x, y);
+    if (!spot) {
+      if (placing) setRefusedAt(performance.now());
       game.refuse("tile");
-    } else if (editing) add(troop, [Math.round(x), Math.round(y)]);
-    else if (person) void game.tap(troop, x, y);
+    } else if (editing) add(troop, spot);
+    else if (!left[troop]) game.refuse("army");
+    else void game.tap(troop, ...spot);
   };
   return (
     <>
@@ -70,12 +88,14 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
         {battle && (
           <Arena
             battle={battle} sub={game.sub} shownSub={game.shownSub} shows={shows} title={beside ? "Now" : undefined}
-            thought={thinking ? watched : undefined} onTap={tap} red={placing ? { ground, refusedAt } : null}
+            thought={thinking ? watched : undefined} arriving={aimed ? [...game.arriving, aimed] : game.arriving}
+            onTap={person || editing ? tap : () => undefined} onPress={person && !editing ? press : undefined} onLift={() => setAimed(null)}
+            repeats={person && !editing && method === "deploy" && (left[troop] ?? 0) > 0} red={placing ? { ground, refusedAt } : null}
             taps={editing ? { chosen, onChoose: setChosen, onChange: change } : undefined}
           />
         )}
         {state.type === "idle" && <p className="cover">Press Attack to pick a village and an army.</p>}
-        {state.type === "loading" && <p className="cover">Building the village…</p>}
+        {state.type === "loading" && <Loading text="Building the village" />}
         {state.type === "failed" && <p className="cover" role="alert">{state.error}</p>}
       </section>
       <div className="hud">
@@ -94,7 +114,7 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
           <div className={live ? "dock player" : "dock player whole"}>
             {(live || editing) && game.notice && <p className="toast" role="status">{game.notice}</p>}
             <ArmyBar
-              layout={battle.layout} frame={moment.frame} chosen={person || editing ? troop : null} anyAbility={editing}
+              layout={battle.layout} frame={{ ...moment.frame, left }} chosen={person || editing ? troop : null} anyAbility={editing}
               onChoose={setTroop} onAbility={(kind) => { if (editing) add(kind, null); else void game.tap(kind, 0, 0); }}
             />
             {!live && !editing && <BattleActions menu={menu} battle={battle} game={game} clip={clip} beside={beside !== null} />}

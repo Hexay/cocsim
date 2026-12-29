@@ -40,6 +40,26 @@ export function redGround(closed: readonly number[]): RedGround {
 export const isOpen = (closed: readonly number[], x: number, y: number) =>
   x >= 0 && y >= 0 && x < MAP && y < MAP && !closed.includes(Math.floor(x) * MAP + Math.floor(y));
 
+/** The grass goes on this many tiles beyond the map, and a tap may miss open ground by `SLACK`. */
+const [BEYOND, SLACK, INSIDE] = [3, 0.5, 0.01];
+const ontoMap = (v: number) => Math.min(Math.max(v, INSIDE), MAP - INSIDE);
+
+/** The place on the map a tap at (x, y) in tiles means, if any. */
+export function onMap(x: number, y: number): [number, number] | undefined {
+  const spot: [number, number] = [ontoMap(x), ontoMap(y)];
+  return Math.max(Math.abs(spot[0] - x), Math.abs(spot[1] - y)) <= BEYOND ? spot : undefined;
+}
+
+/** The open place a tap at (x, y) in tiles means, if any. */
+export function openSpot(closed: readonly number[], x: number, y: number): [number, number] | undefined {
+  const spot = onMap(x, y);
+  if (!spot || isOpen(closed, ...spot)) return spot;
+  const beside = (v: number) => [v, Math.floor(v) - INSIDE, Math.floor(v) + 1 + INSIDE];
+  const far = ([a, b]: [number, number]) => Math.hypot(a - spot[0], b - spot[1]);
+  return beside(spot[0]).flatMap((a) => beside(spot[1]).map((b): [number, number] => [a, b]))
+    .filter((p) => far(p) <= SLACK && isOpen(closed, ...p)).sort((p, q) => far(p) - far(q))[0];
+}
+
 /** How strongly the ground is shown, from 0 to 1, so many milliseconds after a troop was refused. */
 export const strengthOf = (since: number) => Math.min(Math.max(1 - (since - SHOWN_MS) / FADE_MS, 0), 1);
 

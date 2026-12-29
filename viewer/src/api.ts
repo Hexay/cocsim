@@ -99,7 +99,7 @@ const GuardsOffer = z.object({ units: z.array(z.object({ name: z.string(), level
 
 const Kind = z.object({
   label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability", "carried"]), table: z.string(), name: z.string(),
-  id: int, castle: z.boolean(),
+  id: int, level: int, castle: z.boolean(),
 });
 
 const Layout = z.object({

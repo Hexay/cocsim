@@ -15,6 +15,9 @@ export class Art {
   private readonly names: ReadonlySet<string>;
   private readonly parts = new Map<string, Part<keyof Entries> | undefined>();
 
+  /** the names of those on their way */
+  private readonly coming = new Set<string>();
+
   constructor(readonly index: Index) {
     this.names = new Set(index.parts);
   }
@@ -26,9 +29,18 @@ export class Art {
   part<K extends keyof Entries>(kind: K, name: string): Part<K> | undefined {
     if (!this.parts.has(name) && this.names.has(name)) {
       this.parts.set(name, undefined);
-      this.load(kind, name).catch((e: unknown) => console.error(`Can't show ${name}:`, e));
+      this.coming.add(name);
+      this.load(kind, name).catch((e: unknown) => console.error(`Can't show ${name}:`, e)).finally(() => this.coming.delete(name));
     }
     return this.parts.get(name) as Part<K> | undefined;
+  }
+
+  /** Whether a village can be drawn whole. Fetches what is missing. */
+  hasVillage(buildings: readonly { look: string; other: boolean }[]): boolean {
+    this.part("backdrop", "scenery");
+    this.part("backdrop", "ground");
+    for (const { look, other } of buildings) this.building(look, other);
+    return !["scenery", "ground", ...buildings.map((b) => this.buildingName(b.look, b.other))].some((name) => this.coming.has(name));
   }
 
   /** The name of a unit's part at a level index. */
@@ -43,8 +55,12 @@ export class Art {
   }
 
   building(look: string, other: boolean): Part<"building"> | undefined {
+    return this.part("building", this.buildingName(look, other));
+  }
+
+  private buildingName(look: string, other: boolean): string {
     const plain = `buildings/${look}`;
-    return this.part("building", other && this.names.has(`${plain}+`) ? `${plain}+` : plain);
+    return other && this.names.has(`${plain}+`) ? `${plain}+` : plain;
   }
 
   async load<K extends keyof Entries>(kind: K, name: string): Promise<Part<K>> {

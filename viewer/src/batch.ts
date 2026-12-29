@@ -50,6 +50,7 @@ export class Batch {
   private copied = 0;
   /** images that can be drawn: a page's smaller versions are made once all are copied */
   private shown = 0;
+  private first: WebGLSync | null = null;
   private readonly size: WebGLUniformLocation | null;
   private readonly vertices = new Float32Array(VERTICES * FLOATS);
   private readonly corners = new Uint16Array(VERTICES * 3);
@@ -130,6 +131,13 @@ export class Batch {
     gl.clearColor(...background, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(this.size, width, height);
+  }
+
+  /** Whether what was drawn before this was first asked is on screen: copying a village's images takes the graphics card a while. */
+  appeared(): boolean {
+    const gl = this.gl;
+    this.first ??= gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    return !this.first || gl.getSyncParameter(this.first, gl.SYNC_STATUS) === gl.SIGNALED;
   }
 
   /** A plain four-sided patch: corners on screen, the last two as in a strip. */

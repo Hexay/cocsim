@@ -133,7 +133,7 @@ class Game:
         attack = self.attack
         return {"name": self.name, **layout(attack.base),
                 "kinds": [{"label": k.label, "method": k.method or "wait", "table": k.table, "name": k.name, "id": k.id,
-                           "castle": k.castle} for k in attack.kinds],
+                           "level": k.level, "castle": k.castle} for k in attack.kinds],
                 "ring": [[x * TILE, y * TILE] for x, y in filter(None, attack.ring)]}
 
     def replay(self):

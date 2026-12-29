@@ -19,6 +19,7 @@ class Kind(NamedTuple):
     name: str
     id: int
     count: int
+    level: int = 1
     castle: bool = False
 
 
@@ -92,14 +93,17 @@ def _is_siege(unit) -> bool:
 def kinds(brought: dict) -> list[Kind]:
     """The cards of a scenario army, waiting first and the heroes' abilities last. The Clan Castle's troops are "carried" by
     a siege machine, not placed."""
-    def card(method, table, name, count, **more):
+    levels = {**(brought.get("troop_levels") or {}), **{h["hero"]: h.get("level") for h in brought.get("heroes") or []}}
+
+    def card(method, table, name, count, level=None, **more):
         id = name if isinstance(name, int) else content.ids(table)[name]
-        return Kind(str(name), method, table, str(name), id, count, **more)
+        return Kind(str(name), method, table, str(name), id, count, level or levels.get(name) or 1, **more)
     castle = (brought.get("clan_castle") or {}).get("units") or []
     heroes = [h["hero"] for h in brought.get("heroes") or []]
-    return [WAIT, *(card("deploy", "characters", u["unit"], u["count"]) for u in brought.get("units") or []),
-            *(card("deploy", "characters", u["unit"], u["count"]) for u in brought.get("sieges") or []),
-            *(card("deploy" if _is_siege(u["unit"]) else "carried", "characters", u["unit"], u["count"], castle=True)
+    return [WAIT, *(card("deploy", "characters", u["unit"], u["count"], u.get("level")) for u in brought.get("units") or []),
+            *(card("deploy", "characters", u["unit"], u["count"], u.get("level")) for u in brought.get("sieges") or []),
+            *(card("deploy" if _is_siege(u["unit"]) else "carried", "characters", u["unit"], u["count"], u.get("level"),
+                   castle=True)
               for u in castle if "unit" in u),
             *(card("hero", "heroes", h, 1) for h in heroes),
             *(card("spell", "spells", s["spell"], s["count"]) for s in brought.get("spells") or []),

@@ -23,7 +23,7 @@ you are doing; the eye at the top right sets what is shown and heard, and has a 
 - **Compare** two battles side by side on one clock: the attack before and after a change, or any two.
 - **Share**: record a clip of what is on screen as a video file, with the battle's sounds, or save the battle as a replay
   document, which `cocsim run` plays the same.
-- **Attack it yourself**. Tapping where no troop can be put shows that ground in red for a few seconds. An attack places one siege
+- **Attack it yourself**. Click to place one, hold the button to go on placing. Tapping where no troop can be put shows that ground in red for a few seconds. An attack places one siege
   machine, however many it brings.
 - **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
 - **See what a policy weighs**: the odds of each kind of action, where it would put it, and the result it expects. Policies are
