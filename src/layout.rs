@@ -37,6 +37,8 @@ layout! {
     Object [0x128] {
         hitpoint_ptr: u64 @ 0x48,
         parts: u8 @ 0x34,
+        more_parts: u8 @ 0x36,
+        ability_ptr: u64 @ 0xd0,
         invisible: i32 @ 0x110,
         stun: i32 @ 0x118,
         timer: i32 @ 0x120,
@@ -45,18 +47,38 @@ layout! {
         wall_timer: i32 @ 0x160,
         hidden: u8 @ 0x167,
     }
+    Combat [0x47c] {
+        owner: u64 @ 0x8,
+        active: u8 @ 0x27e,
+        group_heading: u8 @ 0x2a2,
+        groups: u8 @ 0x2a4,
+        activation_delay: i32 @ 0x478,
+    }
     Hitpoint [0x24] {
+        team: i32 @ 0x14,
         hp: i32 @ 0x20,
     }
 }
 
 const HITPOINT: u8 = 4;
+const ABILITIES: u8 = 8;
+
+/// The component `p` points at, 0 when its bit is not set; None: a pointer that needs the full read.
+#[inline(always)]
+fn component(p: u64, set: bool) -> Option<Ptr> {
+    (p >> 48 & 0xff != 0xff).then_some(if set { p & ADDR_MASK } else { 0 })
+}
 
 impl Object<'_> {
     /// The hitpoint component, 0 without one; None: a pointer that needs the full read.
     #[inline(always)]
     pub fn hitpoint(&self) -> Option<Ptr> {
-        let p = self.hitpoint_ptr();
-        (p >> 48 & 0xff != 0xff).then_some(if self.parts() & HITPOINT == 0 { 0 } else { p & ADDR_MASK })
+        component(self.hitpoint_ptr(), self.parts() & HITPOINT != 0)
+    }
+
+    /// The ability component, as `hitpoint`.
+    #[inline(always)]
+    pub fn abilities(&self) -> Option<Ptr> {
+        component(self.ability_ptr(), self.more_parts() & ABILITIES != 0)
     }
 }

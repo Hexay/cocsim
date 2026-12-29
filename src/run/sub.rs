@@ -16,7 +16,7 @@ use crate::memory::{Memory, data_ctx};
 use super::env_fire::LOGIC_SPELL;
 use super::stage::{At, Summoner, cast_spells, slots, stage_build, walk_shot, walk_spells};
 use std::cell::OnceCell;
-use crate::subtick::subtick;
+use crate::subtick::{self, Weapon, subtick};
 use crate::fast_hash::{FastMap as HashMap, FastSet as HashSet};
 
 /// The sub-step's lists: list 1 characters with their movement, list-0 combats (buildings, traps), list 2.
@@ -124,9 +124,20 @@ pub(super) fn run_substep(s: &Step, l: &Lists, tally: &mut Tally, groups: &Group
     let mut ran = HashSet::with_capacity_and_hasher(2 * l.clocks.buildings.len() + 8 * l.owners.len(), Default::default());
     let combat_of: HashMap<Ptr, Entry> = l.combats.iter().map(|e| (e.owner, *e)).collect();
     let units = s.t1.units();
-    let contexts = units.contexts.get_or_init(|| l.combats.iter().map(|e| (e.combat, data_ctx(s.t1, e.combat))).collect());
+    let contexts = units.contexts.get_or_init(|| {
+        let mut m = Memory::new(s.t1, s.overlay, None);
+        l.combats.iter().map(|e| {
+            m.data = data_ctx(s.t1, e.combat);
+            (e.combat, (m.data, Weapon::read(&mut m, e.combat).ok()))
+        }).collect()
+    });
     let tick_combat =|env: &mut BattleEnv, tally: &mut Tally, ran: &mut HashSet<Ptr>, e: &Entry| {
-        env.m.data = contexts.get(&e.combat).copied().unwrap_or_else(|| data_ctx(s.t1, e.combat));
+        let (data, weapon) = contexts.get(&e.combat).copied().unwrap_or_else(|| (data_ctx(s.t1, e.combat), None));
+        if weapon.is_some_and(|w| subtick::idle(env, e.combat, w)) {
+            ran.insert(e.combat);
+            return;
+        }
+        env.m.data = data;
         stage(env, tally, ran, e, "combat sub-tick", &[(e.combat, own::SUB_COMBAT_FIELDS)], |c| subtick(c, e.combat));
         env.m.data = None;
     };

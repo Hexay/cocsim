@@ -5,6 +5,7 @@ use super::fast_hash::FastMap;
 use super::mem::Ptr;
 use super::memory::DataCtx;
 use super::objs::Objs;
+use super::subtick::Weapon;
 use std::sync::{Arc, OnceLock};
 
 /// (component, owner, pool of the owner, its GlobalID)
@@ -23,7 +24,7 @@ pub struct UnitLists {
     /// the abilities of each owner
     pub abilities: OnceLock<Arc<FastMap<Ptr, Vec<Ptr>>>>,
     /// the weapon data context of each combat component in `order` (memory.rs `data_ctx`)
-    pub contexts: OnceLock<FastMap<Ptr, DataCtx>>,
+    pub contexts: OnceLock<FastMap<Ptr, (DataCtx, Option<Weapon>)>>,
     /// the buildings that may hold guardians
     pub guarded: OnceLock<Vec<Ptr>>,
     of: [Arc<Vec<Ptr>>; POOLS.len()],
