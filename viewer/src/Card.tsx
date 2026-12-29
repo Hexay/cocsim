@@ -14,6 +14,8 @@ interface CardProps {
   disabled?: boolean;
   /** glows: it can be used now */
   ready?: boolean;
+  /** from 0 to 1 */
+  health?: number;
   onClick?: () => void;
   drag?: CardDrag;
   /** by right-click or Delete */
@@ -21,7 +23,7 @@ interface CardProps {
 }
 
 /** A troop, spell, building or anything else that comes as a picture. */
-export function Card({ label, picture, title = label, count, named, pressed, disabled, ready, onClick, drag, onRemove }: CardProps) {
+export function Card({ label, picture, title = label, count, named, pressed, disabled, ready, health, onClick, drag, onRemove }: CardProps) {
   const { carried, handlers } = useCardDrag(drag);
   return (
     <button
@@ -32,6 +34,7 @@ export function Card({ label, picture, title = label, count, named, pressed, dis
     >
       {picture ? <img src={picture} alt="" draggable={false} /> : <span className="blank">{!named && label}</span>}
       {count !== undefined && <b>{count}</b>}
+      {health !== undefined && <i className="health"><i style={{ width: `${health * 100}%` }} /></i>}
       {named && <small>{label}</small>}
       {carried && createPortal(
         <div className={carried.fits ? "carried" : "carried off"} style={{ left: carried.x, top: carried.y }} aria-hidden="true">

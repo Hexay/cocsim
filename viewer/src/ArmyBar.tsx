@@ -6,6 +6,8 @@ import type { CardDrag } from "./useCardDrag";
 interface ArmyBarProps {
   layout: Layout;
   frame: Frame;
+  /** the kinds of what was placed and is not in the frame yet */
+  coming: readonly number[];
   /** the card in hand, or null when the battle is only watched */
   chosen: number | null;
   /** abilities can be used at any moment, as when an attack is planned */
@@ -17,8 +19,15 @@ interface ArmyBarProps {
 }
 
 const iconOf = (kind: Kind) => `${kind.table}/${kind.name}`;
+const ATTACKERS = 0;
 
-export function ArmyBar({ layout, frame, chosen, anyAbility, onChoose, onAbility, dragOf }: ArmyBarProps) {
+/** The share of its hitpoints an attacking hero has left, 0 once it fell. */
+export function healthOf(frame: Pick<Frame, "units">, hero: number): number {
+  const [, , , , left, full] = frame.units.find((u) => u[1] === hero && u[6] === ATTACKERS) ?? [];
+  return left && full ? Math.min(Math.max(left / full, 0), 1) : 0;
+}
+
+export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, onAbility, dragOf }: ArmyBarProps) {
   const icons = useIcons();
   const watching = chosen === null;
   return (
@@ -27,14 +36,16 @@ export function ArmyBar({ layout, frame, chosen, anyAbility, onChoose, onAbility
         if (kind.method === "wait" || kind.method === "ability") return null;
         const count = frame.left[i] ?? 0;
         const title = kind.castle ? `${kind.label}, from the Clan Castle` : kind.label;
-        const ability = layout.kinds.findIndex((k) => k.method === "ability" && k.id === kind.id);
-        // a hero's card becomes its ability where it is
-        if (kind.method === "hero" && count === 0 && !watching && ability >= 0) {
-          const [{ label, name }, ready] = [layout.kinds[ability]!, anyAbility || Boolean(frame.ready[ability])];
+        // a hero's card stays where it is, for its health and its ability
+        if (kind.method === "hero" && count === 0) {
+          const health = coming.includes(i) ? 1 : healthOf(frame, kind.id);
+          const ability = watching ? -1 : layout.kinds.findIndex((k) => k.method === "ability" && k.id === kind.id);
+          const ready = ability >= 0 && (anyAbility || Boolean(frame.ready[ability]));
           return (
             <Card
-              key={i} label={label} picture={icons[`ability/${name}`] ?? icons[iconOf(kind)]} ready={ready} disabled={!ready}
-              onClick={() => onAbility(ability)}
+              key={i} label={layout.kinds[ability]?.label ?? kind.label} title={`${kind.label}, ${Math.ceil(health * 100)}% health`} health={health}
+              picture={(ability >= 0 ? icons[`ability/${kind.name}`] : undefined) ?? icons[iconOf(kind)]}
+              ready={ready} disabled={watching ? health === 0 : !ready} onClick={watching ? undefined : () => onAbility(ability)}
             />
           );
         }

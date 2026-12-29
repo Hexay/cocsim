@@ -149,7 +149,7 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
               {fought && !game.playing && <div className="paused">{timeline}{actions}</div>}
             </div>
             <ArmyBar
-              layout={battle.layout} frame={{ ...moment.frame, left }} chosen={person || editing ? troop : null} anyAbility={editing}
+              layout={battle.layout} frame={{ ...moment.frame, left }} coming={coming.map((a) => a.kind)} chosen={person || editing ? troop : null} anyAbility={editing}
               dragOf={dragOf} onChoose={setTroop} onAbility={(kind) => { if (editing) add(kind, null); else void game.tap(kind, 0, 0); }}
             />
             {!fought && !editing && actions}
