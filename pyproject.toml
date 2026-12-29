@@ -15,7 +15,9 @@ dynamic = ["version"]
 cocsim = "cocsim.__main__:main"
 
 [project.optional-dependencies]
-test = ["pytest"]
+viewer = ["gymnasium", "numpy"]
+rl = ["gymnasium", "numpy", "torch"]
+test = ["pytest", "gymnasium", "numpy"]
 
 [tool.maturin]
 python-source = "python"

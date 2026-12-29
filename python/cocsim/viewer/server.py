@@ -1,0 +1,98 @@
+"""The viewer's local web server: python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
+
+GET  /api/menu                                          -> {"minds", "bases"}
+POST /api/start    {"split", "index", "mind", "seed"}   -> {"id", "layout", "frames", "decisions", "taps", "over"}
+POST /api/advance  {"id", "until", "frames", "decisions"} -> {"frames", "decisions", "taps", "over"}, the new ones
+POST /api/tap      {"id", "kind", "x", "y"}             -> {"refused", "taps"}
+POST /api/fork     {"id", "sub", "mind"}                -> as start
+GET  /api/replay/<id>                                   -> the battle as a replay document
+
+Errors are {"error": text} with status 400, 404 or 500. Only this machine can connect."""
+import argparse
+import json
+import mimetypes
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from cocsim import Unsupported
+from cocsim.viewer.service import Games
+
+STATIC = Path(__file__).with_name("static")
+HOSTS = ("127.0.0.1", "localhost")
+LARGEST = 10_000    # bytes of a request
+
+ROUTES = {
+    "/api/start": lambda games, q: games.start(q["split"], int(q["index"]), q["mind"], int(q["seed"])),
+    "/api/advance": lambda games, q: games.advance(int(q["id"]), int(q["until"]), int(q["frames"]), int(q["decisions"])),
+    "/api/tap": lambda games, q: games.tap(int(q["id"]), int(q["kind"]), int(q["x"]), int(q["y"])),
+    "/api/fork": lambda games, q: games.fork(int(q["id"]), int(q["sub"]), q["mind"]),
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    games: Games
+
+    def _send(self, status, body, kind="application/json"):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status, value):
+        self._send(status, json.dumps(value).encode())
+
+    def _answer(self, make):
+        try:
+            self._json(200, make())
+        except KeyError as e:
+            self._json(404, {"error": "not found: %s" % e})
+        except (ValueError, IndexError, TypeError) as e:
+            self._json(400, {"error": str(e)})
+        except Unsupported as e:
+            self._json(500, {"error": "cocsim cannot play this battle exactly: %s" % e})
+
+    def _local(self):
+        """Refuses other sites' pages that reach this server through a name of their own."""
+        if self.headers.get("Host", "").rsplit(":", 1)[0] in HOSTS:
+            return True
+        self._json(400, {"error": "unknown host"})
+        return False
+
+    def do_POST(self):
+        if not self._local():
+            return
+        size = int(self.headers.get("Content-Length") or 0)
+        if self.path not in ROUTES or size > LARGEST or self.headers.get_content_type() != "application/json":
+            return self._json(400, {"error": "bad request"})
+        body = self.rfile.read(size)
+        self._answer(lambda: ROUTES[self.path](self.games, json.loads(body)))
+
+    def do_GET(self):
+        if not self._local():
+            return
+        if self.path == "/api/menu":
+            return self._answer(self.games.menu)
+        if self.path.startswith("/api/replay/"):
+            return self._answer(lambda: json.loads(self.games.replay(int(self.path.rsplit("/", 1)[1]))))
+        file = (STATIC / (self.path.split("?")[0].lstrip("/") or "index.html")).resolve()
+        if not file.is_relative_to(STATIC.resolve()) or not file.is_file():
+            return self._json(404, {"error": "not found"})
+        self._send(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--checkpoint", type=Path, help="a trained policy to watch")
+    ap.add_argument("--port", type=int, default=8790)
+    a = ap.parse_args()
+    Handler.games = Games(a.checkpoint)
+    print("cocsim viewer: http://localhost:%d" % a.port, flush=True)
+    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

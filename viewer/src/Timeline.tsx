@@ -1,0 +1,57 @@
+import type { Battle } from "./useGame";
+import { clockText } from "./playback";
+
+interface TimelineProps {
+  battle: Battle;
+  sub: number;
+  playing: boolean;
+  speed: number;
+  onPlay: (playing: boolean) => void;
+  onSpeed: (speed: number) => void;
+  onSeek: (sub: number) => void;
+}
+
+const SPEEDS = [0.5, 1, 2, 4, 8];
+
+export function Timeline({ battle, sub, playing, speed, onPlay, onSpeed, onSeek }: TimelineProps) {
+  const first = battle.frames[0]?.sub ?? 0;
+  const last = Math.max(battle.frames[battle.frames.length - 1]?.sub ?? 1, first + 1);
+  const left = (at: number) => `${((at - first) / (last - first)) * 100}%`;
+  const stars = battle.frames.filter((f, i) => f.stars > (battle.frames[i - 1]?.stars ?? 0));
+  const ended = battle.over !== null && sub >= last;
+  return (
+    <div className="timeline">
+      <button
+        type="button"
+        className="play"
+        onClick={() => {
+          if (ended) onSeek(first);
+          onPlay(ended || !playing);
+        }}
+      >
+        {ended ? "Replay" : playing ? "Pause" : "Play"}
+      </button>
+      <div className="track">
+        <div className="marks" aria-hidden="true">
+          {battle.taps.map((t, i) => <i key={i} className="tap" style={{ left: left(t.sub) }} />)}
+          {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}>★</b>)}
+        </div>
+        <input
+          type="range"
+          aria-label="Moment of the battle"
+          min={first}
+          max={last}
+          value={Math.min(sub, last)}
+          onChange={(e) => {
+            onPlay(false);
+            onSeek(Number(e.target.value));
+          }}
+        />
+      </div>
+      <output className="clock">{clockText(sub - first)} / {clockText(last - first)}</output>
+      <select aria-label="Speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
+        {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
+      </select>
+    </div>
+  );
+}
