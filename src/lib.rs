@@ -219,6 +219,7 @@ mod troop_aura;
 mod troop_place;
 mod turret_slew;
 mod unborn_pick;
+mod layout;
 mod unit_lists;
 mod valid;
 mod vt;

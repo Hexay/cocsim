@@ -6,11 +6,11 @@ use super::pass::{Entry, Step};
 use super::pass_order::{entries, rows};
 use super::sub::stage;
 use super::tally::{Tally, bytes};
-use crate::clocks::{ability_clocks, building_clocks, character_clocks, level_frame_clocks};
+use crate::clocks::{ability_clocks, building_clocks, building_idle, character_clocks, level_frame_clocks};
 use crate::mem::{ADDR_MASK, Ptr, R};
 use crate::aura_carry::{carry_aura_slots, carry_gear_auras};
 use crate::char_state::no_clip_tick;
-use crate::reveal::reveal_tick;
+use crate::reveal::{reveal_tick, shown};
 use crate::seasonal::updates_of;
 use crate::turret_slew::turret_slew;
 use crate::image::Image;
@@ -129,14 +129,14 @@ pub fn rest(env: &mut BattleEnv, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &
 /// Ticks every building, calling `seen(env, 0)` after each.
 pub fn structure_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &ClockLists,
                        seen: &mut dyn FnMut(&mut BattleEnv, Ptr)) {
-    each(env, s, tally, ran, &l.buildings, "building clocks", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| building_clocks(c, p));
-    each(env, s, tally, ran, &l.buildings, "building reveal tick", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| reveal_tick(c, p));
+    each(env, s, tally, ran, &l.buildings, "building clocks", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| building_idle(c, p), |c, p| building_clocks(c, p));
+    each(env, s, tally, ran, &l.buildings, "building reveal tick", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| shown(c, p), |c, p| reveal_tick(c, p));
 }
 
 /// The later lists of `object_ticks`, calling `seen(env, object)` before each character tick and with 0 after every tick.
 pub fn character_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &ClockLists,
                        seen: &mut dyn FnMut(&mut BattleEnv, Ptr)) {
-    each(env, s, tally, ran, &l.chars, "character tick", own::CHAR_CLOCK_FIELDS, seen, true, |c, p| {
+    each(env, s, tally, ran, &l.chars, "character tick", own::CHAR_CLOCK_FIELDS, seen, true, |_, _| false, |c, p| {
         character_clocks(c, p)?;
         no_clip_tick(c, p)
     });
@@ -144,13 +144,16 @@ pub fn character_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &m
 
 #[allow(clippy::too_many_arguments)]
 fn each(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, list: &[Entry], tag: &'static str,
-        t: &'static [Field], seen: &mut dyn FnMut(&mut BattleEnv, Ptr), chars: bool, f: impl Fn(&mut BattleEnv, Ptr) -> R<()>) {
+        t: &'static [Field], seen: &mut dyn FnMut(&mut BattleEnv, Ptr), chars: bool,
+        idle: impl Fn(&BattleEnv, Ptr) -> bool, f: impl Fn(&mut BattleEnv, Ptr) -> R<()>) {
     // an object freed in this sample has no t + 1 words to run on
     for e in list.iter().filter(|e| s.t1.objs.contains_key(&e.combat)) {
         if chars {
             seen(env, e.combat);
         }
-        stage(env, tally, ran, e, tag, &[(e.combat, t)], |c| f(c, e.combat));
+        if !idle(env, e.combat) {
+            stage(env, tally, ran, e, tag, &[(e.combat, t)], |c| f(c, e.combat));
+        }
         seen(env, 0);
     }
 }

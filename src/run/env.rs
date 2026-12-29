@@ -3,6 +3,7 @@
 use super::env_hit::SHADOW;
 use super::env_slow::SlowAdd;
 use crate::image::Image;
+use crate::layout::View;
 use crate::hit_spell::HitCast;
 use crate::mem::{ADDR_MASK, Mem, Ptr, R};
 use crate::memory::{Memory, ability_ptrs};
@@ -127,6 +128,10 @@ impl BattleEnv<'_> {
 }
 
 impl Mem for BattleEnv<'_> {
+    #[inline(always)]
+    fn view<'s, V: View<'s>>(&'s self, a: Ptr) -> Option<V> {
+        self.m.clean(a, V::SIZE).and_then(V::of)
+    }
     #[inline(always)]
     fn read(&mut self, a: Ptr, n: usize, w: &str) -> R<u64> {
         match self.m.quick(a, n) {

@@ -3,7 +3,8 @@ use super::area_hit::{AreaCalls, targetable};
 use super::bucket::prefers;
 use super::forced_drop::forced_drop;
 use super::hit::in_battle;
-use super::mem::{Ptr, R};
+use super::layout::Building;
+use super::mem::{Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter, hp_0_test};
 use super::price::d2;
 use super::range::attack_range;
@@ -20,6 +21,11 @@ fn pos(c: &mut impl TickCalls, o: Ptr) -> R<(i32, i32)> {
 fn unhide(c: &mut impl TickCalls, b: Ptr) -> R<()> {
     c.write(b + HIDDEN, 1, 0, "bld+0x167 hidden")?;
     c.write(b + 0x171, 1, 0, "bld+0x171")
+}
+
+/// Whether the building is in sight, which leaves `reveal_tick` nothing to do.
+pub fn shown(c: &impl Mem, b: Ptr) -> bool {
+    c.view::<Building>(b).is_some_and(|b| b.hidden() == 0)
 }
 
 /// Runs during battle while the building is still hidden.
