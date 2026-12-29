@@ -37,7 +37,7 @@ class Game:
             "timeLeft": seen["time_left"], "over": seen["over"], "left": attack.left(), "ready": attack.ready(),
             "hidden": seen["hidden"], "buildings": [[b[0], b[5], b[6], b[7], b[8]] for b in seen["buildings"]],
             "traps": [t[0] for t in attack.seen["traps"]],
-            "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8], u[9]] for u in seen["units"]],
+            "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8], u[9]] for u in seen["units"] if not u[10]],
             "spells": [[s[0], s[1], s[3], s[4], s[5], _radius(s[1], s[2])] for s in seen["spells"]],
             "shots": [[s[0], s[2], s[3], s[1]] for s in seen["shots"]]})
 

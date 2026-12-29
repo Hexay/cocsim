@@ -1,7 +1,8 @@
 import type { Building, Layout } from "./api";
 import { type Batch, type Matrix, PLAIN, type Tint } from "./batch";
 import { type Scene, makeBrush } from "./brush";
-import { COLLAPSE_MS, drawCollapse } from "./particles";
+import { facing } from "./facing";
+import { COLLAPSE_MS, drawBlast, drawCollapse } from "./particles";
 import { type Moment, TILE } from "./playback";
 import { type Camera, MAP, SCENE, scaleOf } from "./projection";
 import { layRedGround } from "./redGround";
@@ -67,7 +68,7 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
     if (guard) {
       const turn = (aim * Math.PI) / 180;
       const shooting = fired !== undefined && fired < SHOOTING_MS;
-      act(brush, part, guard.actions, shooting ? "attack" : "idle", [Math.cos(turn), Math.sin(turn)], shooting ? fired : ms, [b.x + b.w / 2, b.y + b.h / 2, guard.up]);
+      act(brush, part, guard.actions, shooting ? "attack" : "idle", facing([Math.cos(turn), Math.sin(turn)]), shooting ? fired : ms, [b.x + b.w / 2, b.y + b.h / 2, guard.up]);
     }
   }
 
@@ -101,6 +102,10 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
     const [spot, age] = [middle.get(id), since(fell)];
     if (!spot || age < 0 || age > COLLAPSE_MS || wallIds.has(id)) continue;
     drawCollapse(brush, spot, widths.get(id) ?? 1, id, age);
+  }
+  for (const { sub, unit } of history.fallen) {
+    const [wide, age] = [layout.bursts[unit[1]], since(sub)];
+    if (wide && age >= 0 && age < COLLAPSE_MS) drawBlast(brush, [unit[2] / TILE, unit[3] / TILE], wide, unit[0], age);
   }
   drawOver(brush);
   batch.flush();

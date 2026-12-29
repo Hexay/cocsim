@@ -32,8 +32,9 @@ Things are named by GlobalID and positions are in 1/512 tile (`session.TILE`).
 A refused action changes nothing.
 
 **Observations.** A dict of rows; `session.FIELDS` names the columns. Hitpoints are x100, levels are indexes from 0, and
-team 0 attacks. `time_left` is in sub-steps, None until the first deploy starts the clock. Traps appear once triggered
-and Hidden Teslas once they come up; `reveal_all=True` adds both and the defending Clan Castle's troops.
+team 0 attacks. A unit is `waiting` while it is a squad member that has yet to come out. `time_left` is in sub-steps, None
+until the first deploy starts the clock. Traps appear once triggered and Hidden Teslas once they come up; `reveal_all=True`
+adds both and the defending Clan Castle's troops.
 
 **Exactness.** `run` is a loop over the same step, and [`tests/test_session.py`](../tests/test_session.py) checks that
 stepped, forked and re-run battles have the digests of `run`. A step that needs something cocsim cannot play raises

@@ -107,7 +107,7 @@ export function asBattle(village: Village, things: Things): { frames: Frame[]; d
   return {
     decisions: [],
     layout: {
-      name: "", townHall: village.townHall, flying: [], buildings, traps: known.filter((p) => p.table === "traps"), kinds: [], ring: [], closed: [],
+      name: "", townHall: village.townHall, flying: [], bursts: {}, buildings, traps: known.filter((p) => p.table === "traps"), kinds: [], ring: [], closed: [],
     },
     frames: [{
       sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], traps: [], spells: [], shots: [],

@@ -43,6 +43,21 @@ def test_an_attack_places_one_siege_machine(simulator):
     assert sum(t["kind"] in sieges for t in game.taps) == 1
 
 
+def test_a_squad_comes_out_one_by_one_at_the_owners_levels(simulator):
+    army = armies.army(18, {"units": {"Wall Breaker Squad": 1}})
+    game = Game(Attack.on_village(simulator, village.starter(18), army, 1), autopilot, "squad")
+    game.advance(400)
+    first = {}
+    for frame in game.frames:
+        for unit in frame["units"]:
+            if unit[6] == 0:
+                first.setdefault(unit[0], (frame["sub"], unit[7] + 1))
+    subs, levels = zip(*sorted(first.values()))
+    assert len(subs) == 5 and subs[1] - subs[0] >= 2400 // 16 - 8 and subs[4] > subs[1]
+    assert set(levels) == {next(u["level"] for u in roster(18)["units"] if u["name"] == "Wall Breaker")}
+    assert game.layout()["bursts"][content.ids("characters")["Wall Breaker"]] == 1.5
+
+
 @pytest.mark.parametrize("town_hall", (9, 13, 19))
 def test_a_village_keeps_its_settings_and_fights_with_them(simulator, town_hall):
     base = settings.opened(village.starter(town_hall))

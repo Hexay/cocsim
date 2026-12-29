@@ -1,5 +1,6 @@
 import type { Frame } from "./api";
 import type { Tint } from "./batch";
+import { type Facing, MOVED, type Way, facing } from "./facing";
 import { drawModel } from "./model";
 import { drawBreath } from "./particles";
 import type { Actions, Sprites } from "./parts";
@@ -10,35 +11,29 @@ import type { Brush } from "./brush";
 
 type Unit = Frame["units"][number];
 type Action = "walk" | "idle" | "attack" | "die";
-type Way = readonly [dx: number, dy: number];
 
 /** The art's units per unit of a model, matched by eye: the files don't say. */
 const MODEL = 4.6;
 const PUFF_MS = 700;
+/** The attack of what blows itself up, before the blast. */
+const FUSE_MS = 500;
 /** A unit that stands still goes on with its last attack this long. */
 const SWING_MS = 1500;
 /** Dragon, Baby Dragon and Super Dragon */
 const FIRE = new Set([4_000_008, 4_000_023, 4_000_081]);
 
-/** Up, side or down, and whether to mirror, for something heading that way on the map. */
-function heading([dx, dy]: Way): { way: 0 | 1 | 2; mirrored: boolean } {
-  const [across, down] = [dx - dy, dx + dy];
-  return { way: Math.abs(down) < Math.abs(across) * 0.5 ? 1 : down < 0 ? 0 : 2, mirrored: across < 0 };
-}
-
 /** Draws a sprite character at [x, y, up] in tiles. */
 export function act(
-  brush: Brush, sprites: Sprites, actions: Actions, action: Action, way: Way, ms: number,
+  brush: Brush, sprites: Sprites, actions: Actions, action: Action, { view, mirrored }: Facing, ms: number,
   [x, y, up = 0]: readonly [number, number, number?], tint?: Tint,
 ) {
   const chosen = actions[action] ?? actions.idle ?? actions.walk;
   if (!chosen) return;
-  const facing = heading(way);
   const turned = chosen.clips.length === 3;
-  const once = action === "attack" && !chosen.loop;
-  const playing: Playing = { type: once ? "once" : "loop", ms: once ? ms : brush.ms };
-  drawSprite(brush.batch, sprites, chosen.clips[turned ? facing.way : 0], playing,
-    brush.at(x, y, up, chosen.scale, turned && facing.mirrored), tint);
+  const attacks = action === "attack";
+  const playing: Playing = { type: attacks && !chosen.loop ? "once" : "loop", ms: attacks && chosen.loop ? brush.ms : ms };
+  drawSprite(brush.batch, sprites, chosen.clips[turned ? view : 0], playing,
+    brush.at(x, y, up, chosen.scale, turned && mirrored), tint);
 }
 
 /** `middle`: the middle of each building in tiles, by id. `dying`: milliseconds since it fell. */
@@ -50,10 +45,10 @@ export function drawUnit(brush: Brush, middle: ReadonlyMap<number, readonly [num
   const [x, y] = [px / TILE, py / TILE];
   const [from, to] = [moment.frame, moment.next].map((f) => f.units.find((n) => n[0] === id));
   let way: Way = to && from ? [to[2] - from[2], to[3] - from[3]] : [0, 0];
-  const moving = Math.hypot(...way) > 4;
+  const moving = Math.hypot(...way) > MOVED;
   const foe = middle.get(target) ?? moment.frame.units.filter((n) => n[0] === target).map((n) => [n[2] / TILE, n[3] / TILE] as const)[0];
   if (!moving) way = foe ? [foe[0] - x, foe[1] - y] : [1, 0];
-  const fired = scene.history.sinceAttack(id, moment.sub) ?? Infinity;
+  const fired = scene.history.sinceAttack(id, moment.sub) ?? (foe && scene.layout.bursts[data] ? lit(brush, id) : undefined) ?? Infinity;
   const doing: Action = dying !== undefined ? "die" : moving ? "walk" : fired < SWING_MS ? "attack" : "idle";
   const time = dying ?? (doing === "attack" ? fired : brush.ms + (id % 37) * 47);
   if (part.model) {
@@ -63,9 +58,17 @@ export function drawUnit(brush: Brush, middle: ReadonlyMap<number, readonly [num
     return;
   }
   const fading = 1 - (dying ?? 0) / PUFF_MS;
-  if (part.entry.actions) act(brush, part, part.entry.actions, doing, way, time, [x, y], [1, 1, 1, fading, 0, 0, 0, 1]);
+  const { actions } = part.entry;
+  const faces = (moving && scene.history.facings.at(id, moment.sub)) || facing(way);
+  if (actions && (dying === undefined || actions.die)) act(brush, part, actions, doing, faces, time, [x, y], [1, 1, 1, fading, 0, 0, 0, 1]);
   if (dying !== undefined) brush.effect("smoke", { type: "once", ms: dying }, brush.at(x, y, 0.5, 0.5));
   if (doing === "attack" && FIRE.has(data) && foe) drawBreath(brush, [x, y, 2.6], foe);
+}
+
+/** Milliseconds into its only attack for a unit about to blow up, which dies before the attack is counted. */
+function lit({ scene, since }: Brush, id: number): number | undefined {
+  const time = FUSE_MS + since(scene.history.died.get(id) ?? Infinity);
+  return time >= 0 ? time : undefined;
 }
 
 function shadow({ batch, scene }: Brush, px: number, py: number, radius: number) {

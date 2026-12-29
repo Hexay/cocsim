@@ -53,6 +53,8 @@ def army(town_hall: int, choice: dict) -> dict:
     """The scenario army of a choice, at the highest levels."""
     has, castle = roster(town_hall), choice.get("castle") or {}
     own, given = _levels(has, choice), _levels(has, castle)
+    # all of them: squads and the Siege Barracks bring troops that are not in the choice
+    trained = {t["name"]: t["level"] for t in has["units"] + has["sieges"]}
     if any((castle.get("units") or {}).values()) and not own["sieges"] and not given["sieges"]:
         raise ValueError("Clan Castle troops need a siege machine to carry them")
     heroes = [_hero(has, h) for h in choice.get("heroes") or []]
@@ -64,7 +66,7 @@ def army(town_hall: int, choice: dict) -> dict:
         return [{COUNTED[key]: n, "count": int(c), **({"level": levels[key][n]} if levels else {})}
                 for n, c in (chosen.get(key) or {}).items() if int(c) > 0]
     return {"town_hall": town_hall, **{key: rows(choice, key) for key in COUNTED},
-            "troop_levels": own["units"] | own["sieges"], "spell_levels": own["spells"], "heroes": heroes,
+            "troop_levels": trained, "spell_levels": own["spells"], "heroes": heroes,
             "clan_castle": {"units": [r for key in COUNTED for r in rows(castle, key, given)],
                             "capacity": has["castle"]["units"]}}
 

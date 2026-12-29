@@ -21,6 +21,7 @@ describe("History", () => {
     expect([4, 8, 10].map((sub) => history.sinceAttack(1, sub))).toEqual([undefined, 0, 32]);
     expect([...history.sprung]).toEqual([[5, 16]]);
     expect(history.fallen).toEqual([{ sub: 16, unit }]);
+    expect([...history.died]).toEqual([[7, 16]]);
   });
 });
 

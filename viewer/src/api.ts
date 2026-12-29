@@ -105,6 +105,8 @@ const Layout = z.object({
   townHall: int,
   /** ids of everything that flies */
   flying: z.array(int),
+  /** ids of what explodes when it dies -> how many tiles wide */
+  bursts: z.record(z.number()),
   buildings: z.array(Building),
   traps: z.array(z.object({ id: int, name: z.string(), level: int, x: z.number(), y: z.number(), w: z.number() })),
   kinds: z.array(Kind),

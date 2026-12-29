@@ -1,4 +1,5 @@
 import type { Frame } from "./api";
+import { Facings } from "./facing";
 import { SUB_MS } from "./playback";
 
 export interface Fallen {
@@ -11,6 +12,9 @@ export class History {
   /** building id -> the sub-step it was first seen destroyed */
   readonly ruined = new Map<number, number>();
   readonly fallen: Fallen[] = [];
+  /** unit id -> the sub-step it was first seen dead */
+  readonly died = new Map<number, number>();
+  readonly facings = new Facings();
   /** spell id -> the sub-step it was first seen */
   readonly cast = new Map<number, number>();
   /** trap id -> the sub-step it was first seen triggered */
@@ -32,6 +36,7 @@ export class History {
   }
 
   update(frames: Frame[]) {
+    this.facings.update(frames);
     for (; this.seen < frames.length; this.seen++) {
       const [frame, before] = [frames[this.seen]!, frames[this.seen - 1]];
       for (const [id, hitpoints, , , attacks] of frame.buildings) {
@@ -46,7 +51,10 @@ export class History {
       if (!before) continue;
       const alive = new Set(frame.units.filter((u) => u[4] > 0).map((u) => u[0]));
       for (const unit of before.units) {
-        if (unit[4] > 0 && !alive.has(unit[0])) this.fallen.push({ sub: frame.sub, unit });
+        if (unit[4] > 0 && !alive.has(unit[0])) {
+          this.fallen.push({ sub: frame.sub, unit });
+          this.died.set(unit[0], frame.sub);
+        }
       }
     }
   }

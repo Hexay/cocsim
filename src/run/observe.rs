@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// (list, its columns)
 pub const FIELDS: [(&str, &[&str]); 5] = [
     ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim", "attacks"]),
-    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks"]),
+    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
     ("shots", &["id", "data", "x", "y"]),
@@ -26,6 +26,8 @@ const SPELL: u8 = 35;
 const HIDDEN: usize = 0x167;
 /// building +0x15c: where its turret points, in 1/1000 degree from +x towards +y
 const AIM: usize = 0x15c;
+/// char +0x14c: a squad member whose spawn delay still runs; it is not on the map yet (clocks.rs)
+const HELD: usize = 0x14c;
 
 fn int(o: &Obj, at: usize) -> i32 {
     o.bytes.get(at..at + 4).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()))
@@ -66,7 +68,7 @@ fn unit(img: &Image, a: Ptr, o: &Obj) -> Option<Vec<i64>> {
     let mut row = head(img, a, o, 0x140);
     row.extend(health(img, o)?);
     row.push(held(img, o, 0x40).and_then(|c| held(img, c, 0x28)).map_or(0, |t| int(t, 0x30) as i64));
-    row.push(attacks(img, o));
+    row.extend([attacks(img, o), flag(o, HELD) as i64]);
     Some(row)
 }
 
