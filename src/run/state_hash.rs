@@ -6,7 +6,7 @@ use crate::setup::level::AVATAR;
 const EVERY: u32 = 64;
 const K: u64 = 0x517c_c1b7_2722_0a95;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct StateHash {
     run: u64,
     /// (sub-step, digest)

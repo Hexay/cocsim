@@ -20,7 +20,7 @@ pub struct Made {
     pub len: usize,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct State {
     objects: usize,
     buffers: u64,
@@ -30,7 +30,7 @@ struct State {
     slots: BTreeMap<Ptr, u64>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct PoolAlloc {
     st: RefCell<State>,
 }

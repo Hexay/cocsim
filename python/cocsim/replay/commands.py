@@ -125,6 +125,19 @@ def deploys(doc):
     return out
 
 
+def whole_army(doc):
+    """A command for each kind of thing the attacker can place."""
+    def command(kind, gid, **more):
+        return {"ct": kind, "c": {"base": {"t": 0}, "d": gid, "x": 0, "y": 0, **more}}
+    a = doc["attacker"]
+    castle = a.get("alliance_units") or []
+    return ([command(DEPLOY, u["id"]) for key in ("units", "sieges") for u in a.get(key) or []]
+            + [command(CAST_SPELL, u["id"]) for u in a.get("spells") or []]
+            + [command(HERO_DEPLOY, h) for h in a.get("home_village_hero_line_up") or []]
+            + [command(DEPLOY, u["id"], a=True) if u["id"] // 1_000_000 == CHARACTER_CLASS
+               else command(CAST_SPELL, u["id"], dl=u["lvl"]) for u in castle])
+
+
 def redeploys(doc):
     """Recalled units placed again ([sub-step, type, list index, x, y, side]), then portals ([.., id, x, y, 0])."""
     return ([[tick(c) + 1, RECALL, c["c"].get("i", 0), c["c"]["x"], c["c"]["y"], int(bool(c["c"].get("a")))]

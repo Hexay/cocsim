@@ -2,6 +2,8 @@
 from cocsim.content import DEFAULT as DEFAULT_VERSION
 from cocsim.content import MissingTables
 from cocsim.download import fetch
-from cocsim.simulator import Result, Simulator, Unsupported
+from cocsim.errors import Unsupported
+from cocsim.session import Session
+from cocsim.simulator import Result, Simulator
 
-__all__ = ["DEFAULT_VERSION", "MissingTables", "Result", "Simulator", "Unsupported", "fetch"]
+__all__ = ["DEFAULT_VERSION", "MissingTables", "Result", "Session", "Simulator", "Unsupported", "fetch"]

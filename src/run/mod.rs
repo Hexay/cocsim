@@ -21,12 +21,14 @@ mod env_tests;
 mod clone_tests;
 #[cfg(test)]
 mod stage_tests;
+pub mod act;
 pub mod battle;
 pub mod battle_army;
 mod battle_close;
 mod battle_over;
 pub mod battle_input;
 mod frame;
+pub mod observe;
 pub mod state_hash;
 pub mod walls_record;
 pub mod trace;

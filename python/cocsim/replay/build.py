@@ -16,6 +16,7 @@ from cocsim.replay.layout import active_layout, layout_index
 from cocsim.replay.stations import crafted_fields
 
 SUB_MS = 16
+FIRST_SUB = 100     # the sub-step of a plan's t_ms 0
 LAST = 1 << 30     # "order" of a row without one
 WAR, REGULAR = 5, 1     # level "matchType"; REGULAR: an unranked multiplayer battle
 GOLD = 3_000_001
@@ -151,7 +152,7 @@ def _attacker(army):
 def _commands(plan, hidden, castle):
     """The command list: battle start and the reveal (`hidden`; None: neither), then the plan's, as the client queues
     them (by sub-step, then by the rows' "order")."""
-    first = plan.get("first_sub", 100)
+    first = plan.get("first_sub", FIRST_SUB)
     cmds = []
     for kind, (ct, key, table) in KINDS.items():
         for r in plan.get(kind) or []:

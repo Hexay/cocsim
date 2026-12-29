@@ -24,6 +24,7 @@ const HEROES: u32 = 28;
 /// Overlay column holding the housing space.
 const HOUSING: u64 = 0x10500;
 
+#[derive(Clone)]
 pub struct PoolBirths {
     own: OwnStatics,
     /// the attacker's Clan Castle units, which a siege machine carries
