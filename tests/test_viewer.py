@@ -73,6 +73,18 @@ def test_a_recorded_battle_can_be_taken_over(simulator):
     assert sum(attack.left()) == 10
 
 
+def test_copies_of_a_battle_are_imported_once(simulator, tmp_path):
+    game = Game(Attack.on_village(simulator, small(3), armies.army(3, {"units": {"Barbarian": 5}}), 1), autopilot, "small")
+    game.advance(500)
+    doc = json.loads(game.replay())
+    doc["attacker"]["name"] = "someone"
+    for path, battle in (("new/a.json", doc), ("old/a.json", doc), ("other/a.json", {**doc, "cmd": doc["cmd"][:2]})):
+        (tmp_path / path).parent.mkdir()
+        (tmp_path / path).write_text(json.dumps(battle))
+    found = villages.collect_replays(tmp_path)
+    assert [r["name"] for r in found] == ["a", "a-2"] and "someone" not in json.dumps(found)
+
+
 def test_villages_are_imported(tmp_path):
     folder = tmp_path / "th18" / "source__name@hash"
     folder.mkdir(parents=True)

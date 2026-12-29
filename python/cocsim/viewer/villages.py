@@ -5,6 +5,7 @@ people's, so they are kept in ~/.cocsim and never in the repository."""
 import argparse
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from cocsim import content
@@ -49,16 +50,25 @@ def collect_villages(source: Path) -> dict[int, list[dict]]:
 
 
 def collect_replays(source: Path) -> list[dict]:
-    """[{"name", "attacker", "defender", "army", "doc"}]: both Town Halls, and the battle without the players' names."""
-    out = []
+    """[{"name", "attacker", "defender", "army", "doc"}]: both Town Halls, and the battle without the players' names. Copies
+    of a battle count once."""
+    out, seen, names = [], set(), Counter()
     for file in sorted(source.rglob("*.json")):
         doc = json.loads(file.read_text())
         if "level" not in doc or not doc.get("cmd"):
             continue
         for side in ("attacker", "defender"):
             doc[side] = {k: v for k, v in doc[side].items() if k not in ("name", "alliance_name", "tag")}
+        battle = json.dumps(doc, sort_keys=True)
+        if battle in seen:
+            continue
+        seen.add(battle)
+        name = file.name.split(".")[0]
+        names[name] += 1
         army = army_of(doc)
-        out.append({"name": file.name.split(".")[0], "attacker": army["town_hall"], "defender": base_of(doc)["town_hall"],
+        if names[name] > 1:
+            name = "%s-%d" % (name, names[name])
+        out.append({"name": name, "attacker": army["town_hall"], "defender": base_of(doc)["town_hall"],
                     "army": army, "doc": doc})
     return out
 
