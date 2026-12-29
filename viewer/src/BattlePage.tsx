@@ -43,8 +43,7 @@ export function BattlePage({ menu, game, shows, icons, sound, draft, onMenu }: B
     if (battle) change([...battle.taps, { sub: Math.max(Math.round(game.sub.current), firstSub(battle)), kind, where, refused: null }]);
   };
   const { method } = battle?.layout.kinds[troop] ?? {};
-  const placing = (person || editing) && (method === "deploy" || method === "hero") && moment?.frame.over === null
-    && (moment.frame.left[troop] ?? 0) > 0;
+  const placing = (person || editing) && (method === "deploy" || method === "hero") && moment?.frame.over === null;
   const closed = battle?.layout.closed;
   const ground = useMemo(() => redGround(closed ?? []), [closed]);
   const tap = (x: number, y: number) => {

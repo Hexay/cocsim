@@ -8,9 +8,8 @@ export interface RedGround {
   border: Line[];
 }
 
-/** How strongly the ground is shown, from 0 to 1. */
-const [STEADY, REFUSED] = [0.6, 1];
-const FLASH_MS = 700;
+/** How long the ground shows after a troop is refused, and how long it then takes to fade. */
+const [SHOWN_MS, FADE_MS] = [2000, 800];
 const BORDER_WIDTH = 0.12;
 const MOST_COVER = 0.55;
 
@@ -41,11 +40,8 @@ export function redGround(closed: readonly number[]): RedGround {
 export const isOpen = (closed: readonly number[], x: number, y: number) =>
   x >= 0 && y >= 0 && x < MAP && y < MAP && !closed.includes(Math.floor(x) * MAP + Math.floor(y));
 
-/** `refusedAt`: when a troop was last refused, on the page's clock. */
-export function strengthOf(refusedAt: number): number {
-  const since = (performance.now() - refusedAt) / FLASH_MS;
-  return since < 1 ? REFUSED + (STEADY - REFUSED) * since : STEADY;
-}
+/** How strongly the ground is shown, from 0 to 1, so many milliseconds after a troop was refused. */
+export const strengthOf = (since: number) => Math.min(Math.max(1 - (since - SHOWN_MS) / FADE_MS, 0), 1);
 
 const corners = (c: Camera, [x0, y0, x1, y1]: Line) => [toScreen(c, x0, y0), toScreen(c, x1, y0), toScreen(c, x1, y1), toScreen(c, x0, y1)] as const;
 const widened = ([x0, y0, x1, y1]: Line): Line => [x0 - BORDER_WIDTH / 2, y0 - BORDER_WIDTH / 2, x1 + BORDER_WIDTH / 2, y1 + BORDER_WIDTH / 2];

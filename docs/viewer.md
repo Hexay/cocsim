@@ -18,7 +18,8 @@ Then open http://localhost:8790. Only this machine can connect.
 - **Compare** two battles side by side on one clock: the attack before and after a change, or any two.
 - **Record a clip** of what is on screen as a video file, with the battle's sounds.
 - **Take over** either at any moment, or hand it to the automatic attacker. It goes on from exactly there; the first battle is
-  kept. The ground is red where no troop can be put. An attack places one siege machine, however many it brings.
+  kept. Tapping where no troop can be put shows that ground in red for a few seconds. An attack places one siege machine,
+  however many it brings.
 - **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
 - **See what a policy weighs**: the odds of each kind of action, where it would put it, and the result it expects. Policies are
   trained for Town Hall 9 ([rl.md](rl.md)).

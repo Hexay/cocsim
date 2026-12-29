@@ -91,7 +91,8 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
       g.setTransform(ratio, 0, 0, ratio, 0, 0);
       g.clearRect(0, 0, width, height);
       const moment = momentAt(battle.frames, battle.decisions, sub.current);
-      const red = redLatest.current && { ground: redLatest.current.ground, strength: strengthOf(redLatest.current.refusedAt) };
+      const strength = redLatest.current ? strengthOf(performance.now() - redLatest.current.refusedAt) : 0;
+      const red = redLatest.current && strength > 0 ? { ground: redLatest.current.ground, strength } : null;
       if (moment) {
         if (used && batch.current) {
           history.update(battle.frames);
