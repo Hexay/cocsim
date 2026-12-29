@@ -1,101 +1,107 @@
 import { useState } from "react";
-import type { Choice, Menu, Order } from "./api";
+import type { Choice, Menu, Named, Order } from "./api";
 import { ArmyPicker } from "./ArmyPicker";
+import { ArmyShelf } from "./ArmyShelf";
+import { type Picked, VillagePicker } from "./VillagePicker";
 
 interface StartFormProps {
   menu: Menu;
   icons: Record<string, string>;
+  /** the village from the editor */
+  draft: Named | null;
   onStart: (order: Order) => void;
   onWatch: (name: string) => void;
+  onPlay: (name: string, replay: unknown) => void;
+  onMenu: (menu: Menu) => void;
 }
 
 export const MINDS: Record<string, string> = {
   policy: "Trained policy", auto: "Automatic attacker", person: "You", recorded: "Recorded attacker",
 };
 const POLICY = "policy";
-const EMPTY: Choice = { units: {}, sieges: {}, spells: {}, heroes: [] };
+const NOTHING = { units: {}, sieges: {}, spells: {} };
+const EMPTY: Choice = { ...NOTHING, heroes: [], castle: NOTHING };
 
-export function StartForm({ menu, icons, onStart, onWatch }: StartFormProps) {
+function firstPick(menu: Menu, draft: Named | null): Picked {
+  if (draft) return { townHall: draft.base.town_hall, ref: { type: "base", ...draft } };
+  const townHall = menu.villages[Math.floor(menu.villages.length / 2)]?.townHall;
+  return townHall === undefined ? { townHall: 9, ref: { type: "starter", townHall: 9 } } : { townHall, ref: { type: "imported", townHall, index: 0 } };
+}
+
+export function StartForm({ menu, icons, draft, onStart, onWatch, onPlay, onMenu }: StartFormProps) {
   const [recorded, setRecorded] = useState(false);
   const [replay, setReplay] = useState(menu.replays[0]?.name ?? "");
-  const [townHall, setTownHall] = useState(menu.villages[Math.floor(menu.villages.length / 2)]?.townHall ?? 1);
-  const [index, setIndex] = useState(0);
-  const [attacker, setAttacker] = useState(townHall);
+  const [picked, setPicked] = useState(() => firstPick(menu, draft));
+  const [attacker, setAttacker] = useState(picked.townHall);
   const roster = menu.rosters.find((r) => r.townHall === attacker);
   const [choice, setChoice] = useState(roster?.suggested ?? EMPTY);
   const [mind, setMind] = useState(menu.minds[0] ?? "person");
   const [seed, setSeed] = useState(1);
-  const villages = menu.villages.find((v) => v.townHall === townHall)?.names ?? [];
-  const armies = menu.replays.filter((r) => r.attacker === attacker);
+  const [error, setError] = useState("");
 
   const attackFrom = (level: number) => {
     setAttacker(level);
     setChoice(menu.rosters.find((r) => r.townHall === level)?.suggested ?? EMPTY);
   };
-  const levels = (from: number[]) => from.map((n) => <option key={n} value={n}>Town Hall {n}</option>);
+  const read = async (file: File) => {
+    try {
+      onPlay(file.name.replace(/\.json$/, ""), JSON.parse(await file.text()));
+      setError("");
+    } catch {
+      setError(`${file.name} is not a saved replay.`);
+    }
+  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         if (recorded) onWatch(replay);
-        else onStart({ townHall, index, attacker, choice, mind, seed });
+        else onStart({ village: picked.ref, attacker, choice, mind, seed });
       }}
     >
-      {menu.replays.length > 0 && (
-        <div className="tabs">
-          <button type="button" aria-pressed={!recorded} onClick={() => setRecorded(false)}>Attack a village</button>
-          <button type="button" aria-pressed={recorded} onClick={() => setRecorded(true)}>Watch a real battle</button>
-        </div>
-      )}
+      <div className="tabs">
+        <button type="button" aria-pressed={!recorded} onClick={() => setRecorded(false)}>Attack a village</button>
+        <button type="button" aria-pressed={recorded} onClick={() => setRecorded(true)}>Watch a real battle</button>
+      </div>
       {recorded ? (
-        <label>
-          Battle
-          <select value={replay} onChange={(e) => setReplay(e.target.value)}>
-            {menu.replays.map((r) => (
-              <option key={r.name} value={r.name}>Town Hall {r.attacker} attacks {r.defender} ({r.name})</option>
-            ))}
-          </select>
-        </label>
+        <>
+          {menu.replays.length > 0 && (
+            <label>
+              Battle
+              <select value={replay} onChange={(e) => setReplay(e.target.value)}>
+                {menu.replays.map((r) => (
+                  <option key={r.name} value={r.name}>Town Hall {r.attacker} attacks {r.defender} ({r.name})</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="file">
+            Open a saved replay
+            <input type="file" accept=".json" onChange={(e) => { if (e.target.files?.[0]) void read(e.target.files[0]); e.target.value = ""; }} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+        </>
       ) : (
         <>
-          <div className="pair">
-            <label>
-              Village
-              <select value={townHall} onChange={(e) => { setTownHall(Number(e.target.value)); setIndex(0); attackFrom(Number(e.target.value)); }}>
-                {levels(menu.villages.map((v) => v.townHall))}
-              </select>
-            </label>
-            <label>
-              Base
-              <select value={index} onChange={(e) => setIndex(Number(e.target.value))}>
-                {villages.map((name, i) => <option key={i} value={i}>{i + 1}. {name}</option>)}
-              </select>
-            </label>
-          </div>
+          <VillagePicker
+            menu={menu} picked={picked} draft={draft}
+            onPick={(next) => { setPicked(next); if (next.townHall !== picked.townHall) attackFrom(next.townHall); }}
+          />
           <label>
             Attacker
             <select value={mind} onChange={(e) => setMind(e.target.value)}>
-              {menu.minds.map((m) => <option key={m} value={m} disabled={m === POLICY && townHall !== 9}>{MINDS[m] ?? m}</option>)}
+              {menu.minds.map((m) => <option key={m} value={m} disabled={m === POLICY && picked.townHall !== 9}>{MINDS[m] ?? m}</option>)}
             </select>
           </label>
           {mind !== POLICY && roster && (
             <>
-              <div className="pair">
-                <label>
-                  Attacks from
-                  <select value={attacker} onChange={(e) => attackFrom(Number(e.target.value))}>
-                    {levels(menu.rosters.map((r) => r.townHall))}
-                  </select>
-                </label>
-                <label>
-                  Army
-                  <select value="" onChange={(e) => setChoice(armies.find((r) => r.name === e.target.value)?.choice ?? roster.suggested)}>
-                    <option value="" disabled>Fill in…</option>
-                    <option value="suggested">Suggested army</option>
-                    {armies.map((r) => <option key={r.name} value={r.name}>As in {r.name}</option>)}
-                  </select>
-                </label>
-              </div>
+              <label>
+                Attacks from
+                <select value={attacker} onChange={(e) => attackFrom(Number(e.target.value))}>
+                  {menu.rosters.map((r) => <option key={r.townHall} value={r.townHall}>Town Hall {r.townHall}</option>)}
+                </select>
+              </label>
+              <ArmyShelf key={attacker} menu={menu} roster={roster} choice={choice} onChange={setChoice} onMenu={onMenu} />
               <ArmyPicker roster={roster} choice={choice} icons={icons} onChange={setChoice} />
             </>
           )}
@@ -105,7 +111,7 @@ export function StartForm({ menu, icons, onStart, onWatch }: StartFormProps) {
           </label>
         </>
       )}
-      <button type="submit">{recorded ? "Watch battle" : "Start battle"}</button>
+      {(!recorded || menu.replays.length > 0) && <button type="submit">{recorded ? "Watch battle" : "Start battle"}</button>}
     </form>
   );
 }

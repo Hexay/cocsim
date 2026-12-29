@@ -6,6 +6,7 @@ from cocsim import content
 from cocsim.viewer import armies, villages
 from cocsim.viewer.attack import Attack, autopilot, before
 from cocsim.viewer.game import Game
+from cocsim.viewer.roster import roster, suggest
 
 SOURCE = {"buildings": [{"name": "Town Hall", "level": 18, "x": 20, "y": 20}, {"name": "Cannon", "level": 5, "x": 28, "y": 20}],
           "traps": [{"name": "Bomb", "level": 2, "x": 15, "y": 15}],
@@ -27,8 +28,8 @@ def small(town_hall):
 
 @pytest.mark.parametrize("town_hall", range(1, 20))
 def test_a_suggested_army_fits_and_fights(simulator, town_hall):
-    has = armies.roster(town_hall)
-    choice = armies.suggest(has)
+    has = roster(town_hall)
+    choice = suggest(has)
     space = {u["name"]: u["space"] for u in has["units"]}
     assert 0 < sum(space[n] * c for n, c in choice["units"].items()) <= has["space"]["units"]
     game = Game(Attack.on_village(simulator, small(town_hall), armies.army(town_hall, choice), 1), autopilot, "small")
@@ -37,10 +38,10 @@ def test_a_suggested_army_fits_and_fights(simulator, town_hall):
 
 
 def test_what_a_town_hall_has():
-    names = {t: {u["name"] for u in armies.roster(t)["units"]} for t in (1, 9, 12)}
+    names = {t: {u["name"] for u in roster(t)["units"]} for t in (1, 9, 12)}
     assert "Barbarian" in names[1] and "Dragon" not in names[1]
     assert "Dragon" in names[9] and "Super Archer" not in names[9] and "Super Archer" in names[12]
-    assert not armies.roster(13)["pets"] and armies.roster(14)["pets"]
+    assert not roster(13)["pets"] and roster(14)["pets"]
     with pytest.raises(ValueError, match="no Dragon"):
         armies.army(1, {"units": {"Dragon": 1}})
 
@@ -68,7 +69,7 @@ def test_a_recorded_battle_can_be_taken_over(simulator):
     cut = before(doc, middle)
     assert len(cut["cmd"]) == len(doc["cmd"]) - 10
     attack = Attack.recorded(simulator, cut)
-    attack.session.step(middle + 8)
+    attack.follow(middle + 8)
     attack.look()
     assert sum(attack.left()) == 10
 

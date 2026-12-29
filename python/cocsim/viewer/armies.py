@@ -1,16 +1,14 @@
-"""What an attacker of each Town Hall can bring, from the game's tables, and what a battle's army comes down to."""
+"""A battle's army: from what a person chose to a scenario army, and from that to the cards placed one by one.
+
+A choice is {"units", "sieges", "spells": {name: count}, "heroes": [{"name", "equipment": [name], "pet": name or None}],
+"castle": {"units", "sieges", "spells"}}; "castle" is what the clan gave."""
 from typing import NamedTuple
 
 from cocsim import content
-from cocsim.replay.avatar import _building_level, _top_levels
+from cocsim.viewer.roster import roster
 
-BARRACKS = ("Barracks", "Dark Barracks", "Siege Workshop", "Squad Barracks")
-GROUPS = {"Dark Barracks": "dark", "Squad Barracks": "squad"}
-FACTORIES = ("Spell Factory", "Dark Spell Factory")
-UNFINISHED = ("Unused", "Prototype", "DEPRECATED")
-HERO_SLOTS = ((13, 4), (11, 3), (8, 2), (4, 1))     # from this Town Hall on; as recorded battles have it, no table says
-HATCHES = "Phoenix Egg"     # a pet of the table that is a stage of another
-SPELL = ("Rage", "Healing", "Lightning")            # what a suggested army takes, the first there is
+COUNTED = {"units": "unit", "sieges": "unit", "spells": "spell"}
+WORN = 2        # pieces of equipment
 
 
 class Kind(NamedTuple):
@@ -27,119 +25,71 @@ class Kind(NamedTuple):
 WAIT = Kind("wait", None, "", "", 0, 0)
 
 
-def _count(town_hall: int, building: str) -> int:
-    """How many of a building a Town Hall allows; the table names a number only where it changes."""
-    rows = [r[0] for n, r in content.table("townhall_levels").items() if int(n) <= town_hall]
-    return max((r.get(building) or 0 for r in rows), default=0)
+def _levels(has: dict, choice: dict) -> dict[str, dict[str, int]]:
+    """The level of everything counted in `choice`."""
+    levels = {key: {t["name"]: t["level"] for t in has[key]} for key in COUNTED}
+    unknown = [n for key in COUNTED for n in choice.get(key) or {} if n not in levels[key]]
+    if unknown:
+        raise ValueError("this Town Hall has no %s" % ", ".join(unknown))
+    return {key: {n: levels[key][n] for n in choice.get(key) or {}} for key in COUNTED}
 
 
-def _at(building: str, town_hall: int) -> dict:
-    level = _building_level(building, town_hall)
-    return content.table("buildings")[building][level - 1] if level else {}
-
-
-def _finished(name: str, row: dict) -> bool:
-    return not row.get("DisableProduction") and not row.get("Deprecated") and not name.startswith(UNFINISHED)
-
-
-def roster(town_hall: int) -> dict:
-    """{"units", "sieges", "spells": [{"name", "level", "space", "group"}], "heroes": [{"name", "level", "equipment"}],
-    "pets": [{"name", "level"}], "space": {"units", "spells", "sieges", "heroes"}} with every level at its highest."""
-    originals = {r[0]["Replacement"]: r[0] for r in content.table("super_licences").values()}
-    lab = _top_levels("characters", "Laboratory", "LaboratoryLevel", town_hall)
-    spell_lab = _top_levels("spells", "Laboratory", "LaboratoryLevel", town_hall)
-    units, sieges, spells = [], [], []
-    for name, rows in content.table("characters").items():
-        row, producer = rows[0], rows[0].get("ProductionBuilding")
-        if producer not in BARRACKS or not _finished(name, row) or name not in lab:
-            continue
-        if (row.get("BarrackLevel") or 1) > _building_level(producer, town_hall) or (row.get("UnlockByTH") or 1) > town_hall:
-            continue
-        if name in originals and lab[originals[name]["Original"]] < originals[name]["MinOriginalLevel"]:
-            continue
-        if row.get("EnabledBySuperLicence") and name not in originals:
-            continue
-        group = "super" if name in originals else "event" if row.get("EnabledByCalendar") else GROUPS.get(producer, "elixir")
-        level = sum((r.get("UpgradeLevelByTH") or 1) <= town_hall for r in rows[:lab[name]])
-        entry = {"name": name, "level": max(level, 1), "space": row.get("HousingSpace") or 1, "group": group}
-        (sieges if producer == "Siege Workshop" else units).append(entry)
-    for name, rows in content.table("spells").items():
-        row = rows[0]
-        if row.get("ProductionBuilding") in FACTORIES and _finished(name, row) \
-                and (row.get("SpellForgeLevel") or 1) <= _building_level(row["ProductionBuilding"], town_hall):
-            spells.append({"name": name, "level": max(spell_lab[name], 1), "space": row.get("HousingSpace") or 1,
-                           "group": "event" if row.get("EnabledByCalendar") else "elixir"})
-    camps = _count(town_hall, "Army Camp") * (_at("Army Camp", town_hall).get("HousingSpace") or 0)
-    return {"units": units, "sieges": sieges, "spells": spells, "heroes": _heroes(town_hall), "pets": _pets(town_hall),
-            "space": {"units": camps, "spells": sum(_at(f, town_hall).get("HousingSpaceAlt") or 0 for f in FACTORIES),
-                      "sieges": 1 if sieges else 0, "heroes": next((n for th, n in HERO_SLOTS if town_hall >= th), 0)}}
-
-
-def _heroes(town_hall: int) -> list[dict]:
-    smith, gear = _building_level("Blacksmith", town_hall), content.table("character_items")
-
-    def item(name):
-        return {"name": name, "level": max(sum(1 for r in gear[name] if (r.get("RequiredBlacksmithLevel") or 1) <= smith), 1)}
-    out = []
-    for name, rows in content.table("heroes").items():
-        level = sum(1 for r in rows if (r.get("RequiredTownHallLevel") or 99) <= town_hall)
-        if name.startswith("BB ") or not level:
-            continue
-        worn = [n.strip() for n in str(rows[0].get("DefaultItems") or "").split(";") if n.strip() in gear]
-        out.append({"name": name, "level": level, "equipment": [item(n) for n in worn] if smith else []})
-    return out
-
-
-def _pets(town_hall: int) -> list[dict]:
-    house, tops = _building_level("Pet House", town_hall), _top_levels("pets", "Pet House", "LaboratoryLevel", town_hall)
-    return [{"name": n, "level": tops[n]} for n, rows in content.table("pets").items()
-            if house and tops[n] and not rows[0].get("Deprecated") and n != HATCHES]
-
-
-def suggest(has: dict) -> dict:
-    """A plain army for a roster: its two sturdiest everyday troops, one kind of spell, and all the heroes it may bring."""
-    sturdy = sorted((u for u in has["units"] if u["group"] == "elixir"), reverse=True,
-                    key=lambda u: content.table("characters")[u["name"]][u["level"] - 1]["Hitpoints"] / u["space"] ** 0.5)[:2]
-    units, room = {}, has["space"]["units"]
-    for unit, share in zip(sturdy, (0.7, 1)):
-        units[unit["name"]] = int(room * share) // unit["space"]
-        room -= units[unit["name"]] * unit["space"]
-    spells = {s["name"]: has["space"]["spells"] // s["space"] for s in has["spells"]}
-    spell = next((n for n in SPELL if n in spells), None)
-    return {"units": units, "sieges": {s["name"]: 1 for s in has["sieges"][:1]},
-            "spells": {spell: spells[spell]} if spell else {},
-            "heroes": [h["name"] for h in has["heroes"][:has["space"]["heroes"]]]}
+def _hero(has: dict, chosen: dict) -> dict:
+    hero = next((h for h in has["heroes"] if h["name"] == chosen["name"]), None)
+    if not hero:
+        raise ValueError("this Town Hall has no %s" % chosen["name"])
+    worn, pet = chosen.get("equipment") or [], chosen.get("pet")
+    items = {i["name"]: i for i in hero["equipment"]}
+    pets = {p["name"]: p for p in has["pets"]}
+    if len(worn) > WORN or len(set(worn)) < len(worn) or not items.keys() >= set(worn):
+        raise ValueError("%s can't wear %s" % (hero["name"], ", ".join(worn)))
+    if pet and pet not in pets:
+        raise ValueError("this Town Hall has no %s" % pet)
+    return {"hero": hero["name"], "level": hero["level"], "equipment": [items[n] for n in worn],
+            **({"pet": pets[pet]} if pet else {})}
 
 
 def army(town_hall: int, choice: dict) -> dict:
-    """A scenario army from {"units", "sieges", "spells": {name: count}, "heroes": [name]} at the highest levels."""
-    has = roster(town_hall)
-    levels = {t["name"]: t["level"] for t in has["units"] + has["sieges"] + has["spells"]}
-    unknown = [n for key in ("units", "sieges", "spells") for n in choice.get(key) or {} if n not in levels]
-    if unknown:
-        raise ValueError("Town Hall %d has no %s" % (town_hall, ", ".join(unknown)))
-    heroes = [h for h in has["heroes"] if h["name"] in (choice.get("heroes") or [])]
-    pets = iter(has["pets"])
+    """The scenario army of a choice, at the highest levels."""
+    has, castle = roster(town_hall), choice.get("castle") or {}
+    own, given = _levels(has, choice), _levels(has, castle)
+    if any((castle.get("units") or {}).values()) and not own["sieges"] and not given["sieges"]:
+        raise ValueError("Clan Castle troops need a siege machine to carry them")
+    heroes = [_hero(has, h) for h in choice.get("heroes") or []]
+    pets = [h["pet"]["name"] for h in heroes if "pet" in h]
+    if len(set(pets)) < len(pets):
+        raise ValueError("a pet can go with one hero only")
 
-    def rows(key, name):
-        return [{name: n, "count": int(c)} for n, c in (choice.get(key) or {}).items() if int(c) > 0]
-    return {"town_hall": town_hall, "units": rows("units", "unit"), "sieges": rows("sieges", "unit"),
-            "spells": rows("spells", "spell"),
-            "troop_levels": {n: levels[n] for key in ("units", "sieges") for n in choice.get(key) or {}},
-            "spell_levels": {n: levels[n] for n in choice.get("spells") or {}},
-            "heroes": [{"hero": h["name"], "level": h["level"], "equipment": h["equipment"],
-                        **({"pet": pet} if (pet := next(pets, None)) else {})} for h in heroes]}
+    def rows(chosen, key, levels=None):
+        return [{COUNTED[key]: n, "count": int(c), **({"level": levels[key][n]} if levels else {})}
+                for n, c in (chosen.get(key) or {}).items() if int(c) > 0]
+    return {"town_hall": town_hall, **{key: rows(choice, key) for key in COUNTED},
+            "troop_levels": own["units"] | own["sieges"], "spell_levels": own["spells"], "heroes": heroes,
+            "clan_castle": {"units": [r for key in COUNTED for r in rows(castle, key, given)],
+                            "capacity": has["castle"]["units"]}}
 
 
 def choice_of(brought: dict) -> dict:
     """What `army` takes, from a recorded battle's army."""
-    return {**{key: {r[name]: r["count"] for r in brought[key] if isinstance(r[name], str)}
-               for key, name in (("units", "unit"), ("sieges", "unit"), ("spells", "spell"))},
-            "heroes": [h["hero"] for h in brought["heroes"]]}
+    castle = (brought.get("clan_castle") or {}).get("units") or []
+
+    def counts(rows, name, among=lambda n: True):
+        return {r[name]: r["count"] for r in rows if isinstance(r.get(name), str) and among(r[name])}
+    return {**{key: counts(brought[key], name) for key, name in COUNTED.items()},
+            "heroes": [{"name": h["hero"], "equipment": [i["name"] for i in h["equipment"]], "pet": h.get("pet", {}).get("name")}
+                       for h in brought["heroes"]],
+            "castle": {"units": counts(castle, "unit", lambda n: not _is_siege(n)), "spells": counts(castle, "spell"),
+                       "sieges": counts(castle, "unit", _is_siege)}}
+
+
+def _is_siege(unit) -> bool:
+    name = content.names("characters").get(unit) if isinstance(unit, int) else unit
+    return content.table("characters")[name][0].get("ProductionBuilding") == "Siege Workshop"
 
 
 def kinds(brought: dict) -> list[Kind]:
-    """The cards of a scenario army, waiting first and the heroes' abilities last."""
+    """The cards of a scenario army, waiting first and the heroes' abilities last. The Clan Castle's troops are "carried" by
+    a siege machine, not placed."""
     def card(method, table, name, count, **more):
         id = name if isinstance(name, int) else content.ids(table)[name]
         return Kind(str(name), method, table, str(name), id, count, **more)
@@ -147,7 +97,8 @@ def kinds(brought: dict) -> list[Kind]:
     heroes = [h["hero"] for h in brought.get("heroes") or []]
     return [WAIT, *(card("deploy", "characters", u["unit"], u["count"]) for u in brought.get("units") or []),
             *(card("deploy", "characters", u["unit"], u["count"]) for u in brought.get("sieges") or []),
-            *(card("deploy", "characters", u["unit"], u["count"], castle=True) for u in castle if "unit" in u),
+            *(card("deploy" if _is_siege(u["unit"]) else "carried", "characters", u["unit"], u["count"], castle=True)
+              for u in castle if "unit" in u),
             *(card("hero", "heroes", h, 1) for h in heroes),
             *(card("spell", "spells", s["spell"], s["count"]) for s in brought.get("spells") or []),
             *(card("spell", "spells", s["spell"], s["count"], castle=True) for s in castle if "spell" in s),

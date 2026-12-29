@@ -1,25 +1,24 @@
-"""One battle being watched: it plays ahead of the viewer and can be taken over from any moment it has passed."""
+"""One battle being watched: it plays ahead of the viewer, and can be taken over or changed from any moment it has passed."""
 import json
 import threading
 
 from cocsim import content
-from cocsim.geometry import TILE, footprint
-from cocsim.replay.build import IDS
+from cocsim.geometry import TILE
+from cocsim.viewer.layout import layout
 
 FRAME_SUBS = 8          # sub-steps between frames
 SNAPSHOT_FRAMES = 10    # frames between the moments a fork starts from
-CLASSES = ("Defense", "Resource", "Army")
-UNITS = ("characters", "heroes", "pets")
 
 
 class Game:
-    """`attack` is an Attack (attack.py). `mind`: None when a person attacks or the battle is a recorded one."""
+    """`attack` is an Attack (attack.py). `mind`: None when a person attacks or the battle is a recorded one. `taps` is all
+    that was done, and what is still to be done: [{"sub", "kind", "where", "refused"}], `done` of them are over."""
 
     def __init__(self, attack, mind, name):
         self.attack, self.mind, self.name = attack, mind, name
         self.lock = threading.Lock()
         self.frames, self.decisions, self.snapshots = [], [], []
-        self.taps = list(attack.script)
+        self.taps, self.done = [{**t, "refused": None} for t in attack.script], 0
         self.next_choice = attack.session.sub
         self._frame()
 
@@ -47,8 +46,22 @@ class Game:
         decision, refused, wait = attack.choose(self.mind)
         self.decisions.append({"sub": sub, **decision, "score": attack.seen["stars"] + attack.seen["pct"] / 100})
         if decision["kind"] and refused is None:
-            self.taps.append({"sub": sub, "kind": decision["kind"], "where": decision["where"]})
+            self._did(decision["kind"], decision["where"])
         self.next_choice = sub + wait
+
+    def _did(self, kind, where):
+        self.taps.append({"sub": self.attack.session.sub, "kind": kind, "where": where, "refused": None})
+        self.done = len(self.taps)
+
+    def _follow(self):
+        """Does the taps that are due; the sub-step of the next one, if any."""
+        while self.done < len(self.taps):
+            tap = self.taps[self.done]
+            if tap["sub"] > self.attack.session.sub:
+                return tap["sub"]
+            tap["refused"] = self.attack.act(tap["kind"], tap["where"])
+            self.done += 1
+        return None
 
     def advance(self, until):
         """Plays to sub-step `until` or the end."""
@@ -57,7 +70,8 @@ class Game:
             if self.mind and session.sub >= self.next_choice:
                 self._choose()
             due = self.frames[-1]["sub"] + FRAME_SUBS
-            stop = min(due, self.next_choice) if self.mind else due
+            tap = self._follow()
+            stop = min(due, self.next_choice if self.mind else due, due if tap is None else tap)
             session.step(stop - session.sub)
             if session.sub >= due or session.sub < stop:
                 self._frame()
@@ -67,8 +81,19 @@ class Game:
         where = None if self.attack.kinds[kind].method == "ability" else [x, y]
         refused = self.attack.act(kind, where)
         if refused is None:
-            self.taps.append({"sub": self.attack.session.sub, "kind": kind, "where": where})
+            self._did(kind, where)
         return refused
+
+    def changed(self, taps):
+        """The same battle with other taps, played again from the last moment kept before the first difference."""
+        taps = sorted(taps, key=lambda t: t["sub"])
+        now = [[t[k] for k in ("sub", "kind", "where")] for t in self.taps]
+        new = [[t[k] for k in ("sub", "kind", "where")] for t in taps]
+        same = next((i for i, (a, b) in enumerate(zip(now, new)) if a != b), min(len(now), len(new)))
+        differs = min((t[0] for t in now[same:same + 1] + new[same:same + 1]), default=self.attack.session.sub)
+        twin = self.fork(max(differs, self.frames[0]["sub"]), None, self.name)
+        twin.taps += [{**t, "refused": None} for t in taps[twin.done:]]
+        return twin
 
     def fork(self, sub, mind, name):
         """The same battle until sub-step `sub`, then `mind`'s."""
@@ -82,29 +107,19 @@ class Game:
         twin.frames = [f for f in self.frames if f["sub"] <= at]
         twin.snapshots = [s for s in self.snapshots if s[0] <= at]
         twin.decisions = [d for d in self.decisions if d["sub"] < at]
-        twin.taps = [t for t in self.taps if t["sub"] < at]
+        twin.taps = [dict(t) for t in self.taps if t["sub"] < at]
+        twin.done = len(twin.taps)
         twin.next_choice = next_choice
         attack.look()
         return twin
 
     def layout(self):
         """What does not change during the battle, for drawing."""
-        attack, base = self.attack, self.attack.base
-        rows, ids = [], content.ids("buildings")
-        for i, b in enumerate(base["buildings"]):
-            levels = content.table("buildings")[b["name"]]
-            w, h = footprint("buildings", b["name"])
-            reach, air = _reach(levels[b["level"] - 1], b.get("alt_mode"))
-            rows.append({"id": attack.building_id(i), "data": ids[b["name"]], "name": b["name"], "level": b["level"],
-                         "x": b["x"], "y": b["y"], "w": w, "h": h, "class": _class(b["name"], levels[0]),
-                         "other": bool(b.get("alt_mode")), "range": reach, "air": air})
-        traps = [{"id": t.get("id", IDS["traps"] + i), "name": t["name"], "level": t["level"], "x": t["x"], "y": t["y"],
-                  "w": footprint("traps", t["name"])[0]} for i, t in enumerate(base["traps"])]
-        hall = next(b["level"] for b in base["buildings"] if b["name"] == "Town Hall")
-        return {"name": self.name, "townHall": hall, "buildings": rows, "traps": traps,
+        attack = self.attack
+        return {"name": self.name, **layout(attack.base),
                 "kinds": [{"label": k.label, "method": k.method or "wait", "table": k.table, "name": k.name, "id": k.id,
                            "castle": k.castle} for k in attack.kinds],
-                "flying": _flying(), "ring": [[x * TILE, y * TILE] for x, y in filter(None, attack.ring)]}
+                "ring": [[x * TILE, y * TILE] for x, y in filter(None, attack.ring)]}
 
     def replay(self):
         return json.dumps(self.attack.session.replay())
@@ -113,20 +128,3 @@ class Game:
 def _radius(spell, level):
     """How far a spell reaches, in tiles."""
     return (content.table("spells")[content.names("spells")[spell]][level].get("Radius") or 0) / 100
-
-
-def _reach(row, other):
-    """Range in tiles, and whether it shoots at air."""
-    pre = "Alt" if other and (row.get("AltAttackRange") or row.get("AltDPS")) else ""
-    return (row.get(pre + "AttackRange") or 0) / 100, bool(row.get(pre + "AirTargets"))
-
-
-def _flying():
-    """The ids of everything that flies."""
-    return [content.ids(t)[name] for t in UNITS for name, rows in content.table(t).items() if rows[0].get("IsFlying")]
-
-
-def _class(name, row):
-    if name in ("Wall", "Town Hall"):
-        return name
-    return row["BuildingClass"] if row.get("BuildingClass") in CLASSES else "Other"

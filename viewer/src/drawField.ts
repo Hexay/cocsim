@@ -43,12 +43,17 @@ function drawBox(g: CanvasRenderingContext2D, c: Camera, { x, y, w, h, up }: Box
   polygon(g, [at(x, y, up), at(x + w, y, up), at(x + w, y + h, up), at(x, y + h, up)], shades.top);
 }
 
-function circle(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, r: number) {
+export function circle(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, r: number) {
   const [px, py] = toScreen(c, x, y);
   const s = scaleOf(c) * r;
   g.beginPath();
   if (c.view === "top") g.arc(px, py, s, 0, 2 * Math.PI);
   else g.ellipse(px, py, s * Math.SQRT2, s * Math.SQRT2 * 0.75, 0, 0, 2 * Math.PI);
+}
+
+/** A see-through patch on the ground, in tiles. */
+export function drawPatch(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, w: number, h: number, fill: string) {
+  polygon(g, [toScreen(c, x, y), toScreen(c, x + w, y), toScreen(c, x + w, y + h), toScreen(c, x, y + h)], fill);
 }
 
 function healthBar(g: CanvasRenderingContext2D, x: number, y: number, width: number, share: number, colour: string) {

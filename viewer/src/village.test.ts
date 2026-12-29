@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import type { Base, Placeable } from "./api";
+import { type Things, asBattle, clashes, fromBase, keyOf, pieceAt, toBase } from "./village";
+
+const thing = (table: Placeable["table"], name: string, w: number, kind: Placeable["class"]): Placeable => (
+  { table, name, w, h: w, data: 1, count: 2, top: 5, class: kind, range: 9, otherRange: 7, air: false, modes: true });
+const things: Things = new Map([
+  thing("buildings", "Town Hall", 4, "Town Hall"), thing("buildings", "Cannon", 3, "Defense"), thing("traps", "Bomb", 1, "Trap"),
+  thing("heroes", "Barbarian King", 2, "Hero"),
+].map((t) => [keyOf(t), t]));
+const base: Base = {
+  town_hall: 9, match_type: 5,
+  buildings: [{ name: "Town Hall", level: 9, x: 20, y: 20, client: { wp_lvl: 1 } }, { name: "Cannon", level: 3, x: 24, y: 20, alt_mode: true }],
+  traps: [{ name: "Bomb", level: 1, x: 30, y: 30 }],
+  heroes: [{ hero: "Barbarian King", level: 4, x: 10, y: 10, mode: 1 }],
+};
+
+describe("a village", () => {
+  it("comes back out with everything that went in", () => {
+    expect(toBase(fromBase(base))).toEqual(base);
+  });
+
+  it("knows what stands on what, and off the map", () => {
+    const village = fromBase(base);
+    expect([...clashes(village, things)]).toEqual([]);
+    village.pieces[1]!.x = 23;
+    village.pieces[2]!.x = 49;
+    expect([...clashes(village, things)].sort()).toEqual([1, 2, 3]);
+  });
+
+  it("finds pieces by any of their tiles", () => {
+    expect(pieceAt(fromBase(base), things, 26.9, 22.9)?.name).toBe("Cannon");
+    expect(pieceAt(fromBase(base), things, 27, 22)).toBeUndefined();
+  });
+
+  it("is drawn as a battle standing still", () => {
+    const { frames, layout } = asBattle(fromBase(base), things);
+    expect(layout.buildings.map((b) => [b.name, b.other, b.range])).toEqual([["Town Hall", false, 9], ["Cannon", true, 7]]);
+    expect([layout.traps.length, frames[0]!.units.length]).toEqual([1, 1]);
+  });
+});

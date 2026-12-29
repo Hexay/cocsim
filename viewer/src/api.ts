@@ -4,17 +4,23 @@ const int = z.number().int();
 const place = z.tuple([int, int]);
 
 /** How many of what an attacker brings, by name. */
-const Choice = z.object({
-  units: z.record(int), sieges: z.record(int), spells: z.record(int), heroes: z.array(z.string()),
+const Counts = z.object({ units: z.record(int), sieges: z.record(int), spells: z.record(int) });
+const Choice = Counts.extend({
+  heroes: z.array(z.object({ name: z.string(), equipment: z.array(z.string()), pet: z.string().nullable() })),
+  /** what the clan gave */
+  castle: Counts,
 });
+const Levelled = z.object({ name: z.string(), level: int });
 const Thing = z.object({ name: z.string(), level: int, space: int, group: z.string() });
 const Roster = z.object({
   townHall: int,
   units: z.array(Thing),
   sieges: z.array(Thing),
   spells: z.array(Thing),
-  heroes: z.array(z.object({ name: z.string(), level: int })),
+  heroes: z.array(Levelled.extend({ equipment: z.array(Levelled), wears: z.array(z.string()) })),
+  pets: z.array(Levelled),
   space: z.object({ units: int, spells: int, sieges: int, heroes: int }),
+  castle: z.object({ units: int, spells: int, sieges: int }),
   suggested: Choice,
 });
 
@@ -23,8 +29,21 @@ const Menu = z.object({
   villages: z.array(z.object({ townHall: int, names: z.array(z.string()) })),
   replays: z.array(z.object({ name: z.string(), attacker: int, defender: int, choice: Choice })),
   rosters: z.array(Roster),
+  ownVillages: z.array(z.object({ name: z.string(), townHall: int })),
+  ownArmies: z.array(z.object({ name: z.string(), attacker: int, choice: Choice })),
 });
 
+/** A village as docs/scenarios.md describes it; what is not named here is kept as it is. */
+const Placed = z.object({ level: int, x: int, y: int, alt_mode: z.boolean().optional() }).passthrough();
+export const Base = z.object({
+  town_hall: int,
+  buildings: z.array(Placed.extend({ name: z.string() }).passthrough()),
+  traps: z.array(Placed.extend({ name: z.string() }).passthrough()).default([]),
+  heroes: z.array(Placed.extend({ hero: z.string() }).passthrough()).default([]),
+}).passthrough();
+const Named = z.object({ name: z.string(), base: Base });
+
+const Classes = z.enum(["Wall", "Town Hall", "Defense", "Resource", "Army", "Other"]);
 const Building = z.object({
   id: int,
   /** the id its kind has in the game's tables */
@@ -34,15 +53,31 @@ const Building = z.object({
   y: z.number(),
   w: z.number(),
   h: z.number(),
-  class: z.enum(["Wall", "Town Hall", "Defense", "Resource", "Army", "Other"]),
+  class: Classes,
   range: z.number(),
   air: z.boolean(),
   /** in its other mode */
   other: z.boolean(),
 });
 
+/** Something a village can have: how many, up to which level, and its size in tiles. */
+const Placeable = z.object({
+  table: z.enum(["buildings", "traps", "heroes"]),
+  data: int, name: z.string(),
+  count: int,
+  top: int,
+  w: int,
+  h: int,
+  class: z.union([Classes, z.enum(["Trap", "Hero"])]),
+  range: z.number(),
+  otherRange: z.number(),
+  air: z.boolean(),
+  /** has another mode */
+  modes: z.boolean(),
+});
+
 const Kind = z.object({
-  label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability"]), table: z.string(), name: z.string(),
+  label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability", "carried"]), table: z.string(), name: z.string(),
   id: int, castle: z.boolean(),
 });
 
@@ -90,7 +125,7 @@ const Decision = z.object({
   score: z.number(),
 });
 
-const Tap = z.object({ sub: int, kind: int, where: place.nullable() });
+const Tap = z.object({ sub: int, kind: int, where: place.nullable(), refused: z.string().nullable() });
 
 const News = z.object({
   frames: z.array(Frame),
@@ -105,9 +140,17 @@ export type Menu = z.infer<typeof Menu>;
 export type Roster = z.infer<typeof Roster>;
 export type Choice = z.infer<typeof Choice>;
 export type Kind = z.infer<typeof Kind>;
+export type Counts = z.infer<typeof Counts>;
+export type Base = z.infer<typeof Base>;
+export type Named = z.infer<typeof Named>;
+export type Placeable = z.infer<typeof Placeable>;
+export type VillageRef =
+  | { type: "imported"; townHall: number; index: number }
+  | { type: "own"; name: string }
+  | { type: "starter" | "empty"; townHall: number }
+  | { type: "base"; name: string; base: Base };
 export interface Order {
-  townHall: number;
-  index: number;
+  village: VillageRef;
   /** the attacker's Town Hall */
   attacker: number;
   choice: Choice;
@@ -122,7 +165,7 @@ export type Tap = z.infer<typeof Tap>;
 export type News = z.infer<typeof News>;
 export type Started = z.infer<typeof Started>;
 
-async function call<T>(schema: z.ZodType<T>, path: string, body?: unknown): Promise<T> {
+async function call<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, path: string, body?: unknown): Promise<T> {
   const init = body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const response = await fetch(`/api/${path}`, init || undefined);
   const value: unknown = await response.json();
@@ -139,4 +182,14 @@ export const advance = (id: number, until: number, frames: number, decisions: nu
   call(News, "advance", { id, until, frames, decisions });
 export const tap = (id: number, kind: number, x: number, y: number) => call(Tapped, "tap", { id, kind, x, y });
 export const fork = (id: number, sub: number, mind: string) => call(Started, "fork", { id, sub, mind });
+export const play = (name: string, replay: unknown) => call(Started, "play", { name, replay });
+export const edit = (id: number, taps: Pick<Tap, "sub" | "kind" | "where">[]) => call(Started, "edit", { id, taps });
+export const getVillage = (ref: VillageRef) => call(Named, "village", ref);
+export const getThings = (townHall: number) => call(z.object({ things: z.array(Placeable) }), "things", { townHall });
+export const saveVillage = (name: string, value: Base) => call(Menu, "save", { shelf: "villages", name, value });
+export const saveArmy = (name: string, value: { attacker: number; choice: Choice }) =>
+  call(Menu, "save", { shelf: "armies", name, value });
+export const remove = (shelf: "villages" | "armies", name: string) => call(Menu, "delete", { shelf, name });
+export const readLink = (link: string) => call(z.object({ choice: Choice }), "readlink", { link });
+export const writeLink = (choice: Choice) => call(z.object({ link: z.string() }), "writelink", { choice });
 export const replayUrl = (id: number) => `/api/replay/${id}`;

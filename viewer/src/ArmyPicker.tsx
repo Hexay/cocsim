@@ -1,4 +1,6 @@
-import type { Choice, Roster } from "./api";
+import type { Choice, Counts, Roster } from "./api";
+import { CardGrid } from "./CardGrid";
+import { HeroPicker } from "./HeroPicker";
 
 interface ArmyPickerProps {
   roster: Roster;
@@ -7,8 +9,6 @@ interface ArmyPickerProps {
   icons: Record<string, string>;
   onChange: (choice: Choice) => void;
 }
-
-type Counted = "units" | "spells" | "sieges";
 
 const GROUPS = [
   { title: "Troops", key: "units", table: "characters", group: "elixir" },
@@ -20,25 +20,21 @@ const GROUPS = [
   { title: "Event troops", key: "units", table: "characters", group: "event" },
   { title: "Event spells", key: "spells", table: "spells", group: "event" },
 ] as const;
+const CASTLE = [
+  { title: "Troops", key: "units", table: "characters" },
+  { title: "Spells", key: "spells", table: "spells" },
+  { title: "Siege machine", key: "sieges", table: "characters" },
+] as const;
 
-/** Housing space taken by one sort of thing. */
-function taken(roster: Roster, choice: Choice, key: Counted): number {
-  return roster[key].reduce((sum, t) => sum + (key === "sieges" ? 1 : t.space) * (choice[key][t.name] ?? 0), 0);
-}
+/** Siege machines are counted, everything else takes housing space. */
+const things = (roster: Roster, key: keyof Counts) => (key === "sieges" ? roster.sieges.map((s) => ({ ...s, space: 1 })) : roster[key]);
+
+const taken = (roster: Roster, counts: Counts, key: keyof Counts) =>
+  things(roster, key).reduce((sum, t) => sum + t.space * (counts[key][t.name] ?? 0), 0);
 
 export function ArmyPicker({ roster, choice, icons, onChange }: ArmyPickerProps) {
-  const change = (key: Counted, name: string, by: number) => {
-    const counts = { ...choice[key], [name]: Math.max((choice[key][name] ?? 0) + by, 0) };
-    if (!counts[name]) delete counts[name];
-    onChange({ ...choice, [key]: counts });
-  };
-  const toggle = (hero: string) => onChange({
-    ...choice, heroes: choice.heroes.includes(hero) ? choice.heroes.filter((h) => h !== hero) : [...choice.heroes, hero],
-  });
-  const face = (table: string, name: string) => {
-    const icon = icons[`${table}/${name}`];
-    return icon ? <img src={icon} alt="" /> : <span>{name}</span>;
-  };
+  const { castle } = choice;
+  const carried = Object.keys(castle.units).length > 0 && !Object.keys({ ...choice.sieges, ...castle.sieges }).length;
   return (
     <div className="picker">
       <p className="quiet">
@@ -46,46 +42,38 @@ export function ArmyPicker({ roster, choice, icons, onChange }: ArmyPickerProps)
         Click to add, right-click to remove.
       </p>
       {roster.heroes.length > 0 && (
-        <section>
-          <h3>Heroes, up to {roster.space.heroes}</h3>
-          <div className="cards">
-            {roster.heroes.map((h) => {
-              const chosen = choice.heroes.includes(h.name);
-              return (
-                <button
-                  key={h.name} type="button" className="card" title={`${h.name}, level ${h.level}`} aria-pressed={chosen}
-                  disabled={!chosen && choice.heroes.length >= roster.space.heroes} onClick={() => toggle(h.name)}
-                >
-                  {face("heroes", h.name)}
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <HeroPicker roster={roster} heroes={choice.heroes} icons={icons} onChange={(heroes) => onChange({ ...choice, heroes })} />
       )}
       {GROUPS.map(({ title, key, table, group }) => {
-        const things = roster[key].filter((t) => t.group === group);
-        const free = roster.space[key] - taken(roster, choice, key);
-        return things.length > 0 && (
+        const shown = things(roster, key).filter((t) => t.group === group);
+        return shown.length > 0 && (
           <details key={title} open={group === "elixir"}>
             <summary>{title}</summary>
-            <div className="cards">
-              {things.map((t) => (
-                <button
-                  key={t.name} type="button" className="card" title={`${t.name}, level ${t.level}, space ${t.space}`}
-                  aria-pressed={Boolean(choice[key][t.name])}
-                  onClick={() => { if ((key === "sieges" ? 1 : t.space) <= free) change(key, t.name, 1); }}
-                  onContextMenu={(e) => { e.preventDefault(); change(key, t.name, -1); }}
-                  onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") change(key, t.name, -1); }}
-                >
-                  {face(table, t.name)}
-                  {choice[key][t.name] && <b>{choice[key][t.name]}</b>}
-                </button>
-              ))}
-            </div>
+            <CardGrid
+              table={table} things={shown} counts={choice[key]} free={roster.space[key] - taken(roster, choice, key)} icons={icons}
+              onChange={(counts) => onChange({ ...choice, [key]: counts })}
+            />
           </details>
         );
       })}
+      {roster.castle.units > 0 && (
+        <details>
+          <summary>
+            Clan Castle: troops {taken(roster, castle, "units")}/{roster.castle.units}, spells {taken(roster, castle, "spells")}/{roster.castle.spells}
+          </summary>
+          {CASTLE.filter(({ key }) => roster.castle[key] > 0).map(({ title, key, table }) => (
+            <section key={key}>
+              <h3>{title}</h3>
+              <CardGrid
+                table={table} things={things(roster, key).filter((t) => t.group !== "squad")} counts={castle[key]}
+                free={roster.castle[key] - taken(roster, castle, key)} icons={icons}
+                onChange={(counts) => onChange({ ...choice, castle: { ...castle, [key]: counts } })}
+              />
+            </section>
+          ))}
+        </details>
+      )}
+      {carried && <p role="alert">Clan Castle troops ride in a siege machine: add one.</p>}
     </div>
   );
 }

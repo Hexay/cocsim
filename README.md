@@ -50,7 +50,7 @@ into a scenario you can edit. `run` releases the GIL, so one `Simulator` can pla
 `run(battle, trace=True)` also returns every unit and building over time in `result.raw["trace"]`.
 
 - [Play a battle step by step](docs/stepping.md): `sim.reset(battle)`, then deploy, step, observe and fork.
-- [Watch, fork and take over battles](docs/viewer.md) in the browser.
+- [Watch, change and compare battles, and build villages](docs/viewer.md) in the browser.
 - [Train a policy to attack](docs/rl.md) with reinforcement learning.
 
 ## Accuracy

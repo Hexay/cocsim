@@ -7,6 +7,8 @@ interface ArmyBarProps {
   frame: Frame;
   /** the card in hand, or null when the battle is only watched */
   chosen: number | null;
+  /** abilities can be used at any moment, as when an attack is planned */
+  anyAbility: boolean;
   notice: string;
   onChoose: (kind: number) => void;
   onAbility: (kind: number) => void;
@@ -14,7 +16,7 @@ interface ArmyBarProps {
 
 const iconOf = (kind: Kind) => `${kind.method === "ability" ? "ability" : kind.table}/${kind.name}`;
 
-export function ArmyBar({ layout, icons, frame, chosen, notice, onChoose, onAbility }: ArmyBarProps) {
+export function ArmyBar({ layout, icons, frame, chosen, anyAbility, notice, onChoose, onAbility }: ArmyBarProps) {
   const watching = chosen === null;
   return (
     <div className="army">
@@ -30,7 +32,7 @@ export function ArmyBar({ layout, icons, frame, chosen, notice, onChoose, onAbil
             className={`${icon ? "card" : ""} ${kind.castle ? "castle" : ""}`}
             type="button"
             aria-pressed={!ability && chosen === i}
-            disabled={ability ? !frame.ready[i] : count === 0}
+            disabled={ability ? !anyAbility && !frame.ready[i] : count === 0 || (!watching && kind.method === "carried")}
             onClick={() => { if (!watching) (ability ? onAbility : onChoose)(i); }}
           >
             {icon ? <img src={icon} alt={kind.label} /> : kind.label}

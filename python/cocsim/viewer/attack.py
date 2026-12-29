@@ -20,7 +20,7 @@ METHODS = {DEPLOY: "deploy", HERO_DEPLOY: "hero", CAST_SPELL: "spell", HERO_ABIL
 
 class Attack:
     """`base` is a scenario base; its buildings are numbered from the first of the list unless they carry an "id".
-    `script` is what a recorded attacker does: [{"sub", "kind", "where"}]."""
+    `script` is what a recorded attacker does, for game.py to do: [{"sub", "kind", "where"}]."""
 
     def __init__(self, session, base: dict, cards: list[Kind], script=()):
         self.session, self.base, self.kinds, self.script = session, base, cards, script
@@ -36,10 +36,11 @@ class Attack:
 
     @classmethod
     def recorded(cls, simulator, doc):
-        session = simulator.reset(doc)
+        """What no card stands for (recalled units, surrendering) stays in the battle's document and happens when it did."""
         with content.using(simulator.version):
             cards = kinds(army_of(doc))
-            return cls(session, base_of(doc), cards, _script(doc, cards))
+            script, rest = _script(doc, cards)
+            return cls(simulator.reset({**doc, "cmd": rest}), base_of(doc), cards, script)
 
     def look(self):
         self.seen = self.session.observe()
@@ -62,9 +63,19 @@ class Attack:
     def act(self, kind: int, where) -> str | None:
         """Why the game refuses it, if it does."""
         card = self.kinds[kind]
+        if card.method == "carried":
+            return "carried"
         if card.method in ("deploy", "spell"):
             return getattr(self.session, card.method)(card.id, *where, castle=card.castle)
         return getattr(self.session, card.method)(card.id, *(where if card.method == "hero" else ()))
+
+    def follow(self, until: int):
+        """Does its script up to sub-step `until`."""
+        for tap in self.script:
+            if tap["sub"] < until:
+                self.session.step(tap["sub"] - self.session.sub)
+                self.act(tap["kind"], tap["where"])
+        self.session.step(until - self.session.sub)
 
     def choose(self, mind) -> tuple[dict, str | None, int]:
         """Lets `mind` act: its decision, why the game refused it, and the sub-steps until its next."""
@@ -75,15 +86,18 @@ class Attack:
         return decision, refused, TAP_SUBS if kind else THINK_SUBS
 
 
-def _script(doc: dict, cards: list[Kind]) -> list[dict]:
+def _script(doc: dict, cards: list[Kind]) -> tuple[list[dict], list[dict]]:
+    """The commands that are a card's, as taps, and the others."""
     at = {(k.method, k.id, k.castle): i for i, k in enumerate(cards)}
-    out = []
+    out, rest = [], []
     for command in doc["cmd"]:
         method, c = METHODS.get(command["ct"]), command["c"]
         kind = at.get((method, c.get("d"), bool(c.get("a") or "dl" in c)))
         if kind:
             out.append({"sub": tick(command), "kind": kind, "where": [c["x"], c["y"]] if "x" in c else None})
-    return out
+        else:
+            rest.append(command)
+    return sorted(out, key=lambda t: t["sub"]), rest
 
 
 def _strength(card: Kind) -> int:

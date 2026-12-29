@@ -3,6 +3,8 @@ import { clockText } from "./playback";
 
 interface TimelineProps {
   battle: Battle;
+  /** the last moment that can be shown */
+  last: number;
   sub: number;
   playing: boolean;
   speed: number;
@@ -13,9 +15,9 @@ interface TimelineProps {
 
 const SPEEDS = [0.5, 1, 2, 4, 8];
 
-export function Timeline({ battle, sub, playing, speed, onPlay, onSpeed, onSeek }: TimelineProps) {
+export function Timeline({ battle, last: reached, sub, playing, speed, onPlay, onSpeed, onSeek }: TimelineProps) {
   const first = battle.frames[0]?.sub ?? 0;
-  const last = Math.max(battle.frames[battle.frames.length - 1]?.sub ?? 1, first + 1);
+  const last = Math.max(reached, first + 1);
   const left = (at: number) => `${((at - first) / (last - first)) * 100}%`;
   const stars = battle.frames.filter((f, i) => f.stars > (battle.frames[i - 1]?.stars ?? 0));
   const ended = battle.over !== null && sub >= last;
@@ -33,7 +35,7 @@ export function Timeline({ battle, sub, playing, speed, onPlay, onSpeed, onSeek 
       </button>
       <div className="track">
         <div className="marks" aria-hidden="true">
-          {battle.taps.filter((t) => t.sub <= last).map((t, i) =><i key={i} className="tap" style={{ left: left(t.sub) }} />)}
+          {battle.taps.filter((t) => t.sub <= last).map((t, i) => <i key={i} className={t.refused ? "tap refused" : "tap"} style={{ left: left(t.sub) }} />)}
           {stars.map((f) => <b key={f.sub} style={{ left: left(f.sub) }}>★</b>)}
         </div>
         <input

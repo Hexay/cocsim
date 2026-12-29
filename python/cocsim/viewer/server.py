@@ -1,12 +1,20 @@
 """The viewer's local web server: python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
 
-GET  /api/menu                                          -> {"minds", "villages", "replays", "rosters"}
-POST /api/start    {"townHall", "index", "attacker", "choice", "mind", "seed"}
+GET  /api/menu                                          -> service.Games.menu
+POST /api/start    {"village", "attacker", "choice", "mind", "seed"}
                                                         -> {"id", "layout", "frames", "decisions", "taps", "over"}
 POST /api/watch    {"name"}                             -> as start, a recorded battle
+POST /api/play     {"name", "replay"}                   -> as start, a replay document
 POST /api/advance  {"id", "until", "frames", "decisions"} -> {"frames", "decisions", "taps", "over"}, the new ones
 POST /api/tap      {"id", "kind", "x", "y"}             -> {"refused", "taps"}
+POST /api/edit     {"id", "taps": [{"sub", "kind", "where"}]} -> as start, the battle with these taps
 POST /api/fork     {"id", "sub", "mind"}                -> as start
+POST /api/village  {"type", ...} (shelves.Shelves.village) -> {"name", "base"}
+POST /api/things   {"townHall"}                         -> {"things": village.things}
+POST /api/save     {"shelf", "name", "value"}           -> as menu; shelf "villages": a base, "armies": {"attacker", "choice"}
+POST /api/delete   {"shelf", "name"}                    -> as menu
+POST /api/readlink {"link"}                             -> {"choice"}
+POST /api/writelink {"choice"}                          -> {"link"}
 GET  /api/replay/<id>                                   -> the battle as a replay document
 GET  /art/<file>                                        -> the downloaded art (cocsim.art), 404 without it
 
@@ -25,15 +33,22 @@ from cocsim.viewer.service import Games
 ART = "/art/"
 STATIC = Path(__file__).with_name("static")
 HOSTS = ("127.0.0.1", "localhost")
-LARGEST = 10_000    # bytes of a request
+LARGEST = 1_000_000    # bytes of a request; a recorded battle has 100,000
 
 ROUTES = {
-    "/api/start": lambda games, q: games.start(int(q["townHall"]), int(q["index"]), int(q["attacker"]), q["choice"], q["mind"],
-                                               int(q["seed"])),
+    "/api/start": lambda games, q: games.start(q["village"], int(q["attacker"]), q["choice"], q["mind"], int(q["seed"])),
     "/api/watch": lambda games, q: games.watch(q["name"]),
+    "/api/play": lambda games, q: games.play(q["name"], q["replay"]),
     "/api/advance": lambda games, q: games.advance(int(q["id"]), int(q["until"]), int(q["frames"]), int(q["decisions"])),
     "/api/tap": lambda games, q: games.tap(int(q["id"]), int(q["kind"]), int(q["x"]), int(q["y"])),
+    "/api/edit": lambda games, q: games.edit(int(q["id"]), q["taps"]),
     "/api/fork": lambda games, q: games.fork(int(q["id"]), int(q["sub"]), q["mind"]),
+    "/api/village": lambda games, q: games.shelves.village(q),
+    "/api/things": lambda games, q: games.shelves.things(int(q["townHall"])),
+    "/api/save": lambda games, q: games.save(q["shelf"], q["name"], q["value"]),
+    "/api/delete": lambda games, q: games.delete(q["shelf"], q["name"]),
+    "/api/readlink": lambda games, q: games.shelves.read_link(q["link"]),
+    "/api/writelink": lambda games, q: games.shelves.write_link(q["choice"]),
 }
 
 

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type PointerEvent, type RefObject, useEffect, useRef } from "react";
 import type { Art } from "./art";
 import { Batch } from "./batch";
 import { drawBattle, drawGround } from "./drawField";
@@ -8,32 +8,65 @@ import { type Camera, type View, makeCamera, toMap } from "./projection";
 import { drawStage } from "./stage";
 import type { Battle } from "./useGame";
 
+/** Takes the pointer from the map while something on it is held. Places are in tiles. */
+export interface Grip {
+  take: (x: number, y: number) => boolean;
+  move: (x: number, y: number) => void;
+  drop: () => void;
+}
+
 interface FieldProps {
-  battle: Battle;
+  battle: Pick<Battle, "frames" | "decisions" | "layout">;
   sub: RefObject<number>;
   view: View;
   art: Art | undefined;
   thought: number | "chosen" | undefined;
   hiddenThings: boolean;
   ranges: boolean;
+  /** in 1/512 tile */
   onTap: (x: number, y: number) => void;
+  grip?: Grip;
+  /** where the pointer is when it holds nothing */
+  onHover?: (x: number, y: number) => void;
+  /** drawn over everything */
+  overlay?: (g: CanvasRenderingContext2D, c: Camera) => void;
 }
 
 const DRAG = 5;
-/** Fills the window with the scenery, whose edges the game never shows. */
+/** Fills the window with the scenery, whose edges the game never shows; more is cut off in a narrow or a flat one. */
 const CLOSE = 1.12;
+const CLOSEST = 1.45;
+const SHAPE = 1.55;
+const closeUp = (width: number, height: number) =>
+  Math.min(CLOSE * Math.max(1, width / height / SHAPE, (1.2 * height) / width), CLOSEST);
 const BEYOND = [0.05, 0.08, 0.04] as const;
 
 /** Two canvases: the scene, and over it what explains the scene. */
-export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, onTap }: FieldProps) {
+export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, onTap, grip, onHover, overlay }: FieldProps) {
   const under = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
   const batch = useRef<Batch | null>(null);
   const camera = useRef<Camera>(makeCamera(1, 1, view));
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean; held: boolean } | null>(null);
+  const extra = useRef(overlay);
+  useEffect(() => {
+    extra.current = overlay;
+  }, [overlay]);
 
   useEffect(() => {
-    camera.current = { ...camera.current, view, zoom: art && view === "isometric" ? CLOSE : 1, panX: 0, panY: 0 };
+    const el = over.current!;
+    const fit = () => {
+      const zoom = art && view === "isometric" ? closeUp(el.clientWidth, el.clientHeight) : 1;
+      camera.current = { ...camera.current, view, zoom, panX: 0, panY: 0 };
+    };
+    let width = el.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (Math.abs(el.clientWidth - width) > width / 4) fit();
+      width = el.clientWidth;
+    });
+    fit();
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [view, art]);
 
   useEffect(() => {
@@ -67,6 +100,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
         }
         const kind = thought === "chosen" ? moment.decision?.kind : thought;
         drawBattle(g, c, { layout: battle.layout, moment, thought: kind, hiddenThings, ranges, flying, art: used });
+        extra.current?.(g, c);
       }
       handle = requestAnimationFrame(draw);
     };
@@ -89,6 +123,10 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
     return () => el.removeEventListener("wheel", zoom);
   }, []);
 
+  const tileAt = (e: PointerEvent<HTMLCanvasElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return toMap(camera.current, e.clientX - box.left, e.clientY - box.top);
+  };
   return (
     <>
       <canvas ref={under} className="field" aria-hidden="true" />
@@ -98,21 +136,23 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, o
         aria-label="The battle"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, moved: false };
+          drag.current = { x: e.clientX, y: e.clientY, moved: false, held: grip?.take(...tileAt(e)) ?? false };
         }}
         onPointerMove={(e) => {
           const from = drag.current;
-          if (!from || (!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG)) return;
+          if (!from) return onHover?.(...tileAt(e));
+          if (from.held) return grip?.move(...tileAt(e));
+          if ((!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG)) return;
           camera.current.panX += e.clientX - from.x;
           camera.current.panY += e.clientY - from.y;
-          drag.current = { x: e.clientX, y: e.clientY, moved: true };
+          drag.current = { x: e.clientX, y: e.clientY, moved: true, held: false };
         }}
         onPointerUp={(e) => {
           const from = drag.current;
           drag.current = null;
+          if (from?.held) return grip?.drop();
           if (!from || from.moved) return;
-          const box = e.currentTarget.getBoundingClientRect();
-          const [x, y] = toMap(camera.current, e.clientX - box.left, e.clientY - box.top);
+          const [x, y] = tileAt(e);
           onTap(x * TILE, y * TILE);
         }}
       />

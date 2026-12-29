@@ -2,15 +2,21 @@
 
 ```sh
 pip install ".[viewer]"                             # ".[rl]" to watch a trained policy
-python -m cocsim.viewer.villages VILLAGES REPLAYS   # once: your villages and, if you have them, recorded battles
+python -m cocsim.viewer.villages VILLAGES REPLAYS   # if you have any: villages and recorded battles
 python -m cocsim.viewer.server                      # --checkpoint runs/first/latest.pt adds a policy
 ```
 
 Then open http://localhost:8790. Only this machine can connect.
 
-- **Attack a village** of any Town Hall with any army: troops, super troops, spells, siege machines, heroes and squads, at the
-  levels a Town Hall allows. Start from a suggested army or the one of a recorded battle.
-- **Watch a real battle** played back from its recorded taps.
+- **Attack a village** of any Town Hall: a starter village, one of yours or an imported one.
+- **Set up the whole army**: troops, super troops, spells, siege machines, squads, heroes with their equipment and pets, and what
+  the Clan Castle gives, at the levels a Town Hall allows. Start from a suggested army, a recorded battle's, one you saved, or an
+  army link from the game; **Copy link** makes one.
+- **Watch a real battle** played back from its recorded taps, or open a replay you saved.
+- **Change an attack**: drag a troop, spell or hero to another place, give it another time, take it out or add one. The battle is
+  played again from just before the change, with undo and redo. A tap the game refuses is struck out and says why.
+- **Compare** two battles side by side on one clock: the attack before and after a change, or any two.
+- **Record a clip** of what is on screen as a video file.
 - **Take over** either at any moment, or hand it to the automatic attacker. It goes on from exactly there; the first battle is
   kept.
 - **Move through time**: up to 8× speed, or drag the timeline. Blue marks are taps, stars are stars.
@@ -18,7 +24,18 @@ Then open http://localhost:8790. Only this machine can connect.
   trained for Town Hall 9 ([rl.md](rl.md)).
 - **Save** the battle as a replay document, which `cocsim run` plays the same.
 
-## Villages
+## Village editor
+
+Open a starter village, an empty map, one of yours or an imported one. Pick a building, trap or hero below the map and click to
+place it; hold and drag to draw walls. Drag things to move them, click one for its level and mode. The numbers show how many
+your Town Hall still allows. Save it, export it as a file, or attack it right away.
+
+Your villages and armies are kept in `~/.cocsim/own/`. An exported village is the `base` of a [scenario](scenarios.md).
+
+Not in the editor yet: which way an Air Sweeper points, a Town Hall's weapon level, defending Clan Castle troops and crafted
+defenses. Villages that have them keep them. Defending heroes below Town Hall 6 can't be simulated.
+
+## Importing villages
 
 `cocsim.viewer.villages` reads a folder with `thN/NAME/base.json` files and a folder of replay documents, and keeps what the
 viewer needs in `~/.cocsim/villages/`, without players' names. Other people's villages stay on your computer: don't commit them.
