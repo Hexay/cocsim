@@ -1,4 +1,5 @@
 import type { Building, Layout } from "./api";
+import type { Art } from "./art";
 import { type Moment, TILE } from "./playback";
 import { type Camera, MAP, scaleOf, toScreen } from "./projection";
 
@@ -48,7 +49,7 @@ function circle(g: CanvasRenderingContext2D, c: Camera, x: number, y: number, r:
   const s = scaleOf(c) * r;
   g.beginPath();
   if (c.view === "top") g.arc(px, py, s, 0, 2 * Math.PI);
-  else g.ellipse(px, py, s * Math.SQRT2, s * Math.SQRT1_2, 0, 0, 2 * Math.PI);
+  else g.ellipse(px, py, s * Math.SQRT2, s * Math.SQRT2 * 0.75, 0, 0, 2 * Math.PI);
 }
 
 function healthBar(g: CanvasRenderingContext2D, x: number, y: number, width: number, share: number, colour: string) {
@@ -68,13 +69,14 @@ export function drawGround(g: CanvasRenderingContext2D, c: Camera) {
   }
 }
 
-function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[], moment: Moment, all: boolean) {
+function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[], moment: Moment, all: boolean, art?: Art) {
   const health = new Map(moment.frame.buildings.map((b) => [b[0], b]));
   const hidden = new Set(moment.frame.hidden);
   const s = scaleOf(c);
   for (const b of sorted) {
     const [, hp = 0, full = 1] = health.get(b.id) ?? [];
     if (hidden.has(b.id) && !all) continue;
+    if (art && hp <= 0) continue;
     const inset = b.class === "Wall" ? 0.08 : 0.2;
     const box = { x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset, up: HEIGHT[b.class] };
     if (hp <= 0) {
@@ -82,11 +84,11 @@ function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[
       continue;
     }
     g.globalAlpha = hidden.has(b.id) ? 0.5 : 1;
-    drawBox(g, c, box, SHADES[b.class]);
+    if (!art) drawBox(g, c, box, SHADES[b.class]);
     g.globalAlpha = 1;
     const [px, py] = toScreen(c, b.x + b.w / 2, b.y + b.h / 2, box.up);
     const label = SHORT[b.name];
-    if (label && s > 7) {
+    if (label && s > 7 && !art) {
       g.fillStyle = b.class === "Town Hall" ? "#3b2500" : "#fff";
       g.fillText(label, px, py);
     }
@@ -94,13 +96,18 @@ function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[
   }
 }
 
-function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment) {
+function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, art?: Art) {
   const s = scaleOf(c);
-  for (const [, data, ux, uy, hp, full, team] of [...moment.units].sort((a, b) => a[2] + a[3] - b[2] - b[3])) {
+  for (const [, data, ux, uy, hp, full, team, level] of [...moment.units].sort((a, b) => a[2] + a[3] - b[2] - b[3])) {
     if (hp <= 0) continue;
     const hero = Math.floor(data / 1_000_000) === HERO;
     const flying = data === DRAGON ? 2.2 : 0;
     const size = Math.max(s * (data === DRAGON ? 0.95 : hero ? 0.7 : 0.45), 3);
+    if (art?.cast.units[`${data}/${level}`]?.walk) {
+      const [bx, by] = toScreen(c, ux / TILE, uy / TILE, data === DRAGON ? 4.6 : 2.4);
+      if (hp < full) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
+      continue;
+    }
     const [gx, gy] = toScreen(c, ux / TILE, uy / TILE);
     const [px, py] = toScreen(c, ux / TILE, uy / TILE, flying + 0.4);
     g.fillStyle = "#0004";
@@ -142,16 +149,18 @@ export interface Shown {
   thought: number | undefined;
   hiddenThings: boolean;
   ranges: boolean;
+  /** with it, only what goes over the art is drawn here */
+  art?: Art;
 }
 
 /** Everything over the ground. Buildings are drawn back to front. */
 export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown) {
-  const { layout, moment } = shown;
+  const { layout, moment, art } = shown;
   const s = scaleOf(c);
   g.font = `600 ${Math.max(s * 0.9, 9)}px system-ui, sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  if (shown.hiddenThings) {
+  if (shown.hiddenThings && !art) {
     g.fillStyle = "#4a2c12aa";
     for (const t of layout.traps) {
       circle(g, c, t.x + t.w / 2, t.y + t.w / 2, t.w * 0.4);
@@ -159,7 +168,7 @@ export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown)
     }
   }
   const sorted = [...layout.buildings].sort((a, b) => a.x + a.y + (a.w + a.h) / 2 - (b.x + b.y + (b.w + b.h) / 2));
-  drawBuildings(g, c, sorted, moment, shown.hiddenThings);
+  drawBuildings(g, c, sorted, moment, shown.hiddenThings, art);
   if (shown.ranges) {
     const standing = new Set(moment.frame.buildings.filter((b) => b[1] > 0).map((b) => b[0]));
     const hidden = new Set(shown.hiddenThings ? [] : moment.frame.hidden);
@@ -170,13 +179,14 @@ export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown)
       g.stroke();
     }
   }
-  for (const [, data, x, y] of moment.frame.spells) {
+  for (const [, data, x, y] of art ? [] : moment.frame.spells) {
     circle(g, c, x / TILE, y / TILE, 4);
     g.fillStyle = data === 26_000_002 ? `${RAGE}55` : "#bfe6ff55";
     g.fill();
   }
   if (shown.thought !== undefined) drawThoughts(g, c, moment, shown.thought);
-  drawUnits(g, c, moment);
+  drawUnits(g, c, moment, art);
+  if (art) return;
   g.fillStyle = "#fff3b0";
   for (const [, x, y] of moment.shots) {
     const [px, py] = toScreen(c, x / TILE, y / TILE, 1.5);

@@ -2,6 +2,8 @@ import type { Frame, Layout } from "./api";
 
 interface ArmyBarProps {
   layout: Layout;
+  /** troop name -> image address, for those with art */
+  icons: Record<string, string>;
   frame: Frame;
   chosen: number;
   notice: string;
@@ -11,7 +13,7 @@ interface ArmyBarProps {
 
 const isAbility = (name: string) => name.endsWith("ability");
 
-export function ArmyBar({ layout, frame, chosen, notice, onChoose, onAbility }: ArmyBarProps) {
+export function ArmyBar({ layout, icons, frame, chosen, notice, onChoose, onAbility }: ArmyBarProps) {
   return (
     <div className="army">
       {layout.kinds.map((name, kind) => {
@@ -21,12 +23,14 @@ export function ArmyBar({ layout, frame, chosen, notice, onChoose, onAbility }: 
         return (
           <button
             key={name}
+            title={name}
+            className={icons[name] ? "card" : ""}
             type="button"
             aria-pressed={!ability && chosen === kind}
             disabled={ability ? !frame.ready[kind] : count === 0}
             onClick={() => (ability ? onAbility(kind) : onChoose(kind))}
           >
-            {name}
+            {icons[name] ? <img src={icons[name]} alt={name} /> : name}
             {!ability && <b>{count}</b>}
           </button>
         );

@@ -23,6 +23,7 @@ class Games:
         if checkpoint:
             from cocsim.rl.policy import PolicyAttacker
             self.minds = {"policy": PolicyAttacker.load(checkpoint, greedy=False), **self.minds}
+        self.art = content.home() / "art" / self.simulator.version
         self.games, self.numbers = OrderedDict(), itertools.count(1)
 
     def menu(self):

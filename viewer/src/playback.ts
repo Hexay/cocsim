@@ -15,7 +15,10 @@ export function lastAt(items: { sub: number }[], sub: number): number {
 }
 
 export interface Moment {
+  sub: number;
   frame: Frame;
+  /** the frame after, for where things are heading */
+  next: Frame;
   units: Frame["units"];
   shots: Frame["shots"];
   decision: Decision | undefined;
@@ -27,20 +30,22 @@ export function momentAt(frames: Frame[], decisions: Decision[], sub: number): M
   const [frame, next] = [frames[at], frames[at + 1]];
   if (!frame) return undefined;
   const decision = decisions[lastAt(decisions, sub)];
-  if (!next) return { frame, units: frame.units, shots: frame.shots, decision };
+  if (!next) return { sub, frame, next: frame, units: frame.units, shots: frame.shots, decision };
   const t = Math.min(Math.max((sub - frame.sub) / (next.sub - frame.sub), 0), 1);
   const between = (a: number, b: number) => a + (b - a) * t;
   const units = new Map(next.units.map((u) => [u[0], u]));
   const shots = new Map(next.shots.map((s) => [s[0], s]));
   return {
+    sub,
     frame,
+    next,
     units: frame.units.map((u) => {
       const to = units.get(u[0]) ?? u;
-      return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6]];
+      return [u[0], u[1], between(u[2], to[2]), between(u[3], to[3]), u[4], u[5], u[6], u[7], u[8]];
     }),
     shots: frame.shots.map((s) => {
       const to = shots.get(s[0]) ?? s;
-      return [s[0], between(s[1], to[1]), between(s[2], to[2])];
+      return [s[0], between(s[1], to[1]), between(s[2], to[2]), s[3]];
     }),
     decision,
   };

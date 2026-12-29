@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 /// (list, its columns)
 pub const FIELDS: [(&str, &[&str]); 5] = [
-    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp"]),
+    ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim"]),
     ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
@@ -24,6 +24,8 @@ const BUILDING: u8 = 3;
 const SPELL: u8 = 35;
 /// building +0x167: a Hidden Tesla that has not come up (reveal.rs)
 const HIDDEN: usize = 0x167;
+/// building +0x15c: where its turret points, in 1/1000 degree from +x towards +y
+const AIM: usize = 0x15c;
 
 fn int(o: &Obj, at: usize) -> i32 {
     o.bytes.get(at..at + 4).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()))
@@ -51,6 +53,7 @@ fn health(img: &Image, o: &Obj) -> Option<[i64; 3]> {
 fn building(img: &Image, a: Ptr, o: &Obj) -> Option<Vec<i64>> {
     let mut row = head(img, a, o, 0x158);
     row.extend(&health(img, o)?[..2]);
+    row.push(int(o, AIM) as i64 / 1000);
     Some(row)
 }
 

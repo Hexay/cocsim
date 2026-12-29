@@ -6,6 +6,7 @@ POST /api/advance  {"id", "until", "frames", "decisions"} -> {"frames", "decisio
 POST /api/tap      {"id", "kind", "x", "y"}             -> {"refused", "taps"}
 POST /api/fork     {"id", "sub", "mind"}                -> as start
 GET  /api/replay/<id>                                   -> the battle as a replay document
+GET  /art/<file>                                        -> the downloaded art (cocsim.art), 404 without it
 
 Errors are {"error": text} with status 400, 404 or 500. Only this machine can connect."""
 import argparse
@@ -17,6 +18,7 @@ from pathlib import Path
 from cocsim import Unsupported
 from cocsim.viewer.service import Games
 
+ART = "/art/"
 STATIC = Path(__file__).with_name("static")
 HOSTS = ("127.0.0.1", "localhost")
 LARGEST = 10_000    # bytes of a request
@@ -75,8 +77,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(self.games.menu)
         if self.path.startswith("/api/replay/"):
             return self._answer(lambda: json.loads(self.games.replay(int(self.path.rsplit("/", 1)[1]))))
-        file = (STATIC / (self.path.split("?")[0].lstrip("/") or "index.html")).resolve()
-        if not file.is_relative_to(STATIC.resolve()) or not file.is_file():
+        path = self.path.split("?")[0]
+        folder, name = (self.games.art, path[len(ART):]) if path.startswith(ART) else (STATIC, path.lstrip("/") or "index.html")
+        file = (folder / name).resolve()
+        if not file.is_relative_to(folder.resolve()) or not file.is_file():
             return self._json(404, {"error": "not found"})
         self._send(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
 

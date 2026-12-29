@@ -61,7 +61,7 @@ class Encoder:
             x[at, :2] = px / TILE / (MAP / 2) - 1, py / TILE / (MAP / 2) - 1
             x[at, 2:2 + len(values)] = values
         standing = [b for b in seen["buildings"] if b[5] > 0 and not self.wall[b[0] - self.first_id]]
-        for at, (gid, data, _, px, py, hp, full) in enumerate(standing[:BUILDINGS]):
+        for at, (gid, data, _, px, py, hp, full, *_) in enumerate(standing[:BUILDINGS]):
             i = gid - self.first_id
             half = self.half[i] * TILE
             put(at, data, px + half[0], py + half[1], hp / full, np.log1p(full / 100) / 10, *self.stats[i], 1, self.hall[i])

@@ -19,12 +19,14 @@ const Building = z.object({
   class: z.enum(["Wall", "Town Hall", "Defense", "Resource", "Army", "Other"]),
   range: z.number(),
   air: z.boolean(),
+  /** in its other mode */
+  other: z.boolean(),
 });
 
 const Layout = z.object({
   name: z.string(),
   buildings: z.array(Building),
-  traps: z.array(z.object({ name: z.string(), x: z.number(), y: z.number(), w: z.number() })),
+  traps: z.array(z.object({ name: z.string(), level: int, x: z.number(), y: z.number(), w: z.number() })),
   kinds: z.array(z.string()),
   ring: z.array(z.tuple([z.number(), z.number()])),
 });
@@ -39,15 +41,15 @@ const Frame = z.object({
   left: z.array(int),
   ready: z.array(z.boolean()),
   hidden: z.array(int),
-  /** id, hitpoints, full hitpoints */
-  buildings: z.array(z.tuple([int, z.number(), z.number()])),
+  /** id, hitpoints, full hitpoints, degrees its turret points from +x towards +y */
+  buildings: z.array(z.tuple([int, z.number(), z.number(), z.number()])),
   traps: z.array(int),
-  /** id, data, x, y, hitpoints, full hitpoints, team */
-  units: z.array(z.tuple([int, int, z.number(), z.number(), z.number(), z.number(), int])),
+  /** id, data, x, y, hitpoints, full hitpoints, team, level index, target's id or 0 */
+  units: z.array(z.tuple([int, int, z.number(), z.number(), z.number(), z.number(), int, int, int])),
   /** id, data, x, y, team */
   spells: z.array(z.tuple([int, int, z.number(), z.number(), int])),
-  /** id, x, y */
-  shots: z.array(z.tuple([int, z.number(), z.number()])),
+  /** id, x, y, data */
+  shots: z.array(z.tuple([int, z.number(), z.number(), int])),
 });
 
 const Decision = z.object({

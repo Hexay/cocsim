@@ -16,6 +16,7 @@ cocsim = "cocsim.__main__:main"
 
 [project.optional-dependencies]
 viewer = ["gymnasium", "numpy"]
+art = ["numpy", "pillow", "texture2ddecoder", "zstandard"]
 rl = ["gymnasium", "numpy", "torch"]
 test = ["pytest", "gymnasium", "numpy"]
 

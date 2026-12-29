@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Menu, getMenu, replayUrl } from "./api";
 import { ArmyBar } from "./ArmyBar";
+import { type Art, loadArt } from "./art";
 import { Field } from "./Field";
 import { MindPanel } from "./MindPanel";
 import { clockText, momentAt } from "./playback";
 import type { View } from "./projection";
+import { drawIcons } from "./sprite";
 import { MINDS, StartForm } from "./StartForm";
 import { Timeline } from "./Timeline";
 import { useGame } from "./useGame";
@@ -19,6 +21,8 @@ export function App() {
   const [ranges, setRanges] = useState(false);
   const [watched, setWatched] = useState<number | "chosen">("chosen");
   const [troop, setTroop] = useState(FIRST_TROOP);
+  const [art, setArt] = useState<Art>();
+  const icons = useMemo(() => (art ? drawIcons(art, 112) : {}), [art]);
   const game = useGame();
   const { start } = game;
 
@@ -29,6 +33,10 @@ export function App() {
       if (base && mind) void start(base.split, base.index, mind, 1);
     }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [start]);
+
+  useEffect(() => {
+    loadArt().then(setArt).catch((e: unknown) => console.error("The art can't be used:", e));
+  }, []);
 
   const battle = game.state.type === "playing" ? game.state.battle : null;
   const moment = battle && momentAt(battle.frames, battle.decisions, game.shownSub);
@@ -41,6 +49,7 @@ export function App() {
             battle={battle}
             sub={game.sub}
             view={view}
+            art={art}
             thought={person ? undefined : watched}
             hiddenThings={hiddenThings}
             ranges={ranges}
@@ -90,6 +99,7 @@ export function App() {
           {person && (
             <ArmyBar
               layout={battle.layout}
+              icons={icons}
               frame={moment.frame}
               chosen={troop}
               notice={game.notice}

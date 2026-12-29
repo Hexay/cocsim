@@ -1,5 +1,8 @@
 export const MAP = 50;
 
+/** The game draws a tile three quarters as high as it is wide. */
+const FLAT = 0.75;
+
 export type View = "isometric" | "top";
 
 export interface Camera {
@@ -17,7 +20,7 @@ export const makeCamera = (width: number, height: number, view: View): Camera =>
 
 /** Pixels per tile along x. */
 export function scaleOf(c: Camera): number {
-  const fit = c.view === "top" ? Math.min(c.width, c.height) / MAP : Math.min(c.width / (2 * MAP), c.height / (MAP + 3));
+  const fit = c.view === "top" ? Math.min(c.width, c.height) / MAP : Math.min(c.width / (2 * MAP), c.height / (2 * MAP * FLAT + 3));
   return fit * 0.96 * c.zoom;
 }
 
@@ -27,12 +30,12 @@ export function toScreen(c: Camera, x: number, y: number, up = 0): [number, numb
   const [dx, dy] = [x - MAP / 2, y - MAP / 2];
   const [centreX, centreY] = [c.width / 2 + c.panX, c.height / 2 + c.panY];
   if (c.view === "top") return [centreX + dx * s, centreY + dy * s];
-  return [centreX + (dx - dy) * s, centreY + ((dx + dy) * s) / 2 - up * s];
+  return [centreX + (dx - dy) * s, centreY + (dx + dy) * s * FLAT - up * s];
 }
 
 export function toMap(c: Camera, px: number, py: number): [number, number] {
   const s = scaleOf(c);
   const [u, v] = [(px - c.width / 2 - c.panX) / s, (py - c.height / 2 - c.panY) / s];
   if (c.view === "top") return [u + MAP / 2, v + MAP / 2];
-  return [(u + 2 * v) / 2 + MAP / 2, (2 * v - u) / 2 + MAP / 2];
+  return [(v / FLAT + u) / 2 + MAP / 2, (v / FLAT - u) / 2 + MAP / 2];
 }

@@ -37,10 +37,10 @@ class Game:
             "sub": env.session.sub, "percent": seen["pct"], "stars": seen["stars"], "townHall": seen["town_hall"],
             "timeLeft": seen["time_left"], "over": seen["over"], "left": left(seen["army"], env.ids),
             "ready": [bool(k) for k in env.view["kinds"]], "hidden": seen["hidden"],
-            "buildings": [[b[0], b[5], b[6]] for b in seen["buildings"]], "traps": [t[0] for t in seen["traps"]],
-            "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7]] for u in seen["units"]],
+            "buildings": [[b[0], b[5], b[6], b[7]] for b in seen["buildings"]], "traps": [t[0] for t in seen["traps"]],
+            "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8]] for u in seen["units"]],
             "spells": [[s[0], s[1], s[3], s[4], s[5]] for s in seen["spells"]],
-            "shots": [[s[0], s[2], s[3]] for s in seen["shots"]]})
+            "shots": [[s[0], s[2], s[3], s[1]] for s in seen["shots"]]})
 
     def _choose(self):
         env = self.env
@@ -104,8 +104,10 @@ class Game:
             data = content.table("buildings")[b["name"]][0]
             w, h = footprint("buildings", b["name"])
             rows.append({"id": ids.first_id + i, "name": b["name"], "level": b["level"], "x": b["x"], "y": b["y"], "w": w, "h": h,
-                         "class": _class(b["name"], data), "range": ids.stats[i][2] * 14, "air": ids.stats[i][0] > 0})
-        traps = [{"name": t["name"], "x": t["x"], "y": t["y"], "w": footprint("traps", t["name"])[0]} for t in base["traps"]]
+                         "class": _class(b["name"], data), "other": bool(b.get("alt_mode")),
+                         "range": ids.stats[i][2] * 14, "air": ids.stats[i][0] > 0})
+        traps = [{"name": t["name"], "level": t["level"], "x": t["x"], "y": t["y"], "w": footprint("traps", t["name"])[0]}
+                 for t in base["traps"]]
         return {"name": self.name, "buildings": rows, "traps": traps, "kinds": LABELS,
                 "ring": [[x * TILE, y * TILE] for x, y in filter(None, ids.ring)]}
 
