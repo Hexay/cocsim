@@ -6,7 +6,7 @@ use super::data_names::Names;
 use super::memory::{Memory, ROWS, word};
 use super::preferences::DATA_BASE;
 use std::cell::{Cell, RefCell};
-use std::sync::Arc;
+use std::rc::Rc;
 
 const KEPT: usize = 256;
 
@@ -16,7 +16,7 @@ const KEPT: usize = 256;
 pub struct Statics {
     /// (address and bytes, word)
     words: RefCell<Vec<Cell<(u64, u64)>>>,
-    names: RefCell<Option<Arc<Names>>>,
+    names: RefCell<Option<Rc<Names>>>,
 }
 
 impl Statics {
@@ -104,7 +104,7 @@ impl<'a> Memory<'a> {
     fn statics(&self) -> &'a Statics {
         let kept = self.img.statics();
         let now = self.names();
-        if kept.names.borrow().as_ref().is_some_and(|n| Arc::ptr_eq(n, now)) {
+        if kept.names.borrow().as_ref().is_some_and(|n| Rc::ptr_eq(n, now)) {
             return kept;
         }
         let (datas, prefs) = (self.datas(), self.prefs());

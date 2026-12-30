@@ -8,7 +8,7 @@ use super::readers::{NEAR, Near, OwnItem};
 pub use super::overlay_csv::Overlay;
 use super::unit_lists::UnitLists;
 use super::writes::Writes;
-use std::sync::Arc;
+use std::rc::Rc;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, HashMap};
 
@@ -65,8 +65,8 @@ pub struct Memory<'a> {
     pub writes: Writes,
     /// the objects read last, by page: (start, bytes)
     pub(super) near: Near<'a>,
-    names: OnceCell<Arc<Names>>,
-    pub(super) units: OnceCell<Arc<UnitLists>>,
+    names: OnceCell<Rc<Names>>,
+    pub(super) units: OnceCell<Rc<UnitLists>>,
     /// the static rows read last, by data address
     rows: [Cell<(Ptr, Option<&'a Columns<i64>>)>; ROWS],
     /// the rows of per-level columns read last, by data address
@@ -109,7 +109,7 @@ impl<'a> Memory<'a> {
         row
     }
 
-    pub(super) fn names(&self) -> &Arc<Names> {
+    pub(super) fn names(&self) -> &Rc<Names> {
         self.names.get_or_init(|| self.img.names())
     }
 }

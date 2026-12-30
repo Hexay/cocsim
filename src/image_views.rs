@@ -14,6 +14,7 @@ use super::tile_map::TileMap;
 use super::unit_lists::UnitLists;
 use super::writes::{Patch, Writes};
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Default, Clone)]
@@ -21,9 +22,9 @@ pub struct Views {
     footprints: RefCell<Option<Arc<Footprints>>>,
     /// tile_map.rs
     pub(super) tile_map: RefCell<Option<Arc<TileMap>>>,
-    names: RefCell<Option<Arc<Names>>>,
+    names: RefCell<Option<Rc<Names>>>,
     roster: RefCell<Option<Arc<Roster>>>,
-    units: RefCell<Option<Arc<UnitLists>>>,
+    units: RefCell<Option<Rc<UnitLists>>>,
     statics: Statics,
     /// (`synth`'s stamp, ability component → key of its first AbilityList record)
     ability_lists: RefCell<(Option<u64>, Arc<FastMap<u64, u64>>)>,
@@ -65,11 +66,11 @@ impl Image {
     }
 
     /// The lists the passes walk.
-    pub fn units(&self) -> Arc<UnitLists> {
+    pub fn units(&self) -> Rc<UnitLists> {
         if let Some(u) = self.views.units.borrow().as_ref().filter(|u| u.fits(&self.objs, &self.defs)) {
             return u.clone();
         }
-        let u = Arc::new(UnitLists::new(&self.objs, &self.defs));
+        let u = Rc::new(UnitLists::new(&self.objs, &self.defs));
         *self.views.units.borrow_mut() = Some(u.clone());
         u
     }
@@ -169,12 +170,12 @@ impl Image {
     }
 
     /// What the data addresses in the objects name.
-    pub fn names(&self) -> Arc<Names> {
+    pub fn names(&self) -> Rc<Names> {
         let stamp = self.objs.stamp();
         if let Some(n) = self.views.names.borrow().as_ref().filter(|n| n.stamp == stamp && n.defs.same(&self.defs)) {
             return n.clone();
         }
-        let n = Arc::new(Names { stamp, defs: self.defs.clone(), ..Default::default() });
+        let n = Rc::new(Names { stamp, defs: self.defs.clone(), ..Default::default() });
         *self.views.names.borrow_mut() = Some(n.clone());
         n
     }
