@@ -13,7 +13,7 @@ You need [Python](https://www.python.org/downloads/) 3.10 or newer. Pick your sy
 
 ```sh
 # Linux
-pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
 # Windows
 pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-win_amd64.whl"
 # Mac

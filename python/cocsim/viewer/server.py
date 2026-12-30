@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import json
 import mimetypes
+import os
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -132,9 +133,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"     # Windows would let two servers share a port
+
+
 def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = False):
     """Runs until it is interrupted. `browser`: opens the page."""
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = Server(("127.0.0.1", port), Handler)
     Handler.games = Games(checkpoint)
     address = "http://127.0.0.1:%d" % port      # on Windows, "localhost" costs every new connection 0.2 s
     print("cocsim viewer: %s (Ctrl+C stops it)" % address, flush=True)
