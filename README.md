@@ -7,32 +7,6 @@ village in your browser, or run thousands of battles from Python.
 
 *The viewer, with the game's own art, which it can download for you. It starts with simple shapes.*
 
-## Try it
-
-You need [Python](https://www.python.org/downloads/) 3.10 or newer. Pick your system's line:
-
-```sh
-# Linux
-pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
-# Windows
-pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-win_amd64.whl"
-# Mac
-pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl"
-```
-
-Then:
-
-```sh
-cocsim view
-```
-
-It downloads the game's tables the first time (4 MB) and opens your browser. Press **Download** in the Attack window to see
-battles as the game draws them; that takes a minute or two. You can:
-
-- attack a village of any Town Hall with any army, or let the computer attack
-- pause, go back, move a troop and see what would have happened
-- build villages, and share attacks as a video or a file
-
 [Everything the viewer does](docs/viewer.md)
 
 > [!IMPORTANT]
@@ -43,7 +17,7 @@ battles as the game draws them; that takes a minute or two. You can:
 | :---: | :---: | :---: | :---: |
 | **6,300 steps/s** | **100× faster** | **1.2 s** | **177 MB** |
 
-## Install from source
+## Install
 
 You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+.
 
@@ -51,11 +25,11 @@ You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+.
 git clone https://github.com/Hexay/cocsim.git
 cd cocsim
 pip install ".[viewer]"
-cocsim fetch
+cocsim view        # opens the viewer in your browser
 ```
 
 cocsim ships no game data. `cocsim fetch` downloads the tables from the game's public asset server into `~/.cocsim`, or
-`$COCSIM_HOME`; `cocsim view` does it by itself.
+`$COCSIM_HOME`; `cocsim view` does that by itself the first time.
 
 ## Use from Python
 
