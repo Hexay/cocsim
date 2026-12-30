@@ -1,5 +1,5 @@
 import { type PointerEvent, type RefObject, useEffect, useImperativeHandle, useRef } from "react";
-import { type Camera, toMap } from "./projection";
+import { type Camera, leastZoom, toMap } from "./projection";
 
 /** Takes the pointer from the map while something on it is held. Places are in tiles. */
 export interface Grip {
@@ -31,6 +31,11 @@ export interface MapPointer {
 const DRAG = 16;
 const [HOLD_MS, REPEAT_MS] = [280, 110];
 const [FARTHEST, CLOSEST] = [0.7, 6];
+/** How long the zoom takes to go two thirds of the way to where the wheel turned it. */
+const GLIDE_MS = 60;
+
+/** A drawn scene ends sooner than the plain map does. */
+const farthest = (c: Camera) => Math.max(FARTHEST, c.view === "isometric" ? leastZoom(c) : 0);
 
 interface Press {
   x: number;
@@ -49,18 +54,31 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
 
   useEffect(() => {
     const el = canvas.current!;
-    const zoom = (e: WheelEvent) => {
-      e.preventDefault();
+    let [goal, spotX, spotY, last, handle] = [0, 0, 0, 0, 0];
+    const glide = (now: number) => {
       const c = camera.current;
-      const next = Math.min(Math.max(c.zoom * Math.exp(-e.deltaY / 500), FARTHEST), CLOSEST);
-      const [x, y] = [e.offsetX - c.width / 2, e.offsetY - c.height / 2];
+      const share = 1 - Math.exp(-(now - last) / GLIDE_MS);
+      const near = Math.abs(goal / c.zoom - 1) < 0.002;
+      const next = near ? goal : c.zoom * (goal / c.zoom) ** share;
+      const [x, y] = [spotX - c.width / 2, spotY - c.height / 2];
       c.panX = x - ((x - c.panX) * next) / c.zoom;
       c.panY = y - ((y - c.panY) * next) / c.zoom;
-      c.zoom = next;
+      [c.zoom, last] = [next, now];
+      handle = near ? 0 : requestAnimationFrame(glide);
+    };
+    const zoom = (e: WheelEvent) => {
+      e.preventDefault();
+      const from = handle ? goal : camera.current.zoom;
+      goal = Math.min(Math.max(from * Math.exp(-e.deltaY / 500), farthest(camera.current)), CLOSEST);
+      [spotX, spotY] = [e.offsetX, e.offsetY];
+      if (handle) return;
+      last = performance.now();
+      handle = requestAnimationFrame(glide);
     };
     el.addEventListener("wheel", zoom, { passive: false });
     return () => {
       el.removeEventListener("wheel", zoom);
+      cancelAnimationFrame(handle);
       window.clearTimeout(press.current?.timer);
     };
   }, [canvas, camera]);

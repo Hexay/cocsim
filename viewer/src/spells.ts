@@ -2,6 +2,7 @@ import type { Frame } from "./api";
 import type { Matrix } from "./batch";
 import { type Brush, RISE } from "./brush";
 import { facing, viewOf } from "./facing";
+import { heightOf } from "./flight";
 import { random } from "./particles";
 import { TILE } from "./playback";
 import { MAP, toScreen } from "./projection";
@@ -78,14 +79,19 @@ export function drawOver(brush: Brush) {
   }
 }
 
-function drawShots({ batch, camera, moment, ms, scene, size }: Brush) {
-  for (const { data, x, y, way } of moment.shots) {
+function drawShots({ at, batch, camera, moment, ms, scene, size }: Brush) {
+  for (const flying of moment.shots) {
+    const { data, x, y, way, whole, flown } = flying;
     const shot = scene.art.part("shot", `shots/${data}`);
     if (!shot || x < 0 || y < 0 || x > MAP * TILE || y > MAP * TILE) continue;
-    const { views, turns, scale, up } = shot.entry;
-    const [px, py] = toScreen(camera, x / TILE, y / TILE, Math.max(up * RISE, 0.8));
+    const { views, turns, scale, up, arc, shadow } = shot.entry;
+    const placed = (ahead: number) => toScreen(camera, (x + whole[0] * ahead) / TILE, (y + whole[1] * ahead) / TILE,
+      heightOf(flying, Math.max(up * RISE, 0.8), arc, flown + ahead));
+    const [px, py] = placed(0);
+    const [nextX, nextY] = placed(0.01);
+    drawSprite(batch, shot, shadow, { type: "loop", ms }, at(x / TILE, y / TILE));
     // drawn pointing down
-    const turn = turns ? Math.atan2((way[0] + way[1]) * FLAT, way[0] - way[1]) - Math.PI / 2 : 0;
+    const turn = turns ? Math.atan2(nextY - py, nextX - px) - Math.PI / 2 : 0;
     const [cos, sin] = [Math.cos(turn) * size * scale, Math.sin(turn) * size * scale];
     const faces = facing(way);
     const side = views.length > 1 && faces.mirrored ? -1 : 1;

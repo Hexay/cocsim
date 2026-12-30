@@ -9,6 +9,7 @@ for module in ("numpy", "flatbuffers", "PIL", "texture2ddecoder", "zstandard"):
 
 from cocsim.art import library  # noqa: E402
 from cocsim.art.build import files_of  # noqa: E402
+from cocsim.art.fetch import FORMAT, format_of  # noqa: E402
 from cocsim.art.files import write_whole  # noqa: E402
 from cocsim.viewer import art_download  # noqa: E402
 from cocsim.viewer.art_download import ArtDownload  # noqa: E402
@@ -37,6 +38,19 @@ def test_a_download_ends_with_the_art(download, tmp_path):
     assert d.change("start")["type"] == "running"
     assert until(d, lambda s: s["type"] != "running") == {"type": "ready"}
     assert d.change("start") == {"type": "ready"}
+
+
+def test_art_an_older_cocsim_drew_is_updated(download, tmp_path):
+    folder = tmp_path / "art"
+    folder.mkdir()
+    index = folder / "index.json"
+    index.write_text('{"parts": []}')
+    d = download(STEP + "import pathlib; pathlib.Path(%r).write_text('{\"format\": %d}')" % (str(index), FORMAT))
+    d.update()
+    assert d.status()["type"] == "running"
+    assert until(d, lambda s: s["type"] != "running") == {"type": "ready"} and format_of(folder) == FORMAT
+    d.update()
+    assert d.status() == {"type": "ready"}
 
 
 def test_a_failed_download_says_why_and_can_start_again(download):

@@ -33,9 +33,10 @@ test("an arrow that flies between two frames is seen, and turrets turn the short
   const [first, second] = [frame(100, 0), frame(108, 0)];
   first.buildings = [[7, 1, 1, 350, 0]];
   second.buildings = [[7, 1, 1, 10, 0]];
-  second.flown = [[102, [[5, 0, 0, 9]]], [104, [[5, 100, 0, 9]]], [106, []]];
+  second.flown = [[102, [[5, 0, 0, 9, 200, 0, 0, 0]]], [104, [[5, 100, 0, 9, 200, 0, 0.5, 0]]], [106, []]];
   const at = (sub: number) => momentAt([first, second], [], sub)!;
   expect([101, 102, 103, 104, 105, 107].map((sub) => at(sub).shots[0]?.x)).toEqual([undefined, 0, 50, 100, 150, undefined]);
+  expect([102, 103, 104].map((sub) => at(sub).shots[0]?.flown)).toEqual([0, 0.25, 0.5]);
   expect(at(104).turning.get(7)).toBe(360);
 });
 

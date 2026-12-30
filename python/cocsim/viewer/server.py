@@ -141,6 +141,7 @@ def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = Fals
     """Runs until it is interrupted. `browser`: opens the page."""
     server = Server(("127.0.0.1", port), Handler)
     Handler.games = Games(checkpoint)
+    Handler.games.art_download.update()
     address = "http://127.0.0.1:%d" % port      # on Windows, "localhost" costs every new connection 0.2 s
     print("cocsim viewer: %s (Ctrl+C stops it)" % address, flush=True)
     if browser:

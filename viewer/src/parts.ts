@@ -16,7 +16,11 @@ export const entries = {
   }),
   trap: z.object({ set: sprite, sprung: sprite }),
   unit: z.object({ actions: Actions.optional() }),
-  shot: z.object({ views: z.array(id), up: z.number(), turns: z.boolean(), scale: z.number() }),
+  shot: z.object({
+    views: z.array(id), up: z.number(), turns: z.boolean(), scale: z.number(),
+    /** tiles it rises on its way, 0 when the tables don't say how many, null for a straight flight */
+    arc: z.number().nullish(), shadow: sprite,
+  }),
   icons: z.record(id),
   effects: z.object({
     named: z.record(sprite),

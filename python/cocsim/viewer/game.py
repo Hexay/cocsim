@@ -1,5 +1,6 @@
 """One battle being watched: it plays ahead of the viewer, and can be taken over or changed from any moment it has passed."""
 import json
+import math
 import threading
 
 from cocsim import content
@@ -141,7 +142,12 @@ class Game:
 
 
 def _placed(shots):
-    return [[id, x, y, data] for id, data, x, y in shots]
+    """[id, x, y, data, the aim's x and y, how much of the way is flown, whether it goes for something in the air]"""
+    rows = []
+    for id, data, x, y, from_x, from_y, aim_x, aim_y, air in shots:
+        flown, left = math.dist((from_x, from_y), (x, y)), math.dist((x, y), (aim_x, aim_y))
+        rows.append([id, x, y, data, aim_x, aim_y, round(flown / (flown + left), 3) if flown else 0, air])
+    return rows
 
 
 def _radius(spell, level):

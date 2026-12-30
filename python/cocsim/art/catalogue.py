@@ -20,7 +20,7 @@ DIRECTIONS = 3                          # a sprite is drawn in, if its animation
 DETAIL = ".loda1.glb"                   # the middle of the game's three versions of a model
 UNITS = ("characters", "heroes", "pets")
 # at their first frame they rest; the others are for snoring, training, research or an open door, never in battle
-RESTING = {"Barracks", "Builders Hut", "Clan Castle", "Guardian Building", "Hero Hall",
+RESTING = {"BOBs Hut", "Barracks", "Builders Hut", "Clan Castle", "Guardian Building", "Hero Hall",
            "Laboratory", "Pet House", "Squad Barracks"}
 OTHER_BASE = "BB "                      # the Builder Base's
 
@@ -103,8 +103,11 @@ def _shot(name, part):
     row = content.table("projectiles")[name][0]
     count = (row["DirectionCount"] or 0) // 2       # of a full circle, whose left half is the right one mirrored
     views = [part.use(row["SWF"], (row["ExportName"] or "") + e) for e in _views(count) or [""]]
-    return None if None in views else {"views": views, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"]),
-                                            "scale": _scale(row)}
+    height = row["BallisticHeight"] or 0
+    return None if None in views else {
+        "views": views, "up": (row["StartHeight"] or 0) / 100, "turns": bool(row["UseRotate"]), "scale": _scale(row),
+        "arc": height / 100 if height or row["IsBallistic"] else None,
+        "shadow": part.use(row["ShadowSWF"], row["ShadowExportName"])}
 
 
 def _sprite_unit(animation, part):

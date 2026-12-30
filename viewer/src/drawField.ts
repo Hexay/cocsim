@@ -1,5 +1,6 @@
 import type { Building, Layout } from "./api";
 import type { Art } from "./art";
+import { hasBars } from "./healthBars";
 import { type Moment, TILE } from "./playback";
 import { type Camera, MAP, scaleOf, toScreen } from "./projection";
 
@@ -107,7 +108,7 @@ function drawBuildings(g: CanvasRenderingContext2D, c: Camera, sorted: Building[
       g.fillStyle = b.class === "Town Hall" ? "#3b2500" : "#fff";
       g.fillText(label, px, py);
     }
-    if (hp < full && b.class !== "Wall") healthBar(g, px, py - s, s * 2.2, hp / full, "#ffd84d");
+    if (hp < full && b.class !== "Wall" && !(art && hasBars(art))) healthBar(g, px, py - s, s * 2.2, hp / full, "#ffd84d");
   }
 }
 
@@ -120,7 +121,7 @@ function drawUnits(g: CanvasRenderingContext2D, c: Camera, moment: Moment, flier
     const size = Math.max(s * (flies ? 0.8 : hero ? 0.7 : 0.45), 3);
     if (art?.look(data, level)) {
       const [bx, by] = toScreen(c, ux / TILE, uy / TILE, flies ? 5.2 : hero ? 3.8 : 2.7);
-      if (hp < full) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
+      if (hp < full && !hasBars(art)) healthBar(g, bx, by, s * 1.8, hp / full, team === 0 ? "#6ee36e" : "#ff8a7a");
       continue;
     }
     const [gx, gy] = toScreen(c, ux / TILE, uy / TILE);

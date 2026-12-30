@@ -3,7 +3,7 @@
 A battle simulator for [Clash of Clans](https://clashofclans.com/) that plays attacks exactly as the game does. Attack any
 village in your browser, or run thousands of battles from Python.
 
-![A Town Hall 12 attack in cocsim's viewer: dragons, heroes and a Rage Spell in the middle of the battle](docs/battle.jpg)
+![A Town Hall 19 attack in cocsim's viewer](docs/battle.gif)
 
 *The viewer, with the game's own art, which it can download for you. It starts with simple shapes.*
 

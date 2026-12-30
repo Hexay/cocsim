@@ -25,6 +25,17 @@ describe("History", () => {
   });
 });
 
+describe("what lands", () => {
+  it("notes where a shot was aimed once it is gone, and each attack of a unit", () => {
+    const history = new History();
+    const shot: Frame["shots"][number] = [5, 10, 0, 9, 300, 40, 0.1, 1];
+    const hitting = (attacks: number): Frame["units"][number] => [7, 1, 0, 0, 10, 10, 0, 3, 1, attacks];
+    history.update([{ ...frame(0, 100, [hitting(0)]), shots: [shot] }, { ...frame(8, 90, [hitting(1)]), flown: [[2, [shot]], [4, []]] }, frame(16, 90, [hitting(1)])]);
+    expect(history.landed).toEqual([{ sub: 4, x: 300, y: 40, air: true }]);
+    expect(history.blows.map((b) => b.sub)).toEqual([8]);
+  });
+});
+
 describe("compose", () => {
   it("applies the inner matrix first", () => {
     expect(compose([2, 0, 0, 2, 10, 0], [1, 0, 0, 1, 3, 4])).toEqual([2, 0, 0, 2, 16, 8]);

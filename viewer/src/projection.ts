@@ -31,12 +31,18 @@ const [WIDE, HIGH] = [88, 56];
 
 const clamp = (value: number, low: number, high: number) => (low > high ? (low + high) / 2 : Math.min(Math.max(value, low), high));
 
-/** Moves the camera so that it doesn't show what is beyond the scenery. */
-export function keepInScene(c: Camera) {
+/** The zoom at which the window ends where the scenery does. */
+export function leastZoom(c: Camera): number {
   const { left, right, top, bottom } = SCENE;
   const fills = Math.max(c.width / (right - left), c.height / (bottom - top));
   const least = Math.min(fills, c.width / WIDE, c.height / HIGH);
-  c.zoom = Math.max(c.zoom, least / scaleOf({ ...c, zoom: 1 }));
+  return least / scaleOf({ ...c, zoom: 1 });
+}
+
+/** Moves the camera so that it doesn't show what is beyond the scenery. */
+export function keepInScene(c: Camera) {
+  const { left, right, top, bottom } = SCENE;
+  c.zoom = Math.max(c.zoom, leastZoom(c));
   const s = scaleOf(c);
   c.panX = clamp(c.panX, c.width / 2 - right * s, -left * s - c.width / 2);
   c.panY = clamp(c.panY, c.height / 2 - bottom * s, -top * s - c.height / 2);

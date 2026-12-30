@@ -6,6 +6,8 @@ import sys
 import threading
 from pathlib import Path
 
+from cocsim.art.fetch import FORMAT, format_of
+
 FETCH = [sys.executable, "-m", "cocsim.art.fetch", "--json"]
 NEEDS = ("flatbuffers", "numpy", "PIL", "texture2ddecoder", "zstandard")
 PATIENCE_S = 5      # for the download to clean up after itself
@@ -29,7 +31,7 @@ class ArtDownload:
                 return {"type": "ready"}
             if self.error:
                 return {"type": "failed", "error": self.error}
-            if not all(importlib.util.find_spec(name) for name in NEEDS):
+            if not self._has_needs():
                 return {"type": "unavailable"}
             return {"type": "absent", "begun": self.folder.is_dir()}
 
@@ -38,9 +40,20 @@ class ArtDownload:
         {"start": self._start, "stop": self._stop}[do]()
         return self.status()
 
+    def update(self):
+        """Draws again what an older cocsim drew differently, from the files that are here."""
+        if self.status()["type"] == "ready" and format_of(self.folder) < FORMAT and self._has_needs():
+            self._launch()
+
+    @staticmethod
+    def _has_needs() -> bool:
+        return all(importlib.util.find_spec(name) for name in NEEDS)
+
     def _start(self):
-        if self.status()["type"] not in ("absent", "failed"):
-            return
+        if self.status()["type"] in ("absent", "failed"):
+            self._launch()
+
+    def _launch(self):
         with self.lock:
             if self.process:
                 return

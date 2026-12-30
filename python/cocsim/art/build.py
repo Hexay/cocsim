@@ -139,12 +139,15 @@ class _Work:
         return True
 
 
-def build(library: Library, version: str, parts: dict, others: Iterable[str], target: Path, report: Report) -> list[str]:
-    """Writes the parts that are not there yet and downloads the `others`. Returns the parts that can't be read."""
+def build(library: Library, version: str, parts: dict, others: Iterable[str], target: Path, report: Report,
+          again: tuple[str, ...] = ()) -> list[str]:
+    """Writes the parts that are not there yet and downloads the `others`. Returns the parts that can't be read.
+    `again`: beginnings of the names of parts to write even so."""
     target.mkdir(exist_ok=True)
     empty = target / "empty.json"
     nothing = set(json.loads(empty.read_text())) if empty.is_file() else set()
-    missing = {n: b for n, b in parts.items() if n not in nothing and not (target / (n + ".json")).is_file()}
+    missing = {n: b for n, b in parts.items()
+               if n not in nothing and (n.startswith(again) or not (target / (n + ".json")).is_file())}
     net = ThreadPoolExecutor(CONNECTIONS)
     cpu = ProcessPoolExecutor(_processes(), multiprocessing.get_context("spawn"), _begin, (version,))
     try:
