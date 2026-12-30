@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 import type { View } from "./projection";
@@ -17,11 +18,13 @@ interface ViewMenuProps {
   first: Shown;
   building: boolean;
   hasSound: boolean;
+  /** the download of the game's art */
+  offer: ReactNode;
   onChange: (shown: Shown) => void;
 }
 
 /** What is shown and heard; nothing here changes a battle. */
-export function ViewMenu({ shown, first, building, hasSound, onChange }: ViewMenuProps) {
+export function ViewMenu({ shown, first, building, hasSound, offer, onChange }: ViewMenuProps) {
   const changed = (Object.keys(first) as (keyof Shown)[]).some((k) => shown[k] !== first[k]);
   const box = (label: string, checked: boolean, more: (on: boolean) => Partial<Shown>) => (
     <label className="check">
@@ -39,6 +42,7 @@ export function ViewMenu({ shown, first, building, hasSound, onChange }: ViewMen
           {!building && box("What the attacker is thinking", shown.thinking, (thinking) => ({ thinking }))}
           {!building && hasSound && box("Sound", shown.sound, (sound) => ({ sound }))}
           {changed && <button type="button" onClick={() => onChange(first)}>Back to normal</button>}
+          {offer}
         </>
       )}
     </Popover>

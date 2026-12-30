@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Menu } from "./api";
 import { fill, stranded } from "./army";
 import { ArmyStrip } from "./ArmyStrip";
@@ -17,6 +17,8 @@ import { Window } from "./Window";
 interface SetupWindowProps {
   menu: Menu;
   setup: Setup;
+  /** the download of the game's art */
+  offer: ReactNode;
   onMenu: (menu: Menu) => void;
   onStart: () => void;
   onWatch: (name: string) => void;
@@ -30,7 +32,7 @@ const ORDER = ["person", "auto", POLICY];
 const TABS = [{ key: "attack", title: "Attack a village" }, { key: "watch", title: "Watch a real battle" }] as const;
 
 /** Everything a battle needs, on three cards. */
-export function SetupWindow({ menu, setup, onMenu, onStart, onWatch, onPlay, onBuild, onClose }: SetupWindowProps) {
+export function SetupWindow({ menu, setup, offer, onMenu, onStart, onWatch, onPlay, onBuild, onClose }: SetupWindowProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("attack");
   const [changing, setChanging] = useState<"village" | "army" | null>(null);
   const { picked, choice, mind, attacker, seed } = setup;
@@ -43,6 +45,7 @@ export function SetupWindow({ menu, setup, onMenu, onStart, onWatch, onPlay, onB
       foot={tab === "attack" && <button type="button" className="main big" onClick={onStart}>{mind === "person" ? "Attack" : "Start battle"}</button>}
     >
       <Tabs tabs={TABS} chosen={tab} onChoose={setTab} />
+      {offer}
       {tab === "watch" ? <BattleLog replays={menu.replays} onWatch={onWatch} onPlay={onPlay} /> : (
         <>
           <div className="setup">

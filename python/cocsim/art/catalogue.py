@@ -25,6 +25,20 @@ RESTING = {"Barracks", "Builders Hut", "Clan Castle", "Guardian Building", "Hero
 OTHER_BASE = "BB "                      # the Builder Base's
 
 
+def animations(library) -> dict[str, dict[str, dict]]:
+    """animations.csv: {animation: {action: its first row}}. Every animation has its own header."""
+    out, columns, actions = {}, [], {}
+    for row in csv.reader(library.get("csv/animations.csv").decode().splitlines()):
+        if row and row[0]:
+            actions = out.setdefault(row[0], {})
+            columns = []
+        elif not columns:
+            columns = row
+        elif len(row) > 1 and row[1] and row[1] != "String":
+            actions.setdefault(row[1], {k: v for k, v in zip(columns, row) if k and v})
+    return out
+
+
 def _skins(library) -> dict[str, dict]:
     rows = list(csv.reader(library.get("logic/skins.csv").decode().splitlines()))
     return {row[0]: dict(zip(rows[0], row)) for row in rows[2:] if row and row[0]}
@@ -100,15 +114,14 @@ def _sprite_unit(animation, part):
 def _model_unit(skin, animation, library, part):
     geometry = skin["Geometry"]
     detailed = geometry.replace(".glb", DETAIL)
-    model = read_model(library.get(detailed if detailed in library.names else geometry))
-    motions = {}
-    for action in ACTIONS:
-        row = animation.get(action, {})
-        if row.get("SCW"):
-            rate, bones = read_motion(library.get(row["SCW"]), model)
-            start = int(row.get("LoopStartFrame", 0))
-            motions[action] = {"rate": rate, "start": start, "bones": bones, "scale": _scale(row)}
-    part.set_model(model, motions, read_texture(library.get(skin["Texture"])))
+    # all of them before reading any: build.files_of learns them from this
+    shape, texture = part.file(detailed if detailed in library.names else geometry), part.file(skin["Texture"])
+    moves = {a: part.file(animation[a]["SCW"]) for a in ACTIONS if animation.get(a, {}).get("SCW")}
+    model, motions = read_model(shape), {}
+    for action, move in moves.items():
+        row, (rate, bones) = animation[action], read_motion(move, model)
+        motions[action] = {"rate": rate, "start": int(row.get("LoopStartFrame", 0)), "bones": bones, "scale": _scale(row)}
+    part.set_model(model, motions, read_texture(texture))
     return {}
 
 

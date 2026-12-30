@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from cocsim import content
+from cocsim.art.files import write_whole
 
 EVENTS = {"destroyed": "building_destroyed", "star1": "clash_get_first_star", "star2": "clash_get_second_star",
           "star3": "clash_get_third_star", "hit": "generic_hit"}
@@ -107,18 +108,26 @@ def _takes(stems, name: str) -> list[str]:
     return found
 
 
-def gather(library, folder: Path) -> dict:
-    """{event: [files]}, once the files are in `folder`. Events: those above, "spell/ID", "deploy/ID", "attack/ID" and
-    "die/ID"."""
+def wanted(library) -> dict[str, list[str]]:
+    """{event: [sounds]}. Events: those above, "spell/ID", "deploy/ID", "attack/ID" and "die/ID"."""
     buildings, spells = content.ids("buildings"), content.ids("spells")
     units = {name: id for table in ("pets", "heroes", "characters") for name, id in content.ids(table).items()}
-    wanted = dict(EVENTS) | {"spell/%d" % spells[name]: sound for name, sound in SPELLS.items()}
+    named = dict(EVENTS) | {"spell/%d" % spells[name]: sound for name, sound in SPELLS.items()}
     for name, sounds in UNITS.items():
-        wanted |= {"%s/%d" % (event, units[name]): sound for event, sound in zip(("deploy", "attack", "die"), sounds) if sound}
-    wanted |= {"attack/%d" % buildings[name]: sound for name, sound in SHOTS.items()}
+        named |= {"%s/%d" % (event, units[name]): sound for event, sound in zip(("deploy", "attack", "die"), sounds) if sound}
+    named |= {"attack/%d" % buildings[name]: sound for name, sound in SHOTS.items()}
     stems = [n[len("sfx/"):-len(".ogg")] for n in {*library.names, *library.sums} if n.startswith("sfx/") and n.endswith(".ogg")]
-    out = {event: _takes(stems, sound) for event, sound in wanted.items()}
+    return {event: _takes(stems, sound) for event, sound in named.items()}
+
+
+def files(heard: dict[str, list[str]]) -> set[str]:
+    """Their asset names."""
+    return {"sfx/%s.ogg" % sound for takes in heard.values() for sound in takes}
+
+
+def save(library, heard: dict[str, list[str]], folder: Path) -> dict[str, list[str]]:
+    """Puts them into `folder`. Returns {event: [files]}."""
     folder.mkdir(exist_ok=True)
-    for sound in {s for takes in out.values() for s in takes}:
-        (folder / (sound + ".ogg")).write_bytes(library.get("sfx/%s.ogg" % sound))
-    return {event: ["%s/%s.ogg" % (folder.name, s) for s in takes] for event, takes in out.items()}
+    for file in files(heard):
+        write_whole(folder / file.rsplit("/", 1)[1], library.get(file))
+    return {event: ["%s/%s.ogg" % (folder.name, s) for s in takes] for event, takes in heard.items()}

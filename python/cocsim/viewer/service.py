@@ -7,6 +7,7 @@ from pathlib import Path
 import cocsim
 from cocsim import content
 from cocsim.viewer import armies, villages
+from cocsim.viewer.art_download import ArtDownload
 from cocsim.viewer.attack import Attack, autopilot, before
 from cocsim.viewer.game import Game
 from cocsim.viewer.shelves import Shelves
@@ -27,6 +28,7 @@ class Games:
             from cocsim.rl.policy import PolicyAttacker
             self.minds["policy"] = PolicyAttacker.load(checkpoint, greedy=False)
         self.art = content.home() / "art" / self.simulator.version
+        self.art_download = ArtDownload(self.art)
         self.games, self.numbers = OrderedDict(), itertools.count(1)
 
     def menu(self):

@@ -167,6 +167,18 @@ const News = z.object({
 const Started = News.extend({ id: int, layout: Layout });
 const Tapped = z.object({ refused: z.string().nullable(), taps: z.array(Tap) });
 
+/** The game's art on this computer: art_download.py. */
+const ArtStatus = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ready") }),
+  z.object({ type: z.literal("unavailable") }),
+  /** begun: an earlier download was stopped */
+  z.object({ type: z.literal("absent"), begun: z.boolean() }),
+  /** share: how much is done, from 0 to 1 */
+  z.object({ type: z.literal("running"), doing: z.string(), share: z.number() }),
+  z.object({ type: z.literal("failed"), error: z.string() }),
+]);
+
+export type ArtStatus = z.infer<typeof ArtStatus>;
 export type Menu = z.infer<typeof Menu>;
 export type Roster = z.infer<typeof Roster>;
 export type Choice = z.infer<typeof Choice>;
@@ -226,4 +238,6 @@ export const saveArmy = (name: string, value: { attacker: number; choice: Choice
 export const remove = (shelf: "villages" | "armies", name: string) => call(Menu, "delete", { shelf, name });
 export const readLink = (link: string) => call(z.object({ choice: Choice }), "readlink", { link });
 export const writeLink = (choice: Choice) => call(z.object({ link: z.string() }), "writelink", { choice });
+export const getArtStatus = () => call(ArtStatus, "art");
+export const changeArt = (what: "start" | "stop") => call(ArtStatus, "art", { do: what });
 export const replayUrl = (id: number) => `/api/replay/${id}`;

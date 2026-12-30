@@ -1,6 +1,6 @@
 """One thing's art as an image and a JSON file, the format viewer/src/art.ts reads. catalogue.py says which things there are.
 
-Decoded textures are up to 64 MB each, so `Sources` keeps them on disk and only what a part uses is read."""
+Decoded textures are up to 64 MB each, so `Sources` keeps only the last few and a part goes through its own one by one."""
 import functools
 import json
 import math
@@ -10,11 +10,13 @@ import numpy as np
 from PIL import Image
 
 from cocsim.art.banks import NONE
-from cocsim.art.sprites import read_sprites
+from cocsim.art.files import write_whole
+from cocsim.art.sprites import beside, read_sprites
 from cocsim.art.states import role, states
 from cocsim.art.textures import read_texture
 
 LARGEST = 4096      # pixels an image is wide or high, what every graphics card takes
+TEXTURES = 4        # decoded ones kept, for the next part that uses them
 MASK = 38           # the kind that starts a mask
 GAP = 8             # keeps neighbours out of the smaller versions a zoomed-out view uses
 # parts the game shows only outside battles, and a treasury that is half full
@@ -45,20 +47,16 @@ class Rows:
 
 
 class Sources:
-    """The game's sprite files and their textures, the latter decoded into `scratch`."""
+    """The game's sprite files and their decoded textures."""
 
-    def __init__(self, library, scratch: Path):
-        self.library, self.scratch = library, scratch
+    def __init__(self, library):
+        self.library = library
         self.sprites = functools.lru_cache(4)(lambda file: read_sprites(library.get(file)))
+        self.image = functools.lru_cache(TEXTURES)(self._image)
 
-    def image(self, file: str, texture: int) -> np.ndarray:
-        path = self.scratch / ("%s-%d.npy" % (file.replace("/", "__"), texture))
-        if not path.is_file():
-            found = self.sprites(file).textures[texture]
-            if isinstance(found, str):
-                found = self.library.get("%s/%s" % (file.rsplit("/", 1)[0], found))
-            np.save(path, read_texture(found))
-        return np.load(path, mmap_mode="r")
+    def _image(self, file: str, texture: int) -> np.ndarray:
+        found = self.sprites(file).textures[texture]
+        return read_texture(self.library.get(beside(file, found)) if isinstance(found, str) else found)
 
 
 def _drawn(frame: list, kinds: list):
@@ -83,6 +81,9 @@ class Part:
         self.shapes, self.clips = {}, {}
         self.matrices, self.colors = {}, {}
         self.model = self.skin = None
+
+    def file(self, name: str) -> bytes:
+        return self.sources.library.get(name)
 
     def use(self, file: str | None, export: str | None) -> int | None:
         """The sprite's id, or None if the file has no such sprite."""
@@ -130,20 +131,24 @@ class Part:
 
     def _cut(self) -> tuple[dict, dict]:
         """The pixels the shapes use, by (file, texture, box), and each strip as (its piece, points in pixels of it)."""
-        pieces, strips = {}, {}
+        used = {(file, texture): [] for commands in self.shapes.values() for file, texture, _ in commands}
         for id, commands in self.shapes.items():
-            strips[id] = []
-            for file, texture, points in commands:
-                image = self.sources.image(file, texture)
-                h, w = image.shape[:2]
+            for at, (file, texture, points) in enumerate(commands):
+                used[file, texture].append((id, at, points))
+        pieces, strips = {}, {id: [None] * len(commands) for id, commands in self.shapes.items()}
+        for (file, texture), uses in used.items():
+            image = self.sources.image(file, texture)
+            h, w = image.shape[:2]
+            for id, at, points in uses:
                 us, vs = [p[2] * w for p in points], [p[3] * h for p in points]
                 x0, y0 = max(int(min(us)) - 1, 0), max(int(min(vs)) - 1, 0)
                 x1, y1 = min(int(max(us)) + 2, w), min(int(max(vs)) + 2, h)
                 key = file, texture, x0, y0, x1, y1
                 if key not in pieces:
                     pieces[key] = np.array(image[y0:y1, x0:x1])
-                strips[id].append((key, [(p[0], p[1], u - x0, v - y0) for p, u, v in zip(points, us, vs)]))
-        return pieces, strips
+                strips[id][at] = key, [(p[0], p[1], u - x0, v - y0) for p, u, v in zip(points, us, vs)]
+        # in the shapes' order, whatever order the textures came in
+        return {key: pieces[key] for commands in strips.values() for key, _ in commands}, strips
 
     def save(self, path: Path, entry: dict):
         """Writes `path`.png and `path`.json. Places in the image are in pixels: the viewer puts it on a larger one."""
@@ -161,7 +166,8 @@ class Part:
             h, w = self.skin.shape[:2]
             self.model["uvs"] = (self.model["uvs"] * [w, h] + list(rows.at["skin"])).round(2).ravel().tolist()
         path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(sheet).save(path.with_name(path.name + ".png"), compress_level=4)
-        path.with_name(path.name + ".json").write_text(json.dumps({
+        Image.fromarray(sheet).save(path.with_name(path.name + ".png"), compress_level=1)
+        # last, because a part counts as done once this one is there
+        write_whole(path.with_name(path.name + ".json"), json.dumps({
             "size": [rows.width, max(rows.height, 1)], "shapes": shapes, "clips": self.clips, "matrices": list(self.matrices),
             "colors": list(self.colors), "model": self.model, "entry": entry}, separators=(",", ":")))

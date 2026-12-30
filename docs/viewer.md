@@ -49,15 +49,12 @@ viewer needs in `~/.cocsim/villages/`, without players' names. Other people's vi
 
 ## The game's own look and sound
 
-By default the viewer draws its own simple shapes. To see battles as the game draws them:
+By default the viewer draws its own simple shapes. To see battles as the game draws them, press **Download** in the Attack window
+or behind the eye. You can attack meanwhile; the art appears by itself once it is all there. A download that was stopped goes on
+where it was. `pip install ".[art]"` and `python -m cocsim.art.fetch` do the same without the viewer.
 
-```sh
-pip install ".[art]"
-python -m cocsim.art.fetch      # about ten minutes the first time; run it again to go on after a stop
-```
-
-This downloads the sprites, models and sounds from the game's public asset server to `~/.cocsim/art/` on your computer (about
-1 GB); the viewer uses them from then on. Delete that folder to go back to the shapes.
+This gets the sprites, models and sounds, about 380 MB, from the game's public asset server and turns them into about 1.8 GB in
+`~/.cocsim/art/` on your computer. It takes a minute or two on a fast connection, longer with little free memory. Delete that folder to go back to the shapes.
 
 They are Supercell's, for your own non-commercial use: don't commit, publish or share them, or screenshots passed off as the
 game. This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy:

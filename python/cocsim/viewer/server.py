@@ -15,6 +15,8 @@ POST /api/save     {"shelf", "name", "value"}           -> as menu; shelf "villa
 POST /api/delete   {"shelf", "name"}                    -> as menu
 POST /api/readlink {"link"}                             -> {"choice"}
 POST /api/writelink {"choice"}                          -> {"link"}
+GET  /api/art                                           -> art_download.ArtDownload.status
+POST /api/art      {"do": "start" or "stop"}            -> the same
 GET  /api/replay/<id>                                   -> the battle as a replay document
 GET  /art/<file>                                        -> the downloaded art (cocsim.art), 404 without it
 
@@ -47,6 +49,7 @@ ROUTES = {
     "/api/things": lambda games, q: games.shelves.things(int(q["townHall"])),
     "/api/save": lambda games, q: games.save(q["shelf"], q["name"], q["value"]),
     "/api/delete": lambda games, q: games.delete(q["shelf"], q["name"]),
+    "/api/art": lambda games, q: games.art_download.change(q["do"]),
     "/api/readlink": lambda games, q: games.shelves.read_link(q["link"]),
     "/api/writelink": lambda games, q: games.shelves.write_link(q["choice"]),
 }
@@ -97,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/menu":
             return self._answer(self.games.menu)
+        if self.path == "/api/art":
+            return self._answer(self.games.art_download.status)
         if self.path.startswith("/api/replay/"):
             return self._answer(lambda: json.loads(self.games.replay(int(self.path.rsplit("/", 1)[1]))))
         path = unquote(self.path.split("?")[0])
