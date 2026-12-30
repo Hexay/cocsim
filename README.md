@@ -17,7 +17,7 @@ pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/
 # Windows
 pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-win_amd64.whl"
 # Mac
-pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
+pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl"
 ```
 
 Then:
