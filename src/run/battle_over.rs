@@ -52,7 +52,7 @@ fn ptr_at(b: &[u8], o: usize) -> Ptr {
 }
 
 /// The state a recount event is told by: per object its phase, which only grows.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Seen {
     phase: HashMap<Ptr, u32>,
     shots: usize,

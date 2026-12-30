@@ -6,3 +6,11 @@ __pycache__/
 .ruff_cache/
 *.so
 *.pyd
+node_modules/
+# other players' villages and battles, and the game's files, are never committed
+base.json
+*.raid.json
+*.g[0-9]*.json
+*.sc
+*.glb
+*.ogg

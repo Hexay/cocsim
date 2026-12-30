@@ -23,6 +23,7 @@ struct Life {
     last: Option<u32>,
 }
 
+#[derive(Clone)]
 struct Read {
     addr: Ptr,
     base: Ptr,
@@ -43,6 +44,29 @@ pub fn enable(on: bool) {
     ON.with(|o| o.set(on));
     READS.with(|r| r.borrow_mut().clear());
     SHELLS.with(|s| s.borrow_mut().clear());
+}
+
+/// This thread's records, held by a battle while it is not being played.
+#[derive(Clone, Default)]
+pub struct Records {
+    on: bool,
+    reads: Vec<Read>,
+    lives: BTreeMap<Ptr, Life>,
+    seen: u32,
+    shells: Vec<String>,
+}
+
+/// Moves the thread's records out and leaves it with none.
+pub fn take() -> Records {
+    Records { on: ON.take(), reads: READS.take(), lives: LIVES.take(), seen: SEEN.take(), shells: SHELLS.take() }
+}
+
+pub fn put(r: Records) {
+    ON.set(r.on);
+    READS.set(r.reads);
+    LIVES.set(r.lives);
+    SEEN.set(r.seen);
+    SHELLS.set(r.shells);
 }
 
 pub fn on() -> bool {
@@ -137,6 +161,7 @@ fn holders(img: &Image, base: Ptr) -> String {
 }
 
 /// Every object the run has held, kept in this thread (the battle's). A new one forgets the last run's.
+#[derive(Clone)]
 pub struct Freed {
     /// `Objs::moves` and the objects at the last look
     moves: Option<u64>,

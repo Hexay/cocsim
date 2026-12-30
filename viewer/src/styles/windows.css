@@ -1,0 +1,61 @@
+.window { width: min(1040px, 96vw); max-width: none; max-height: 92vh; margin: auto; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
+.window:focus { outline: 0; }
+.window::backdrop { background: #0009; }
+.frame { max-height: 92vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 24px 80px #000a; }
+.frame > header { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 12px 24px; }
+.frame > header button { background: none; color: var(--soft); }
+.body { display: grid; gap: 18px; align-content: start; padding: 4px 24px 24px; overflow-y: auto; }
+.body:last-child { border-radius: 0 0 16px 16px; }
+.frame > footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--line); }
+
+.setup { display: grid; grid-template-columns: 1.2fr 1fr 0.9fr; gap: 28px; }
+.choice { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; align-content: start; }
+.choice .shown { display: grid; gap: 8px; align-content: start; }
+.preview { position: relative; height: 210px; overflow: hidden; border-radius: 10px; background: #121417; }
+.preview canvas { pointer-events: none; }
+.strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 52px; }
+.strip .card { width: 50px; }
+.strip .card img, .strip .card .blank { height: 50px; }
+.choice .strip { max-height: 210px; align-content: start; overflow-y: auto; }
+.from { color: var(--soft); font-size: 12px; }
+
+.log { margin: 0; padding: 0; list-style: none; }
+.log li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.log strong { font-weight: 500; }
+.log small { display: block; overflow-wrap: anywhere; }
+.body > .file { justify-self: start; }
+
+.halls { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; }
+.halls .card { width: 100%; }
+.halls .card img, .halls .card .blank { height: 46px; }
+.halls .blank { font-size: 0; }
+.villages { display: grid; grid-template-columns: 260px 1fr; gap: 20px; }
+.villages .list { height: 390px; display: grid; gap: 16px; align-content: start; overflow-y: auto; }
+.villages section, .page section { display: grid; gap: 4px; align-content: start; }
+.villages h3 { padding-left: 14px; color: var(--soft); font-size: 12px; }
+.villages .preview { height: 390px; }
+.pinned { position: sticky; z-index: 1; top: -4px; margin: 0 -24px; padding: 4px 24px; background: var(--panel); }
+.shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.shelf > div { display: grid; gap: 20px; align-content: start; }
+
+.page { display: grid; gap: 18px; align-content: start; min-height: 320px; }
+.levels { display: flex; gap: 10px; align-items: center; margin-right: auto; color: var(--soft); }
+.gear { padding-top: 16px; border-top: 1px solid var(--line); }
+.gear > header { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+
+.offer { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: #121417; }
+.offer > div { flex: 1 1 200px; display: grid; gap: 4px; }
+.offer strong { font-weight: 600; }
+.offer p { font-size: 13px; }
+progress { appearance: none; width: 100%; height: 6px; overflow: hidden; border: 0; border-radius: 3px; background: var(--raised); }
+progress::-webkit-progress-bar { background: var(--raised); }
+progress::-webkit-progress-value { background: var(--main); transition: width 0.4s; }
+progress::-moz-progress-bar { background: var(--main); }
+
+@media (max-width: 900px) {
+  .setup, .villages, .shelf { grid-template-columns: 1fr; }
+  .villages .list { height: auto; max-height: 220px; }
+  .choice .strip { max-height: none; }
+  .body, .frame > footer { padding-inline: 16px; }
+  .pinned { margin: 0 -16px; padding-inline: 16px; }
+}

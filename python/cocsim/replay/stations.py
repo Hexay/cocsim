@@ -39,6 +39,16 @@ def crafted_fields(name, levels, layout):
             "m_archetypes": [{"m_modules": [{"slot": {"id": ids[m], "cnt": lv - 1}} for m, lv in zip(modules, levels)]}]}
 
 
+def crafted_of(station):
+    """{"name", "modules"} of the crafted defense a Crafting Station's own keys have in use, None without one."""
+    in_use = next((v for k, v in station.items() if k.startswith("m_currentArchetype_")), None)
+    current = content.names("special_abilities").get(in_use)
+    names = [n for n, rows in content.table("seasonal_defense_archetypes").items() if rows[0]["SpecialAbility"] == current]
+    if not names or "m_archetypes" not in station:
+        return None
+    return {"name": names[0], "modules": [level + 1 for _, level in _crafted(station, names[0])[1:]]}
+
+
 class _Abilities:
     """Entries of the ability lists, and the data they point at."""
 

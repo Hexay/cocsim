@@ -6,7 +6,6 @@ use super::fast_hash::FastMap;
 use super::objs::Objs;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
-use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Default)]
@@ -35,7 +34,7 @@ impl Clone for Inner {
 }
 
 #[derive(Default, Clone)]
-pub struct Defs(Rc<Inner>);
+pub struct Defs(Arc<Inner>);
 
 impl Defs {
     fn index(&self) -> &Index {
@@ -54,7 +53,7 @@ impl Defs {
 
     /// Whether both are one unwritten copy.
     pub fn same(&self, other: &Defs) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     /// (start, bytes) of the head holding `a`.
@@ -96,7 +95,7 @@ impl Deref for Defs {
 
 impl DerefMut for Defs {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        let inner = Rc::make_mut(&mut self.0);
+        let inner = Arc::make_mut(&mut self.0);
         inner.index.take();
         &mut inner.heads
     }
@@ -104,7 +103,7 @@ impl DerefMut for Defs {
 
 impl FromIterator<(u64, Vec<u8>)> for Defs {
     fn from_iter<I: IntoIterator<Item = (u64, Vec<u8>)>>(it: I) -> Self {
-        Defs(Rc::new(Inner { heads: it.into_iter().collect(), index: OnceLock::new() }))
+        Defs(Arc::new(Inner { heads: it.into_iter().collect(), index: OnceLock::new() }))
     }
 }
 

@@ -13,14 +13,14 @@ use crate::memory::Overlay;
 use crate::siege_portal::PORTAL_BUNKER;
 use crate::squad_place::tile_deployable;
 use crate::step::DEF_SIEGE;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const BUNKER: u8 = 39;
 const CHARACTERS: u32 = 4;
 const SPELLS: u32 = 26;
-const DEPLOY: i32 = 7962;
-const SPELL: i32 = 7495;
-const HERO: i32 = 7731;
+pub const DEPLOY: i32 = 7962;
+pub const SPELL: i32 = 7495;
+pub const HERO: i32 = 7731;
 
 /// Counts by GlobalID from the plan's `army`, or None in a run without one.
 #[derive(Clone, Debug, Default)]
@@ -50,16 +50,24 @@ impl Army {
                ..Default::default() }
     }
 
+    /// What is left, in the shape `from_json` reads.
+    pub(super) fn to_json(&self) -> Value {
+        json!({"units": self.units, "spells": self.spells, "sieges": self.sieges, "cc": self.cc, "heroes": self.heroes})
+    }
+
     pub(super) fn is_siege(&self, overlay: &Overlay, gid: u32) -> bool {
         overlay.bdata.get(&gid).and_then(|r| r.get(&DEF_SIEGE)).is_some_and(|v| *v != 0)
     }
 
-    /// One deploy command's unit leaves the avatar; false when it has none (the client refuses the command).
+    /// One deploy command's unit leaves the avatar; false when it has none, or it is a second siege machine (the client
+    /// refuses the command).
     pub fn deploy(&mut self, overlay: &Overlay, c: &PlaceCmd) -> bool {
         match c.ct {
-            DEPLOY if self.is_siege(overlay, c.data) => {
-                self.siege_out = true;
-                take(&mut self.sieges, c.data)
+            _ if c.ct.abs() == DEPLOY && self.is_siege(overlay, c.data) => {
+                let taken = !self.siege_out
+                    && if c.ct == DEPLOY { take(&mut self.sieges, c.data) } else { self.take_given(c.data) };
+                self.siege_out |= taken;
+                taken
             }
             DEPLOY => take(&mut self.units, c.data),
             SPELL => take(&mut self.spells, c.data),
@@ -68,12 +76,13 @@ impl Army {
                 self.heroes.retain(|h| *h != c.data);
                 self.heroes.len() < n
             }
-            _ if c.ct == -DEPLOY || c.ct == -SPELL => {
-                self.siege_out |= self.is_siege(overlay, c.data);
-                self.cc.iter_mut().find(|u| u.0 == c.data && u.2 > 0).map(|u| u.2 -= 1).is_some()
-            }
+            _ if c.ct == -DEPLOY || c.ct == -SPELL => self.take_given(c.data),
             _ => true,
         }
+    }
+
+    fn take_given(&mut self, gid: u32) -> bool {
+        self.cc.iter_mut().find(|u| u.0 == gid && u.2 > 0).map(|u| u.2 -= 1).is_some()
     }
 
     /// The Clan Castle troops left are those of the bunker holding them: the portal's, else a carrier siege's.
@@ -120,27 +129,33 @@ fn beside(&[x, y, w, h]: &[i32; 4], tx: i32, ty: i32) -> bool {
     (x - 1..=x + w).contains(&tx) && (y - 1..=y + h).contains(&ty)
 }
 
-/// Removes the deploys of sub-step `m` that the game refuses and returns [sub-step, GlobalID, reason] for each: "army"
-/// (not in the army), "tile" (a red tile) or "start" (before the battle may begin).
+/// Why the game refuses the deploy `c`: "army" (not in the army), "tile" (a red tile) or "start" (before the battle may
+/// begin). An accepted one leaves `army`.
+pub(super) fn refusal(img: &mut Image, overlay: &Overlay, cmds: &Commands, army: &mut Army, c: &PlaceCmd, tally: &mut Tally)
+                      -> Option<&'static str> {
+    if !level_mgr(img).and_then(|(l, _)| bytes(img, l + 0x47e, 1)).is_some_and(|b| b[0] != 0) {
+        return Some("start");
+    }
+    if matches!(c.ct.abs(), DEPLOY | HERO) && !cmds.squads.iter().any(|s| s.gid == c.data) {
+        let mut open = true;
+        if let Err(e) = stage(img, overlay, |e| tile_deployable(e, c.x >> 9, c.y >> 9).map(|t| open = t)) {
+            tally.lost("deploy tile test", &e.0);
+        }
+        if !open || overlay.hero_flags.values().any(|f| beside(f, c.x >> 9, c.y >> 9)) {
+            return Some("tile");
+        }
+    }
+    (!army.deploy(overlay, c)).then_some("army")
+}
+
+/// Removes the deploys of sub-step `m` that the game refuses and returns [sub-step, GlobalID, reason] for each.
 pub(super) fn refuse(img: &mut Image, overlay: &Overlay, cmds: &mut Commands, army: &mut Army, m: u32, tally: &mut Tally)
                      -> Vec<(u32, u32, &'static str)> {
     let mut out = Vec::new();
-    let started = level_mgr(img).and_then(|(l, _)| bytes(img, l + 0x47e, 1)).is_some_and(|b| b[0] != 0);
-    let squads: Vec<u32> = cmds.squads.iter().map(|s| s.gid).collect();
     let mut kept = Vec::with_capacity(cmds.places.len());
     for c in std::mem::take(&mut cmds.places) {
-        if c.sub != m {
-            kept.push(c);
-            continue;
-        }
-        let mut open = true;
-        if matches!(c.ct.abs(), DEPLOY | HERO) && !squads.contains(&c.data) {
-            if let Err(e) = stage(img, overlay, |e| tile_deployable(e, c.x >> 9, c.y >> 9).map(|t| open = t)) {
-                tally.lost("deploy tile test", &e.0);
-            }
-            open &= !overlay.hero_flags.values().any(|f| beside(f, c.x >> 9, c.y >> 9));
-        }
-        let why = if !started { "start" } else if !open { "tile" } else if !army.deploy(overlay, &c) { "army" } else {
+        let why = if c.sub == m { refusal(img, overlay, cmds, army, &c, tally) } else { None };
+        let Some(why) = why else {
             kept.push(c);
             continue;
         };

@@ -3,14 +3,14 @@ import json
 from dataclasses import dataclass, field
 
 from cocsim import _native, content
-from cocsim.replay.build import SUB_MS, to_doc
+from cocsim.errors import Unsupported
+from cocsim.replay.build import FIRST_SUB, SUB_MS, to_doc
 from cocsim.replay.inputs import native_input
 from cocsim.replay.split import to_scenario
+from cocsim.session import Session
 from cocsim.tables import build_tables
 
-
-class Unsupported(RuntimeError):
-    """The battle needs something cocsim cannot play exactly."""
+DEFAULT_SEED = 1
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,15 @@ class Simulator:
         end, why = out["over"]
         r = out["result"]
         return Result(r["stars"], r["pct"], r["town_hall"], end * SUB_MS / 1000, why, out)
+
+    def reset(self, battle: dict, *, digest: bool = False) -> Session:
+        """An interactive battle (session.py). A scenario needs no plan and starts where its first tap would fall; a
+        replay document starts at sub-step 0. The battle's own commands, if any, still run at their times."""
+        with content.using(self.version):
+            if "level" in battle:
+                return Session(self._tables, battle, 0, digest)
+            battle = {**battle, "plan": battle.get("plan") or {"seed": DEFAULT_SEED}}
+            return Session(self._tables, document(battle), battle["plan"].get("first_sub", FIRST_SUB), digest)
 
     def scenario(self, replay: dict) -> dict:
         """A replay document as a scenario, to edit and run."""

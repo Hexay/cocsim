@@ -14,8 +14,10 @@ from cocsim.replay.commands import (
 )
 from cocsim.replay.layout import active_layout, layout_index
 from cocsim.replay.stations import crafted_fields
+from cocsim.tables.common import gids
 
 SUB_MS = 16
+FIRST_SUB = 100     # the sub-step of a plan's t_ms 0
 LAST = 1 << 30     # "order" of a row without one
 WAR, REGULAR = 5, 1     # level "matchType"; REGULAR: an unranked multiplayer battle
 GOLD = 3_000_001
@@ -83,6 +85,10 @@ def _placed(rows, table):
         o.update(r.get("client") or {})
         if r.get("alt_mode"):
             o.update(attack_mode=True, attack_mode_war=True)
+        if "aim" in r:
+            o.update(aim_angle=r["aim"], aim_angle_war=r["aim"])
+        if "weapon" in r:
+            o.update(dict.fromkeys(("attack_mode_weapon", "attack_mode_war_weapon"), gids("weapons")[r["weapon"]]))
         ammo = logic[r["name"]][0].get("AmmoCount") if isinstance(r["name"], str) else None
         if ammo and "ammo" not in o:
             o["ammo"] = ammo
@@ -151,7 +157,7 @@ def _attacker(army):
 def _commands(plan, hidden, castle):
     """The command list: battle start and the reveal (`hidden`; None: neither), then the plan's, as the client queues
     them (by sub-step, then by the rows' "order")."""
-    first = plan.get("first_sub", 100)
+    first = plan.get("first_sub", FIRST_SUB)
     cmds = []
     for kind, (ct, key, table) in KINDS.items():
         for r in plan.get(kind) or []:

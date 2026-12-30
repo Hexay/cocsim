@@ -17,7 +17,7 @@ use crate::memory::{Memory, Overlay};
 
 /// The replay commands of one raid: sub-steps whose births rule R1 takes, hero abilities, and the commands that
 /// create objects (pure mode builds them, birth.rs).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Commands {
     pub abilities: Vec<AbilityCmd>,
     pub places: Vec<super::birth::PlaceCmd>,
@@ -55,7 +55,7 @@ pub struct AbilityCmd {
 }
 
 /// The attacking characters of data `hero`, in list order.
-fn attackers(img: &Image, hero: u32) -> Vec<Entry> {
+pub(super) fn attackers(img: &Image, hero: u32) -> Vec<Entry> {
     let mut v: Vec<Entry> = img.objs.iter().filter(|(a, o)| o.pool == 0 && o.bytes.len() >= 0x190
             && data_gid(img, **a) == hero && o.bytes[0x18f] == 0)
         .map(|(a, o)| Entry { combat: *a, owner: *a, pool: 0, gid: u32::from_le_bytes(o.bytes[0x30..0x34].try_into().unwrap()) })

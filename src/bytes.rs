@@ -1,16 +1,15 @@
 //! An object's bytes, shared between copies until one of them writes: the count and the bytes are one allocation.
-//! A battle stays on one thread, so the count is not atomic.
 use std::ops::{Deref, DerefMut};
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Debug)]
-pub struct Bytes(Rc<[u8]>);
+pub struct Bytes(Arc<[u8]>);
 
 impl Bytes {
     /// Whether both are one unwritten copy.
     #[inline]
     pub fn same(&self, other: &Bytes) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     pub fn resize(&mut self, len: usize, fill: u8) {
@@ -39,6 +38,6 @@ impl Deref for Bytes {
 impl DerefMut for Bytes {
     #[inline]
     fn deref_mut(&mut self) -> &mut [u8] {
-        Rc::make_mut(&mut self.0)
+        Arc::make_mut(&mut self.0)
     }
 }

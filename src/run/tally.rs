@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// Fallbacks that give the exact result by another route.
 const HARMLESS: [&str; 2] = ["path search A* <- rebuilt tile map", "battle-end tail <- the sub-step's end"];
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Tally {
     pub ticks: BTreeMap<String, u64>,
     pub fallbacks: BTreeMap<String, u64>,
