@@ -16,7 +16,9 @@
 .score { position: absolute; top: 12px; left: 12px; display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .score strong { display: flex; gap: 3px; }
 .score i { color: #4b515a; }
-.score i.won { color: var(--gold); }
+.score i.won { color: var(--gold); animation: won 0.7s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes won { from { transform: scale(0.2) rotate(-1turn); filter: brightness(2.5); } 45% { transform: scale(2.1); filter: brightness(1.8) drop-shadow(0 0 8px var(--gold)); } }
+@media (prefers-reduced-motion: reduce) { .score i.won { animation: none; } }
 .score em { font-style: normal; color: var(--soft); }
 .score .percent { font-size: 18px; font-weight: 600; }
 .score span:last-child { color: var(--soft); }

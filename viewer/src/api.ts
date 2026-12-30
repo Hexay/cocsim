@@ -118,7 +118,8 @@ const Layout = z.object({
 });
 
 /** id, x, y, data */
-const Shot = z.tuple([int, z.number(), z.number(), int]);
+/** id, x, y, data, the aim's x and y, how much of the way is flown from 0 to 1, 1 when it goes for something in the air */
+const Shot = z.tuple([int, z.number(), z.number(), int, z.number(), z.number(), z.number(), int]);
 
 const Frame = z.object({
   sub: int,

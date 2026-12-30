@@ -16,7 +16,7 @@ pub const FIELDS: [(&str, &[&str]); 5] = [
     ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting", "invisible"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
-    ("shots", &["id", "data", "x", "y"]),
+    ("shots", &["id", "data", "x", "y", "from_x", "from_y", "aim_x", "aim_y", "air"]),
 ];
 
 const CHARACTER: u8 = 0;
@@ -117,7 +117,10 @@ impl Battle {
     /// Only the projectiles, which can come and go between two looks at the whole battle.
     pub fn shots(&self) -> Value {
         json!(self.rows(PROJECTILE, &|a, o| {
-            Some(vec![int(o, 0x30) as i64, data_gid(&self.img, a) as i64, int(o, 0x20) as i64, int(o, 0x24) as i64])
+            let place = |off| [int(o, off) as i64, int(o, off + 4) as i64];
+            let ([x, y], [from_x, from_y], [aim_x, aim_y]) = (place(0x20), place(0x224), place(0x170));
+            let air = (int(o, 0x1e8) == 0) as i64;
+            Some(vec![int(o, 0x30) as i64, data_gid(&self.img, a) as i64, x, y, from_x, from_y, aim_x >> 3, aim_y >> 3, air])
         }))
     }
 

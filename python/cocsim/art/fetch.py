@@ -6,12 +6,22 @@ It takes the files that battles need, about 380 MB, from the game's public asset
 import argparse
 import json
 import os
+from pathlib import Path
 
 from cocsim import content
 from cocsim.art.files import write_whole
 from cocsim.art.library import Library, Report, folder
 
+FORMAT = 2          # of the parts; index.json says which one they have
+# what each format changed: beginnings of the parts' names
+CHANGED = {2: ("effects", "shots/", "buildings/Builders Hut-", "buildings/BOBs Hut-")}
 LISTED = 0.05       # how much of the work is done once the files are listed
+
+
+def format_of(target: Path) -> int | None:
+    """The format of the parts in an art folder, None before they are all there."""
+    index = target / "index.json"
+    return json.loads(index.read_text()).get("format", 1) if index.is_file() else None
 
 
 def fetch(report: Report, only: str = "") -> tuple[int, int, list[str]]:
@@ -24,11 +34,14 @@ def fetch(report: Report, only: str = "") -> tuple[int, int, list[str]]:
     with content.using(version):
         parts, units = catalogue(library, animations(library))
         heard = sounds.wanted(library)
+        had = format_of(target) or FORMAT
+        changed = tuple(name for f, names in CHANGED.items() if f > had for name in names)
         failed = build(library, version, {n: b for n, b in parts.items() if n.startswith(only)}, sounds.files(heard),
-                       target / "parts", lambda doing, share: report(doing, LISTED + (1 - LISTED) * share))
+                       target / "parts", lambda doing, share: report(doing, LISTED + (1 - LISTED) * share), changed)
         index = sounds.save(library, heard, target / "sounds")
     saved = [n for n in parts if (target / "parts" / (n + ".json")).is_file()]
-    write_whole(target / "index.json", json.dumps({"parts": saved, "units": units, "sounds": index}, separators=(",", ":")))
+    index = {"format": FORMAT, "parts": saved, "units": units, "sounds": index}
+    write_whole(target / "index.json", json.dumps(index, separators=(",", ":")))
     return len(saved), len(parts), failed
 
 

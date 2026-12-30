@@ -20,7 +20,7 @@ TEXTURES = 4        # decoded ones kept, for the next part that uses them
 MASK = 38           # the kind that starts a mask
 GAP = 8             # keeps neighbours out of the smaller versions a zoomed-out view uses
 # parts the game shows only outside battles, and a treasury that is half full
-HIDDEN = {"gearup", "bounds", "Bounds", "CoinsBackHalf", "CoinsFrontHalf", "CoinsRoofHalf"}
+HIDDEN = {"gearup", "builder_out", "bounds", "Bounds", "CoinsBackHalf", "CoinsFrontHalf", "CoinsRoofHalf"}
 
 
 class Rows:

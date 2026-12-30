@@ -4,9 +4,10 @@ from typing import NamedTuple
 
 from cocsim import content
 
-FILES = ("sc/buildings.sc", "sc/vfx_spells.sc", "sc/vfx_character.sc", "sc/vfx_env.sc")
+FILES = ("sc/buildings.sc", "sc/vfx_spells.sc", "sc/vfx_character.sc", "sc/vfx_env.sc", "sc/ui.sc")
 EFFECTS = {"smoke": "smoke02", "fire": "dragon_fire", "bolt1": "lightning_beam_1", "bolt2": "lightning_beam_2",
-           "bolt3": "lightning_beam_3"} | {"debris%d" % i: "debris%d" % i for i in range(1, 9)}
+           "bolt3": "lightning_beam_3", "hit": "generic_hit_fx",
+           "health": "health_bar", "health_defender": "health_bar_clan"} | {"debris%d" % i: "debris%d" % i for i in range(1, 9)}
 
 
 class Spell(NamedTuple):

@@ -58,9 +58,11 @@ They are Supercell's, for your own non-commercial use: don't commit, publish or 
 game. This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy:
 www.supercell.com/fan-content-policy.
 
-Positions, health, targets, turret angles and the moment of every attack come from the simulator. The game's files don't say
-what makes up an effect: spells, collapses and dragon fire, the size of 3D characters, and which sound goes with what are
-matched by eye and ear.
+Positions, health, targets, turret angles, the moment of every attack and where every shot starts and lands come from the
+simulator. The game's files don't say what makes up an effect: spells, collapses and dragon fire, how high a shot flies when
+its table has no height, the size of 3D characters, and which sound goes with what are matched by eye and ear.
+
+When a new cocsim draws some of the art differently, the viewer updates those files by itself when it starts.
 
 ## Moving around
 

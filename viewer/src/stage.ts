@@ -2,6 +2,8 @@ import type { Building, Layout } from "./api";
 import { type Batch, type Matrix, CLOAKED, PLAIN, type Tint } from "./batch";
 import { RISE, type Scene, makeBrush } from "./brush";
 import { facing } from "./facing";
+import { drawHealthBars } from "./healthBars";
+import { drawHits } from "./hits";
 import { COLLAPSE_MS, drawBlast, drawCollapse } from "./particles";
 import { type Moment, TILE } from "./playback";
 import { type Camera, MAP, SCENE, scaleOf } from "./projection";
@@ -114,6 +116,8 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
     const [wide, age] = [layout.bursts[unit[1]], since(sub)];
     if (wide && age >= 0 && age < COLLAPSE_MS) drawBlast(brush, [unit[2] / TILE, unit[3] / TILE], wide, unit[0], age);
   }
+  drawHits(brush);
   drawOver(brush);
+  drawHealthBars(brush);
   batch.flush();
 }
