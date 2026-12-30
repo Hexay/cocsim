@@ -12,7 +12,7 @@ interface VillagePreviewProps {
 
 /** A village as it stands, to look at only. */
 export function VillagePreview({ village, townHall }: VillagePreviewProps) {
-  const { pictures } = useContext(ArtworkContext);
+  const { art } = useContext(ArtworkContext);
   const still = useRef(0);
   const [battle, setBattle] = useState<ReturnType<typeof asBattle> | null>(null);
   const [error, setError] = useState("");
@@ -28,7 +28,7 @@ export function VillagePreview({ village, townHall }: VillagePreviewProps) {
   }, [key]);
   return (
     <div className="preview" aria-label="How the village looks" role="img">
-      {battle && <Field battle={battle} sub={still} view="isometric" art={pictures?.art} thought={undefined} hiddenThings ranges={false} onTap={() => undefined} />}
+      {battle && <Field battle={battle} sub={still} view="isometric" art={art} thought={undefined} hiddenThings ranges={false} onTap={() => undefined} />}
       {error && <p role="alert">{error}</p>}
     </div>
   );

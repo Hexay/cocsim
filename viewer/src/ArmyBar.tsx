@@ -1,5 +1,5 @@
 import type { Frame, Kind, Layout } from "./api";
-import { useIcons } from "./artwork";
+import { useIcon } from "./artwork";
 import { Card } from "./Card";
 import type { CardDrag } from "./useCardDrag";
 
@@ -28,7 +28,7 @@ export function healthOf(frame: Pick<Frame, "units">, hero: number): number {
 }
 
 export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, onAbility, dragOf }: ArmyBarProps) {
-  const icons = useIcons();
+  const icon = useIcon();
   const watching = chosen === null;
   return (
     <div className={watching ? "army still" : "army"}>
@@ -44,14 +44,14 @@ export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, o
           return (
             <Card
               key={i} label={layout.kinds[ability]?.label ?? kind.label} title={`${kind.label}, ${Math.ceil(health * 100)}% health`} health={health}
-              picture={(ability >= 0 ? icons[`ability/${kind.name}`] : undefined) ?? icons[iconOf(kind)]}
+              picture={(ability >= 0 ? icon(`ability/${kind.name}`) : undefined) ?? icon(iconOf(kind))}
               ready={ready} disabled={watching ? health === 0 : !ready} onClick={watching ? undefined : () => onAbility(ability)}
             />
           );
         }
         return (
           <Card
-            key={i} label={kind.label} title={title} picture={icons[iconOf(kind)]} count={count} pressed={chosen === i}
+            key={i} label={kind.label} title={title} picture={icon(iconOf(kind))} count={count} pressed={chosen === i}
             disabled={count === 0 || (!watching && kind.method === "carried")}
             drag={watching ? undefined : dragOf(i)} onClick={watching ? undefined : () => onChoose(i)}
           />

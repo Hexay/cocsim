@@ -59,11 +59,15 @@ ROUTES = {
 
 class Handler(BaseHTTPRequestHandler):
     games: Games
+    protocol_version = "HTTP/1.1"       # keeps connections open
+    disable_nagle_algorithm = True      # or a reply's second packet waits for the first one's receipt
 
-    def _send(self, status, body, kind="application/json"):
+    def _send(self, status, body, kind="application/json", **headers):
         self.send_response(status)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(body)))
+        for name, value in {"Content-Type": kind, "Content-Length": len(body), "Cache-Control": "no-store", **headers}.items():
+            self.send_header(name, str(value))
+        if self.close_connection:
+            self.send_header("Connection", "close")
         with contextlib.suppress(ConnectionError):      # the page was closed or reloaded
             self.end_headers()
             self.wfile.write(body)
@@ -88,12 +92,23 @@ class Handler(BaseHTTPRequestHandler):
         self._json(400, {"error": "unknown host"})
         return False
 
+    def _file(self, file, lasting):
+        """A file, or only word that the browser's copy is still right. `lasting`: its name changes when its contents do."""
+        about = file.stat()
+        headers = {"ETag": '"%x-%x"' % (about.st_mtime_ns, about.st_size),
+                   "Cache-Control": "max-age=31536000, immutable" if lasting else "no-cache"}
+        if self.headers.get("If-None-Match") == headers["ETag"]:
+            return self._send(304, b"", **headers)
+        self._send(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream", **headers)
+
     def do_POST(self):
+        self.close_connection = True        # unless the body is read, it would be taken for the next request
         if not self._local():
             return
         size = int(self.headers.get("Content-Length") or 0)
         if self.path not in ROUTES or size > LARGEST or self.headers.get_content_type() != "application/json":
             return self._json(400, {"error": "bad request"})
+        self.close_connection = False
         body = self.rfile.read(size)
         self._answer(lambda: ROUTES[self.path](self.games, json.loads(body)))
 
@@ -111,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         file = (folder / name).resolve()
         if not file.is_relative_to(folder.resolve()) or not file.is_file():
             return self._json(404, {"error": "not found"})
-        self._send(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+        self._file(file, folder is STATIC and name.startswith("assets/"))
 
     def log_message(self, *args):
         pass
@@ -121,7 +136,7 @@ def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = Fals
     """Runs until it is interrupted. `browser`: opens the page."""
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     Handler.games = Games(checkpoint)
-    address = "http://localhost:%d" % port
+    address = "http://127.0.0.1:%d" % port      # on Windows, "localhost" costs every new connection 0.2 s
     print("cocsim viewer: %s (Ctrl+C stops it)" % address, flush=True)
     if browser:
         webbrowser.open(address)

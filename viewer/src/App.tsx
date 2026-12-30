@@ -16,7 +16,7 @@ export function App() {
   }, []);
 
   return (
-    <ArtworkContext.Provider value={{ icons: drawn?.icons ?? {}, pictures: drawn?.pictures }}>
+    <ArtworkContext.Provider value={{ icon: (name) => drawn?.pictures.icon(name), pictures: drawn?.pictures, art: drawn?.art }}>
       {error && <p className="cover">Can't reach the viewer's server: {error}</p>}
       {!error && !(menu && settled) && <Loading text="Loading" />}
       {menu && settled && (

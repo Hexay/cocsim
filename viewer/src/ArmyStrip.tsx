@@ -1,6 +1,6 @@
 import type { Choice, Counts } from "./api";
 import { TABLES, added } from "./army";
-import { useIcons } from "./artwork";
+import { useIcon } from "./artwork";
 import { Card } from "./Card";
 
 interface ArmyStripProps {
@@ -13,11 +13,11 @@ const KEYS = ["units", "sieges", "spells"] as const;
 
 /** Everything in an army, side by side. */
 export function ArmyStrip({ choice, onChange }: ArmyStripProps) {
-  const icons = useIcons();
+  const icon = useIcon();
   const cards = (counts: Counts, change: (counts: Counts) => void, from = "") =>
     KEYS.flatMap((key) => Object.entries(counts[key]).map(([name, count]) => (
       <Card
-        key={`${from}${key}/${name}`} label={name} title={`${name}${from}${onChange ? ": click to take one out" : ""}`} picture={icons[`${TABLES[key]}/${name}`]}
+        key={`${from}${key}/${name}`} label={name} title={`${name}${from}${onChange ? ": click to take one out" : ""}`} picture={icon(`${TABLES[key]}/${name}`)}
         count={count} onClick={onChange && (() => change({ ...counts, [key]: added(counts[key], name, -1) }))}
       />
     )));
@@ -25,7 +25,7 @@ export function ArmyStrip({ choice, onChange }: ArmyStripProps) {
     <div className={onChange ? "strip" : "strip still"}>
       {choice.heroes.map(({ name }) => (
         <Card
-          key={name} label={name} picture={icons[`heroes/${name}`]}
+          key={name} label={name} picture={icon(`heroes/${name}`)}
           onClick={onChange && (() => onChange({ ...choice, heroes: choice.heroes.filter((h) => h.name !== name) }))}
         />
       ))}

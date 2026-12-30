@@ -1,5 +1,5 @@
 import type { Choice, Roster } from "./api";
-import { useIcons } from "./artwork";
+import { useIcon } from "./artwork";
 import { Card } from "./Card";
 
 type Heroes = Choice["heroes"];
@@ -15,7 +15,7 @@ const SLOTS = 2;
 
 /** What one hero wears and takes along. */
 export function HeroGear({ offer, pets, hero, heroes, onChange }: HeroGearProps) {
-  const icons = useIcons();
+  const icon = useIcon();
   const change = (more: Partial<Heroes[number]>) => heroes.map((h) => (h === hero ? { ...h, ...more } : h));
   const wear = (item: string) => {
     const worn = hero.equipment;
@@ -38,7 +38,7 @@ export function HeroGear({ offer, pets, hero, heroes, onChange }: HeroGearProps)
           <div className="cards">
             {offer.equipment.map((i) => (
               <Card
-                key={i.name} label={i.name} title={`${i.name}, level ${i.level}`} picture={icons[`character_items/${i.name}`]} named
+                key={i.name} label={i.name} title={`${i.name}, level ${i.level}`} picture={icon(`character_items/${i.name}`)} named
                 pressed={hero.equipment.includes(i.name)} onClick={() => wear(i.name)}
               />
             ))}
@@ -53,7 +53,7 @@ export function HeroGear({ offer, pets, hero, heroes, onChange }: HeroGearProps)
               const other = heroes.find((h) => h !== hero && h.pet === p.name);
               return (
                 <Card
-                  key={p.name} label={p.name} title={`${p.name}, level ${p.level}${other ? `, now with the ${other.name}` : ""}`} picture={icons[`pets/${p.name}`]}
+                  key={p.name} label={p.name} title={`${p.name}, level ${p.level}${other ? `, now with the ${other.name}` : ""}`} picture={icon(`pets/${p.name}`)}
                   named pressed={hero.pet === p.name} onClick={() => take(p.name)}
                 />
               );

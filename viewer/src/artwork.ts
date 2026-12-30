@@ -1,15 +1,18 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import type { Art } from "./art";
 import type { Pictures } from "./pictures";
 
 interface Artwork {
-  /** "table/name" -> image address, for those with art */
-  icons: Record<string, string>;
+  /** the image address of "table/name", if it has art and that is here */
+  icon: (name: string) => string | undefined;
   pictures: Pictures | undefined;
+  /** what villages and battles are drawn with */
+  art: Art | undefined;
 }
 
-export const ArtworkContext = createContext<Artwork>({ icons: {}, pictures: undefined });
+export const ArtworkContext = createContext<Artwork>({ icon: () => undefined, pictures: undefined, art: undefined });
 
-export const useIcons = () => useContext(ArtworkContext).icons;
+export const useIcon = () => useContext(ArtworkContext).icon;
 
 /** The image address of a building's or trap's art part, once it is drawn. */
 export function usePicture(part: string): string | undefined {

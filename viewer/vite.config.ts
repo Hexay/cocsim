@@ -4,5 +4,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   build: { outDir: "../python/cocsim/viewer/static", emptyOutDir: true },
-  server: { proxy: { "/api": "http://localhost:8790", "/art": "http://localhost:8790" } },
+  server: { proxy: { "/api": "http://127.0.0.1:8790", "/art": "http://127.0.0.1:8790" } },
 });

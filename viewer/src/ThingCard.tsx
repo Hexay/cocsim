@@ -1,5 +1,5 @@
 import type { Placeable } from "./api";
-import { useIcons, usePicture } from "./artwork";
+import { useIcon, usePicture } from "./artwork";
 import { Card } from "./Card";
 import type { CardDrag } from "./useCardDrag";
 import { spaced } from "./village";
@@ -14,7 +14,7 @@ interface ThingCardProps {
 
 /** A building, trap or hero to place. */
 export function ThingCard({ thing, left, pressed, onClick, drag }: ThingCardProps) {
-  const icon = useIcons()[`heroes/${thing.name}`];
+  const icon = useIcon()(`heroes/${thing.name}`);
   const picture = usePicture(`${thing.table}/${thing.name}-${thing.top}`);
   return (
     <Card

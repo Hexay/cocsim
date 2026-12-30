@@ -3,6 +3,8 @@ import { z } from "zod";
 
 const id = z.number().int();
 const sprite = id.nullish();
+/** Looking at each of a model's 300,000 numbers takes longer than drawing them. */
+const numbers = z.custom<number[]>((value) => Array.isArray(value) && (!value.length || typeof value[0] === "number"));
 const Action = z.object({ clips: z.array(id), loop: z.boolean(), scale: z.number() });
 const Actions = z.record(Action);
 
@@ -32,21 +34,21 @@ const States = z.object({ asleep: Span, awake: Span.optional(), fire: Span.optio
 /** What python/cocsim/art/parts.py writes. Places in the image are in pixels. */
 export const File = z.object({
   /** per shape, its triangle strips: [x, y, u, v, ...] */
-  shapes: z.record(z.array(z.array(z.number()))),
+  shapes: z.record(z.array(numbers)),
   /** per frame, child, matrix and color, each an index or -1 for none */
   clips: z.record(z.object({
-    rate: z.number(), children: z.array(id.nullable()), blends: z.array(id), frames: z.array(z.array(id)),
+    rate: z.number(), children: z.array(id.nullable()), blends: z.array(id), frames: z.array(numbers),
     roles: z.array(Role.nullable()).optional(), states: States.optional(),
   })),
-  matrices: z.array(z.array(z.number())),
-  colors: z.array(z.array(z.number())),
+  matrices: z.array(numbers),
+  colors: z.array(numbers),
   model: z.object({
     /** per vertex: x, y, z; u, v; four bones; four weights */
-    points: z.array(z.number()), uvs: z.array(z.number()), joints: z.array(id), weights: z.array(z.number()),
+    points: numbers, uvs: numbers, joints: numbers, weights: numbers,
     /** three vertices per triangle */
-    corners: z.array(id),
+    corners: numbers,
     /** per frame, a 3 x 4 matrix per bone, row by row */
-    motions: z.record(z.object({ rate: z.number(), start: id, scale: z.number(), frames: z.array(z.array(z.number())) })),
+    motions: z.record(z.object({ rate: z.number(), start: id, scale: z.number(), frames: z.array(numbers) })),
   }).nullable(),
   entry: z.unknown(),
 });

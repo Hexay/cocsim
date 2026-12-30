@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Choice, Roster } from "./api";
-import { useIcons } from "./artwork";
+import { useIcon } from "./artwork";
 import { Card } from "./Card";
 import { HeroGear } from "./HeroGear";
 
@@ -12,7 +12,7 @@ interface HeroPickerProps {
 
 /** Which heroes come; the one last clicked shows its gear. */
 export function HeroPicker({ roster, heroes, onChange }: HeroPickerProps) {
-  const icons = useIcons();
+  const icon = useIcon();
   const [name, setName] = useState(heroes[0]?.name);
   const hero = heroes.find((h) => h.name === name) ?? heroes[0];
   const offer = roster.heroes.find((h) => h.name === hero?.name);
@@ -31,7 +31,7 @@ export function HeroPicker({ roster, heroes, onChange }: HeroPickerProps) {
             const comes = heroes.some((c) => c.name === h.name);
             return (
               <Card
-                key={h.name} label={h.name} title={`${h.name}, level ${h.level}`} picture={icons[`heroes/${h.name}`]} named pressed={comes}
+                key={h.name} label={h.name} title={`${h.name}, level ${h.level}`} picture={icon(`heroes/${h.name}`)} named pressed={comes}
                 disabled={!comes && heroes.length >= roster.space.heroes} onClick={() => choose(h)}
               />
             );

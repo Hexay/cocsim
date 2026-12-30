@@ -6,7 +6,6 @@ import { Pictures } from "./pictures";
 interface Drawn {
   art: Art;
   pictures: Pictures;
-  icons: Record<string, string>;
 }
 
 const EVERY_MS = 1000;
@@ -35,12 +34,9 @@ export function useArt() {
   useEffect(() => {
     if (!type) return;
     if (type !== "ready") return setSettled(true);
-    loadArt().then(async (art) => {
-      if (!art) return;
-      const pictures = new Pictures(art);
-      setDrawn({ art, pictures, icons: {} });
-      setSettled(true);
-      setDrawn({ art, pictures, icons: await pictures.icons() });
+    loadArt().then((art) => {
+      // a new object shows the icons that came
+      if (art) setDrawn({ art, pictures: new Pictures(art.index, () => setDrawn((now) => now && { ...now })) });
     }).catch((e: unknown) => console.error("The art can't be used:", e)).finally(() => setSettled(true));
   }, [type]);
 

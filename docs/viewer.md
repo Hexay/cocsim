@@ -4,7 +4,7 @@
 cocsim view     # --port 8791 if 8790 is taken, --checkpoint runs/first/latest.pt adds a trained policy (install ".[rl]")
 ```
 
-This opens http://localhost:8790. Only this machine can connect, and Ctrl+C stops it.
+This opens http://127.0.0.1:8790. Only this machine can connect, and Ctrl+C stops it.
 
 It opens with what an attack needs: a village, an army and who attacks. The map fills the window, with only the controls for what
 you are doing; the eye at the top right sets what is shown and heard, and has a gold dot when that differs from the start.
