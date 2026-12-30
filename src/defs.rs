@@ -39,7 +39,7 @@ pub struct Defs(Arc<Inner>);
 impl Defs {
     fn index(&self) -> &Index {
         self.0.index.get_or_init(|| {
-            let mut ix = Index { held: Objs::of(self.0.heads.iter().map(|(a, h)| (*a, Obj { pool: HEAD, bytes: h.clone() }))), ..Default::default() };
+            let mut ix = Index { held: Objs::of(self.0.heads.iter().map(|(a, h)| (*a, Obj::new(HEAD, h.clone())))), ..Default::default() };
             let mut last = HashMap::new();
             for (a, g) in self.0.heads.iter().filter_map(|(a, h)| Some((*a, head_gid(h)?))) {
                 ix.gids.insert(a, g);

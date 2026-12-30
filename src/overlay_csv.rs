@@ -1,5 +1,6 @@
 //! Values from the CSV files: globals, weapon data by owner GlobalID and level, and building and
 //! character data by GlobalID.
+use super::columns::{Columns, Shared};
 use super::fast_hash::FastMap;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -7,8 +8,8 @@ use std::collections::HashMap;
 #[derive(Clone, Default)]
 pub struct Overlay {
     pub globals: FastMap<u64, i64>,
-    pub data: FastMap<u32, FastMap<u64, Vec<i64>>>,
-    pub bdata: FastMap<u32, FastMap<u64, i64>>,
+    pub data: Shared<FastMap<u32, Columns<Vec<i64>>>>,
+    pub bdata: Shared<FastMap<u32, Columns<i64>>>,
     /// PreferredTarget gid per character GlobalID and level (preferences.rs).
     pub prefs: HashMap<u32, Vec<u32>>,
     /// PreferredMovementTarget (movement +0x170) gid per character GlobalID and level (preferences.rs).

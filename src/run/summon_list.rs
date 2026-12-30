@@ -48,7 +48,7 @@ pub fn list_child(img: &mut Image, parent: Ptr, old: Ptr, slot: i32, child: Ptr)
             bytes[..n].copy_from_slice(&o.bytes[..n]);
             img.objs.remove(&old);
         }
-        img.objs.insert(buf, Obj { pool: RUN_HEAP, bytes });
+        img.objs.insert(buf, Obj::new(RUN_HEAP, bytes));
     }
     poke(img, buf + 8 * slot as u64, child, 8);
 }

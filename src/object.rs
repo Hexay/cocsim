@@ -1,41 +1,37 @@
 //! Small getters for game objects and their components.
+use super::layout::{Hitpoint, Object};
 use super::mem::{Mem, Ptr, R};
 
 pub fn hitpoint_getter(m: &mut impl Mem, obj: Ptr) -> R<Ptr> {
-    component(m, obj, 0x48, 0x4, "obj+0x48 hitpoint")
+    m.component(obj, 0x48, 0x34, 0x4, "obj+0x48 hitpoint")
 }
 
 pub fn movement_getter(m: &mut impl Mem, obj: Ptr) -> R<Ptr> {
-    component(m, obj, 0x58, 0x10, "obj+0x58 movement")
+    m.component(obj, 0x58, 0x34, 0x10, "obj+0x58 movement")
 }
 
 pub fn combat_getter(m: &mut impl Mem, obj: Ptr) -> R<Ptr> {
-    component(m, obj, 0x40, 0x2, "obj+0x40 combat")
+    m.component(obj, 0x40, 0x34, 0x2, "obj+0x40 combat")
 }
 
 pub fn modifier_lookup(m: &mut impl Mem, obj: Ptr) -> R<Ptr> {
-    let p = m.ptr(obj, 0xd0, "obj+0xd0 ability component")?;
-    if p == 0 || m.u8(obj, 0x36, "obj+0x36 component bits")? >> 3 & 1 == 0 {
-        return Ok(0);
-    }
-    Ok(p)
-}
-
-fn component(m: &mut impl Mem, obj: Ptr, off: u64, mask: u8, what: &str) -> R<Ptr> {
-    let p = m.ptr(obj, off, what)?;
-    if p == 0 || m.u8(obj, 0x34, "obj+0x34 component bits")? & mask == 0 {
-        return Ok(0);
-    }
-    Ok(p)
+    m.component(obj, 0xd0, 0x36, 0x8, "obj+0xd0 ability component")
 }
 
 /// An object without hitpoints counts as alive.
 pub fn hp_0_test(m: &mut impl Mem, obj: Ptr) -> R<bool> {
-    let hp = m.ptr(obj, 0x48, "obj+0x48 hitpoint")?;
-    if hp == 0 || m.u8(obj, 0x34, "obj+0x34 component bits")? >> 2 & 1 == 0 {
-        return Ok(true);
+    if let Some(alive) = alive(m, obj) {
+        return Ok(alive);
     }
-    Ok(m.i32(hp, 0x20, "hitpoint+0x20 hp")? > 0)
+    let hp = hitpoint_getter(m, obj)?;
+    Ok(hp == 0 || m.i32(hp, 0x20, "hitpoint+0x20 hp")? > 0)
+}
+
+/// `hp_0_test` from whole objects; None: one is not at hand.
+#[inline]
+pub fn alive(m: &impl Mem, obj: Ptr) -> Option<bool> {
+    let hp = m.view::<Object>(obj)?.hitpoint()?;
+    Some(hp == 0 || m.view::<Hitpoint>(hp)?.hp() > 0)
 }
 
 /// A unit can move when its base speed is above 0.

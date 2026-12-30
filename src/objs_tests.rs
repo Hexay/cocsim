@@ -2,7 +2,7 @@ use super::*;
 use std::collections::BTreeMap;
 
 fn obj(pool: u8, len: usize) -> Obj {
-    Obj { pool, bytes: vec![pool; len] }
+    Obj::new(pool, vec![pool; len])
 }
 
 /// Random inserts, removals and lookups against an ordered map, several objects to a page and pages to an object.

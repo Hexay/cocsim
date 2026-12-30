@@ -106,10 +106,10 @@ impl PageTable {
     }
 }
 
-const PAGES: usize = 64;
+const PAGES: usize = 512;
 
-/// A bit per page of 4 KB (folded) that may hold a store: at its plain or a high address (one with a bit above
-/// ADDR_MASK, e.g. env_hit.rs SHADOW), and at a high one.
+/// The lines of 64 bytes that may hold a store, a word of 64 bits per page of 4 KB (folded): at its plain or a high
+/// address (one with a bit above ADDR_MASK, e.g. env_hit.rs SHADOW), and at a high one.
 #[derive(Clone)]
 pub struct Pages {
     pub any: [u64; PAGES],
@@ -130,11 +130,10 @@ impl Pages {
     }
 }
 
-/// (word, bit) of an address's page in `Pages`.
-#[inline]
+/// (word, bit) of an address's line in `Pages`.
+#[inline(always)]
 pub fn page(a: u64) -> (usize, u64) {
-    let p = a >> 12 ^ a >> 33;
-    ((p >> 6) as usize % PAGES, 1 << (p % 64))
+    ((a >> 12 ^ a >> 33) as usize % PAGES, 1 << (a >> 6 & 63))
 }
 
 #[cfg(test)]

@@ -3,22 +3,24 @@
 use super::env::BattleEnv;
 use super::own::{self, Field};
 use super::pass::{Entry, Step};
+use super::pass_order::{entries, rows};
 use super::sub::stage;
 use super::tally::{Tally, bytes};
-use crate::clocks::{ability_clocks, building_clocks, character_clocks, level_frame_clocks};
+use crate::clocks::{ability_clocks, building_clocks, building_idle, character_clocks, level_frame_clocks};
 use crate::mem::{ADDR_MASK, Ptr, R};
 use crate::aura_carry::{carry_aura_slots, carry_gear_auras};
 use crate::char_state::no_clip_tick;
-use crate::reveal::reveal_tick;
+use crate::reveal::{reveal_tick, shown};
 use crate::seasonal::updates_of;
 use crate::turret_slew::turret_slew;
 use crate::image::Image;
 use crate::fast_hash::{FastMap as HashMap, FastSet as HashSet};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct ClockLists {
     /// ability owner → its abilities (for the +0xca seed)
-    by_owner: HashMap<Ptr, Vec<Ptr>>,
+    by_owner: Arc<HashMap<Ptr, Vec<Ptr>>>,
     pub levels: Vec<Entry>,
     pub buildings: Vec<Entry>,
     pub chars: Vec<Entry>,
@@ -50,17 +52,25 @@ fn pool(img: &Image, p: u8, min_len: usize, owner_off: Option<usize>) -> Vec<Ent
 }
 
 fn buildings(img: &Image) -> Vec<Entry> {
-    let names = img.names();
-    let list = names.buildings.get_or_init(|| pool(img, 3, 0x1a4, None).iter().map(|e| (e.owner, e.gid)).collect());
-    list.iter().map(|&(a, gid)| Entry { combat: a, owner: a, pool: 3, gid }).collect()
+    entries(img.units().buildings.get_or_init(|| rows(pool(img, 3, 0x1a4, None))))
+}
+
+fn chars(img: &Image) -> Vec<Entry> {
+    entries(img.units().chars.get_or_init(|| rows(pool(img, 0, 0x1d0, None))))
+}
+
+fn abilities_of(img: &Image) -> Arc<HashMap<Ptr, Vec<Ptr>>> {
+    img.units().abilities.get_or_init(|| {
+        let mut by_owner: HashMap<Ptr, Vec<Ptr>> = HashMap::default();
+        for e in pool(img, 38, 0xf8, Some(0x38)) {
+            by_owner.entry(e.owner).or_default().push(e.combat);
+        }
+        Arc::new(by_owner)
+    }).clone()
 }
 
 pub fn lists(img: &Image) -> ClockLists {
-    let mut by_owner: HashMap<Ptr, Vec<Ptr>> = HashMap::default();
-    for e in pool(img, 38, 0xf8, Some(0x38)) {
-        by_owner.entry(e.owner).or_default().push(e.combat);
-    }
-    ClockLists { by_owner, levels: pool(img, 28, 0x24c, None), buildings: buildings(img), chars: pool(img, 0, 0x1d0, None) }
+    ClockLists { by_owner: abilities_of(img), levels: pool(img, 28, 0x24c, None), buildings: buildings(img), chars: chars(img) }
 }
 
 /// Ability clocks of one owner, reading each active flag as it was before this sub-step's ability update.
@@ -119,14 +129,14 @@ pub fn rest(env: &mut BattleEnv, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &
 /// Ticks every building, calling `seen(env, 0)` after each.
 pub fn structure_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &ClockLists,
                        seen: &mut dyn FnMut(&mut BattleEnv, Ptr)) {
-    each(env, s, tally, ran, &l.buildings, "building clocks", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| building_clocks(c, p));
-    each(env, s, tally, ran, &l.buildings, "building reveal tick", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| reveal_tick(c, p));
+    each(env, s, tally, ran, &l.buildings, "building clocks", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| building_idle(c, p), |c, p| building_clocks(c, p));
+    each(env, s, tally, ran, &l.buildings, "building reveal tick", own::BUILDING_CLOCK_FIELDS, seen, false, |c, p| shown(c, p), |c, p| reveal_tick(c, p));
 }
 
 /// The later lists of `object_ticks`, calling `seen(env, object)` before each character tick and with 0 after every tick.
 pub fn character_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, l: &ClockLists,
                        seen: &mut dyn FnMut(&mut BattleEnv, Ptr)) {
-    each(env, s, tally, ran, &l.chars, "character tick", own::CHAR_CLOCK_FIELDS, seen, true, |c, p| {
+    each(env, s, tally, ran, &l.chars, "character tick", own::CHAR_CLOCK_FIELDS, seen, true, |_, _| false, |c, p| {
         character_clocks(c, p)?;
         no_clip_tick(c, p)
     });
@@ -134,13 +144,16 @@ pub fn character_ticks(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &m
 
 #[allow(clippy::too_many_arguments)]
 fn each(env: &mut BattleEnv, s: &Step, tally: &mut Tally, ran: &mut HashSet<Ptr>, list: &[Entry], tag: &'static str,
-        t: &'static [Field], seen: &mut dyn FnMut(&mut BattleEnv, Ptr), chars: bool, f: impl Fn(&mut BattleEnv, Ptr) -> R<()>) {
+        t: &'static [Field], seen: &mut dyn FnMut(&mut BattleEnv, Ptr), chars: bool,
+        idle: impl Fn(&BattleEnv, Ptr) -> bool, f: impl Fn(&mut BattleEnv, Ptr) -> R<()>) {
     // an object freed in this sample has no t + 1 words to run on
     for e in list.iter().filter(|e| s.t1.objs.contains_key(&e.combat)) {
         if chars {
             seen(env, e.combat);
         }
-        stage(env, tally, ran, e, tag, &[(e.combat, t)], |c| f(c, e.combat));
+        if !idle(env, e.combat) {
+            stage(env, tally, ran, e, tag, &[(e.combat, t)], |c| f(c, e.combat));
+        }
         seen(env, 0);
     }
 }

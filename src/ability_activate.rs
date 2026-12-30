@@ -6,7 +6,8 @@ use super::forced_drop::forced_drop;
 use super::ability_arrow::{ArrowCalls, activation_projectiles};
 use super::ability_spell::ability_spells;
 use super::hit::{HitCalls, hit};
-use super::mem::{Mem, Ptr, R};
+use super::layout::Ability;
+use super::mem::{ADDR_MASK, Mem, Ptr, R};
 use super::object::{combat_getter, hitpoint_getter, hp_0_test, modifier_lookup, movement_getter};
 use super::reflect::clear_table;
 use super::shot_object::{run_hit_list, run_reflect_table};
@@ -22,6 +23,10 @@ pub(super) fn prop(c: &mut impl Mem, ab: Ptr, p: i32) -> R<bool> {
 }
 
 pub(super) fn lv_word(c: &mut impl Mem, ab: Ptr, off: u64, lvl: Option<i32>) -> R<i32> {
+    let head = c.view::<Ability>(ab).filter(|a| a.levels() >> 48 & 0xff != 0xff).map(|a| (a.levels() & ADDR_MASK, a.level()));
+    if let Some((lv, own)) = head {
+        return Ok(c.level_word(lv, off, lvl.unwrap_or(own), "SpecialAbilityData level column")? as i32);
+    }
     let lv = c.ptr(ab, 0x10, "ability+0x10 level data")?;
     let lvl = match lvl {
         Some(l) => l,

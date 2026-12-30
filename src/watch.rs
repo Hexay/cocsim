@@ -48,7 +48,7 @@ mod tests {
     fn reports_written_pairs_once() {
         let mut img = Image::default();
         for a in 1..=6u64 {
-            img.objs.insert(a << 12, Obj { pool: a as u8, bytes: vec![0; 16] });
+            img.objs.insert(a << 12, Obj::new(a as u8, vec![0; 16]));
         }
         let mut w = Watch::new(&img.objs, vec![(0x1000, 0x2000), (0x3000, 0x4000), (0x5000, 0x6000)]);
         assert_eq!(w.changed(&img.objs), []);
@@ -56,7 +56,7 @@ mod tests {
         let mut copy = (img.clone(), w.clone());
         assert_eq!(w.changed(&img.objs), [(1, 0x3000)]);
         assert_eq!(w.changed(&img.objs), []);
-        copy.0.objs.insert(0x800, Obj { pool: 9, bytes: vec![0; 16] });
+        copy.0.objs.insert(0x800, Obj::new(9, vec![0; 16]));
         copy.0.poke(0x5000, 1);
         assert_eq!(copy.1.changed(&copy.0.objs), [(1, 0x3000), (2, 0x5000)]);
         img.objs.remove(&0x2000);

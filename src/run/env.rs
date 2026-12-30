@@ -3,9 +3,10 @@
 use super::env_hit::SHADOW;
 use super::env_slow::SlowAdd;
 use crate::image::Image;
+use crate::layout::{Placed, View};
 use crate::hit_spell::HitCast;
-use crate::mem::{Mem, Ptr, R};
-use crate::memory::Memory;
+use crate::mem::{ADDR_MASK, Mem, Ptr, R};
+use crate::memory::{Memory, ability_ptrs};
 use crate::walk_map::price_now;
 use crate::writes::Cover;
 use crate::fast_hash::FastMap as HashMap;
@@ -68,6 +69,8 @@ pub struct BattleEnv<'a> {
     pub tail: Option<Ptr>,
     /// 3b, 3c: the image's level +0x60 already counts this frame (clocks.rs `rest`), the client's does not yet
     pub frame_counted: bool,
+    /// The writes land on the very image they were read over: one that changes nothing is dropped.
+    pub lands_here: bool,
 }
 
 impl<'a> BattleEnv<'a> {
@@ -76,7 +79,7 @@ impl<'a> BattleEnv<'a> {
                   astar_map: None, roster: None,cand_lists: HashMap::default(), chains: HashMap::default(),freed_teams: None, laid: Vec::new(), move_rngs: Vec::new(), births: false, hatch_births: false,
                   born: Vec::new(), slows: Vec::new(), hit_casts: None, cast_after: Vec::new(), cast_kills: Vec::new(), summons: Vec::new(), recalls: Vec::new(), spawns: Vec::new(), kills: Vec::new(), season: None,
                   grants: None, cc_slots: None, grid_stale: false, evolves: Vec::new(),
-                  recall_lists: false, free_run: false, tail: None, frame_counted: false }
+                  recall_lists: false, free_run: false, tail: None, frame_counted: false, lands_here: false }
     }
 
     /// Runs `f`; on `Err` its writes are rolled back.
@@ -126,11 +129,46 @@ impl BattleEnv<'_> {
 
 impl Mem for BattleEnv<'_> {
     #[inline(always)]
+    fn view<'s, V: View<'s>>(&'s self, a: Ptr) -> Option<V> {
+        self.m.clean_in(a, V::SIZE, V::LINES).and_then(V::of)
+    }
+    #[inline(always)]
+    fn placed(&self, o: Ptr) -> Option<Placed> { self.m.placed(o) }
+    #[inline(always)]
     fn read(&mut self, a: Ptr, n: usize, w: &str) -> R<u64> {
         match self.m.quick(a, n) {
             Some(v) => Ok(v),
             None => self.read_on(a, n, w),
         }
+    }
+    #[inline]
+    fn component(&mut self, obj: Ptr, off: u64, bits: u64, mask: u8, w: &str) -> R<Ptr> {
+        if let Some(o) = self.m.clean(obj, off.max(bits) + 8) {
+            let v = u64::from_le_bytes(o[off as usize..off as usize + 8].try_into().unwrap());
+            // a data pointer the image does not hold needs the full read
+            if v >> 48 & 0xff != 0xff {
+                let p = v & ADDR_MASK;
+                return Ok(if o[bits as usize] & mask == 0 { 0 } else { p });
+            }
+        }
+        let p = self.ptr(obj, off, w)?;
+        Ok(if p == 0 || self.u8(obj, bits, "obj component bits")? & mask == 0 { 0 } else { p })
+    }
+    fn active_property(&mut self, comp: Ptr, prop: i32) -> R<bool> {
+        let img = self.m.img;
+        let Some(o) = img.ability_list(comp) else {
+            return self.ptr_list(comp, 0x18, 0x24, "abilities+0x18 list")?.into_iter()
+                .try_fold(false, |any, a| Ok(any || self.ability_has(a, prop)?));
+        };
+        if !self.m.may_have(comp, o, prop) {
+            return Ok(false);
+        }
+        for a in ability_ptrs(o) {
+            if self.ability_has(a, prop)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
     // a projectile freed this sample (its last step, sub.rs ghost) keeps its type at t
     fn get_type(&mut self, o: Ptr) -> R<i32> {
@@ -144,6 +182,9 @@ impl Mem for BattleEnv<'_> {
     fn def_word(&mut self, d: Ptr, off: u64, w: &str) -> R<i64> { self.m.def_word(d, off, w) }
     fn level_word(&mut self, d: Ptr, off: u64, l: i32, w: &str) -> R<i64> { self.m.level_word(d, off, l, w) }
     fn write(&mut self, a: Ptr, n: usize, v: u64, w: &str) -> R<()> {
+        if self.lands_here && self.m.quick(a, n) == Some(v) {
+            return Ok(());
+        }
         self.m.write(a, n, v, w)
     }
     fn ptr_list(&mut self, b: Ptr, d: u64, c: u64, w: &str) -> R<Vec<Ptr>> { self.m.ptr_list(b, d, c, w) }

@@ -72,28 +72,29 @@ fn record(img: &Image, key: u64, pool: u8) -> Option<&Obj> {
 
 /// Marks the status pointer of a new status list; false when the owner is gone.
 fn owner_ready(img: &mut Image, a: &SlowAdd) -> bool {
-    let Some(o) = img.objs.get_mut(&a.obj) else { return false };
+    let Some(o) = img.objs.get(&a.obj) else { return false };
     if a.hp {
         return o.bytes.len() >= 0x98;
     }
-    let Some(w) = o.bytes.get_mut(STATUS..STATUS + 8) else { return false };
+    let Some(w) = o.bytes.get(STATUS..STATUS + 8) else { return false };
     if w.iter().all(|&x| x == 0) {
-        w.copy_from_slice(&(a.obj | 4).to_le_bytes());
+        img.rewrite(a.obj, |b| b[STATUS..STATUS + 8].copy_from_slice(&(a.obj | 4).to_le_bytes()));
     }
     true
 }
 
 /// A full list grows to at least 5 entries, or double its capacity.
 fn hp_counts(img: &mut Image, hp: Ptr, n: usize, appended: bool) {
-    let Some(b) = img.objs.get_mut(&hp).map(|o| &mut o.bytes) else { return };
-    for at in HP_ARRAYS {
-        let cap = rd(b, at);
-        if appended && n as i32 - 1 == cap {
-            let grown = if cap * 2 != 0 { cap * 2 } else { 5 };
-            wr(b, at, grown.max(cap));
+    img.rewrite(hp, |b| {
+        for at in HP_ARRAYS {
+            let cap = rd(b, at);
+            if appended && n as i32 - 1 == cap {
+                let grown = if cap * 2 != 0 { cap * 2 } else { 5 };
+                wr(b, at, grown.max(cap));
+            }
+            wr(b, at + 4, n as i32);
         }
-        wr(b, at + 4, n as i32);
-    }
+    });
 }
 
 /// An entry of the same value is moved to the end with the shorter delay and later end, and a different value gets its
@@ -136,7 +137,7 @@ pub fn ticked(b: &[u8]) -> Vec<[i32; 3]> {
 }
 
 pub fn new_record(pool: u8) -> Obj {
-    Obj { pool, bytes: vec![0; LEN] }
+    Obj::new(pool, vec![0; LEN])
 }
 
 pub fn apply_slows(img: &mut Image, adds: Vec<SlowAdd>) {

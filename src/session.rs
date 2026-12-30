@@ -27,6 +27,12 @@ pub struct Session {
     levels: Vec<(i32, u32, i32)>,
 }
 
+// Forks share memory with the battle they came from and may play on other threads, so its counts must be atomic (Arc).
+const _: () = {
+    const fn on_any_thread<T: Send>() {}
+    on_any_thread::<Session>()
+};
+
 impl Session {
     /// `input` as `Tables::run` takes it, with "levels" for the actions. Its own commands run at their sub-steps.
     pub fn new(tables: &Tables, input: &Value, digest: bool) -> Result<Session, String> {

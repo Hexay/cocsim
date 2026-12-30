@@ -1,12 +1,10 @@
 # Viewer
 
 ```sh
-pip install ".[viewer]"                             # ".[rl]" to watch a trained policy
-python -m cocsim.viewer.villages VILLAGES REPLAYS   # if you have any: villages and recorded battles
-python -m cocsim.viewer.server                      # --checkpoint runs/first/latest.pt adds a policy
+cocsim view     # --port 8791 if 8790 is taken, --checkpoint runs/first/latest.pt adds a trained policy (install ".[rl]")
 ```
 
-Then open http://localhost:8790. Only this machine can connect.
+This opens http://localhost:8790. Only this machine can connect, and Ctrl+C stops it.
 
 It opens with what an attack needs: a village, an army and who attacks. The map fills the window, with only the controls for what
 you are doing; the eye at the top right sets what is shown and heard, and has a gold dot when that differs from the start.
@@ -44,7 +42,7 @@ nothing to set. Defending heroes below Town Hall 6 can't be simulated. The stati
 
 ## Importing villages
 
-`cocsim.viewer.villages` reads a folder with `thN/NAME/base.json` files and a folder of replay documents, and keeps what the
+`python -m cocsim.viewer.villages VILLAGES REPLAYS` reads a folder with `thN/NAME/base.json` files and a folder of replay documents, and keeps what the
 viewer needs in `~/.cocsim/villages/`, without players' names. Other people's villages stay on your computer: don't commit them.
 
 ## The game's own look and sound

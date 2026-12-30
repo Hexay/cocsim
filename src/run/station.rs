@@ -70,7 +70,7 @@ fn list_record(mods: Ptr, order: &[Ptr]) -> Obj {
     for (i, a) in order.iter().enumerate() {
         b[0x10 + 8 * i..0x18 + 8 * i].copy_from_slice(&a.to_le_bytes());
     }
-    Obj { pool: LIST, bytes: b }
+    Obj::new(LIST, b)
 }
 
 /// One stage over `img` keeping only the writes into ability objects; returns the activations that made extras.
@@ -102,7 +102,7 @@ fn construct(img: &mut Image, overlay: &Overlay, owner: Ptr, mods: Ptr, heap: &m
              e: &Entry, order: &mut Vec<Ptr>) -> R<Ptr> {
     let (at, len) = heap.object(*slot);
     *slot += 1;
-    img.objs.get_or_insert_with(at, ||Obj { pool: ABILITY, bytes: vec![0; len] });
+    img.objs.get_or_insert_with(at, ||Obj::new(ABILITY, vec![0; len]));
     let n = NewAbility { at, data: e.data, row: e.row, lvl: e.level };
     let mut o = order.clone();
     let heap = &*heap;

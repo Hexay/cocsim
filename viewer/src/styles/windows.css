@@ -18,9 +18,6 @@
 .strip .card img, .strip .card .blank { height: 50px; }
 .choice .strip { max-height: 210px; align-content: start; overflow-y: auto; }
 .from { color: var(--soft); font-size: 12px; }
-details { color: var(--soft); }
-details > summary { width: fit-content; cursor: pointer; }
-.seed { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
 
 .log { margin: 0; padding: 0; list-style: none; }
 .log li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }

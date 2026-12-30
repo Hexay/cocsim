@@ -87,7 +87,7 @@ fn make_portal(img: &mut Image, overlay: &Overlay, ch: Ptr, gid: u32, payload: &
     }
     let us = storage(img, overlay, ch, payload);
     let mut made = None;
-    stage(img, overlay, |c| siege_portal(c, ch, &us, payload.capacity).map(|r| made = r)).map_err(|e| e.0)?;
+    stage(img, overlay, |c| siege_portal(c, ch, &us, payload.capacity).map(|r| made = r)).map_err(|e| *e.0)?;
     let Some((at, slots)) = made else { return Ok(false) };
     install(img, overlay, gid, at, payload.capacity, slots, true, add)
 }
@@ -99,7 +99,7 @@ fn place_portal(img: &mut Image, overlay: &Overlay, cmd: &PlaceCmd, payload: &Pa
         return Ok(false);
     }
     let mut slots = Vec::new();
-    stage(img, overlay, |c| portal_slots(c, &us, payload.capacity).map(|s| slots = s)).map_err(|e| e.0)?;
+    stage(img, overlay, |c| portal_slots(c, &us, payload.capacity).map(|s| slots = s)).map_err(|e| *e.0)?;
     install(img, overlay, PLACED, (cmd.x, cmd.y), payload.capacity, slots, false, add)
 }
 
@@ -112,8 +112,8 @@ fn install(img: &mut Image, overlay: &Overlay, gid: u32, at: (i32, i32), capacit
     }
     let (owner, bk) = (portal_of(gid), portal_of(gid) + 0x200);
     let mgr = level_mgr(img).map(|m| m.1).ok_or("no ObjMgr")?;
-    img.objs.insert(owner, Obj { pool: PORTAL, bytes: vec![0; PORTAL_SIZE] });
-    img.objs.insert(bk, Obj { pool: PORTAL_BUNKER, bytes: vec![0; BUNKER_SIZE] });
+    img.objs.insert(owner, Obj::new(PORTAL, vec![0; PORTAL_SIZE]));
+    img.objs.insert(bk, Obj::new(PORTAL_BUNKER, vec![0; BUNKER_SIZE]));
     let built = stage(img, overlay, |c| {
         portal_init(c, owner, bk, at, capacity, &slots, siege)?;
         if add {
@@ -125,7 +125,7 @@ fn install(img: &mut Image, overlay: &Overlay, gid: u32, at: (i32, i32), capacit
     if let Err(e) = built {
         img.objs.remove(&owner);
         img.objs.remove(&bk);
-        return Err(e.0);
+        return Err(*e.0);
     }
     img.synth.insert(bk | 4, slot_record(&slots));
     Ok(true)

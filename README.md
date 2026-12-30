@@ -1,9 +1,39 @@
 # cocsim
 
-A deterministic battle simulator for [Clash of Clans](https://clashofclans.com/), written in Rust with a Python API.
+A battle simulator for [Clash of Clans](https://clashofclans.com/) that plays attacks exactly as the game does. Attack any
+village in your browser, or run thousands of battles from Python.
 
-Give it a village, an army and a plan, or a replay document, and it plays the attack in the game's own 16 ms steps on
-the game's own data tables. The same input always gives the same battle.
+![A Town Hall 12 attack in cocsim's viewer: dragons, heroes and a Rage Spell in the middle of the battle](docs/battle.jpg)
+
+*The viewer, with the game's own art, which it can download for you. It starts with simple shapes.*
+
+## Try it
+
+You need [Python](https://www.python.org/downloads/) 3.10 or newer. Pick your system's line:
+
+```sh
+# Linux
+pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+# Windows
+pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-win_amd64.whl"
+# Mac
+pip install "cocsim[viewer] @ https://github.com/Hexay/cocsim/releases/download/v0.2.0/cocsim-0.2.0-cp310-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
+```
+
+Then:
+
+```sh
+cocsim view
+```
+
+It downloads the game's tables the first time (4 MB) and opens your browser. Press **Download** in the Attack window to see
+battles as the game draws them; that takes a minute or two. You can:
+
+- attack a village of any Town Hall with any army, or let the computer attack
+- pause, go back, move a troop and see what would have happened
+- build villages, and share attacks as a video or a file
+
+[Everything the viewer does](docs/viewer.md)
 
 > [!IMPORTANT]
 > **Matches the game step for step.** All 92 recorded war battles, Town Hall 5 to 19, play out the same from the first
@@ -11,23 +41,25 @@ the game's own data tables. The same input always gives the same battle.
 
 | Speed, one core | Real time | Typical war battle | Memory |
 | :---: | :---: | :---: | :---: |
-| **4,200 steps/s** | **67× faster** | **1.8 s** | **173 MB** |
+| **6,300 steps/s** | **100× faster** | **1.2 s** | **177 MB** |
 
-## Install
+## Install from source
 
-You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+. Only Linux is tested.
+You need Python 3.10+ and [Rust](https://rustup.rs/) 1.88+.
 
 ```sh
 git clone https://github.com/Hexay/cocsim.git
 cd cocsim
-pip install .
+pip install ".[viewer]"
 cocsim fetch
 ```
 
-cocsim ships no game data. `cocsim fetch` downloads the tables (4 MB) from the game's public asset server into
-`~/.cocsim`, or `$COCSIM_HOME`.
+cocsim ships no game data. `cocsim fetch` downloads the tables from the game's public asset server into `~/.cocsim`, or
+`$COCSIM_HOME`; `cocsim view` does it by itself.
 
-## Use
+## Use from Python
+
+The same input always gives the same battle, in the game's own 16 ms steps.
 
 ```sh
 cocsim run examples/dragons.json
@@ -73,20 +105,20 @@ The 92 recorded war battles on a Ryzen 7 9700X that was also running other work,
 
 | | |
 | --- | --- |
-| Steps per second, per core | 4,200 (one step is 16 ms of battle) |
-| CPU time per battle | 1.8 s median, 0.2 to 4.1 s |
+| Steps per second, per core | 6,300 (one step is 16 ms of battle) |
+| CPU time per battle | 1.2 s median, 0.1 to 2.8 s |
 | Battle length | 137 s median |
-| Peak memory | 173 MB, mostly the game's tables |
+| Peak memory | 177 MB, mostly the game's tables |
 
 Small battles are much faster. The example battle, 93 s on a small Town Hall 9 base, shows how threads scale:
 
 | Threads | Battles/s | Steps/s | Peak memory |
 | ---: | ---: | ---: | ---: |
-| 1 | 3.5 | 20,000 | 186 MB |
-| 4 | 12.9 | 75,000 | 258 MB |
-| 8 | 17.4 | 101,000 | 353 MB |
+| 1 | 5.3 | 31,000 | 175 MB |
+| 4 | 20.3 | 118,000 | 203 MB |
+| 8 | 34.2 | 199,000 | 241 MB |
 
-Loading the tables takes 0.8 s, once per `Simulator`. Measure your own machine or battle with
+Loading the tables takes 0.7 s, once per `Simulator`. Measure your own machine or battle with
 `python examples/benchmark.py [BATTLE.json]`.
 
 ## Development

@@ -140,8 +140,8 @@ mod tests {
     /// A 1000 HP wall (base 1000, no noise) followed once at load.
     fn loaded() -> (Image, Overlay) {
         let mut img = Image::default();
-        img.objs.insert(WALL, Obj { pool: 3, bytes: vec![0; 0x200] });
-        img.objs.insert(HP, Obj { pool: 18, bytes: vec![0; 0x40] });
+        img.objs.insert(WALL, Obj::new(3, vec![0; 0x200]));
+        img.objs.insert(HP, Obj::new(18, vec![0; 0x40]));
         let mut head = vec![0; 0x40];
         head[0x18..0x1c].copy_from_slice(&GID.to_le_bytes());
         img.defs.insert(DATA, head);

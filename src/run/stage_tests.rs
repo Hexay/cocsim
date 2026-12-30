@@ -60,12 +60,12 @@ fn put(img: &mut Image, a: u64, n: u64, v: u64) {
 /// A level in battle (state 2) and `units` (GlobalID, address), each with a hitpoint component.
 fn image_of(units: &[(u32, u64)]) -> Image {
     let mut img = Image::default();
-    img.objs.insert(LEVEL, Obj { pool: 255, bytes: vec![0; 0x800] });
+    img.objs.insert(LEVEL, Obj::new(255, vec![0; 0x800]));
     put(&mut img, LEVEL + 0x58, 8, LEVEL + 0x700);
     put(&mut img, LEVEL + 0x700, 4, 2);
     for &(gid, ch) in units {
         for (at, pool, owner) in [(ch, 0, LEVEL), (hp_of(ch), 13, ch)] {
-            img.objs.insert(at, Obj { pool, bytes: vec![0; 0x800] });
+            img.objs.insert(at, Obj::new(pool, vec![0; 0x800]));
             put(&mut img, at + 8, 8, owner);
         }
         put(&mut img, ch + 0x30, 4, gid as u64);
@@ -146,13 +146,13 @@ fn children_are_born_in_the_order_their_parents_died() {
 fn teslas_tick_in_place_in_a_regular_battle() {
     let teslas_of = |match_type: u64| {
         let mut img = Image::default();
-        img.objs.insert(LEVEL, Obj { pool: 28, bytes: vec![0; 0x800] });
-        img.objs.insert(LEVEL + 0x1000, Obj { pool: 33, bytes: vec![0; 0x100] });
+        img.objs.insert(LEVEL, Obj::new(28, vec![0; 0x800]));
+        img.objs.insert(LEVEL + 0x1000, Obj::new(33, vec![0; 0x100]));
         put(&mut img, LEVEL + 0x270, 4, match_type);
         for (i, data) in [1_000_008u32, 1_000_019, 1_000_009].into_iter().enumerate() {
             let (b, combat, head) = (0x20_0000 + i as u64 * 0x1000, 0x30_0000 + i as u64 * 0x1000, 0x40_0000 + i as u64 * 0x1000);
-            img.objs.insert(b, Obj { pool: 3, bytes: vec![0; 0x200] });
-            img.objs.insert(combat, Obj { pool: 17, bytes: vec![0; 0x500] });
+            img.objs.insert(b, Obj::new(3, vec![0; 0x200]));
+            img.objs.insert(combat, Obj::new(17, vec![0; 0x500]));
             let mut bytes = vec![0; 0x20];
             bytes[0x18..0x1c].copy_from_slice(&data.to_le_bytes());
             img.defs.insert(head, bytes);

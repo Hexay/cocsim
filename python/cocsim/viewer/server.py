@@ -1,4 +1,4 @@
-"""The viewer's local web server: python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
+"""The viewer's local web server: cocsim view, or python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
 
 GET  /api/menu                                          -> service.Games.menu
 POST /api/start    {"village", "attacker", "choice", "mind", "seed"}
@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import json
 import mimetypes
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
@@ -34,6 +35,7 @@ from cocsim.viewer.service import Games
 
 ART = "/art/"
 STATIC = Path(__file__).with_name("static")
+PORT = 8790
 HOSTS = ("127.0.0.1", "localhost")
 LARGEST = 1_000_000    # bytes of a request; a recorded battle has 100,000
 
@@ -115,14 +117,24 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = False):
+    """Runs until it is interrupted. `browser`: opens the page."""
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    Handler.games = Games(checkpoint)
+    address = "http://localhost:%d" % port
+    print("cocsim viewer: %s (Ctrl+C stops it)" % address, flush=True)
+    if browser:
+        webbrowser.open(address)
+    with contextlib.suppress(KeyboardInterrupt):
+        server.serve_forever()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", type=Path, help="a trained policy to watch")
-    ap.add_argument("--port", type=int, default=8790)
+    ap.add_argument("--port", type=int, default=PORT)
     a = ap.parse_args()
-    Handler.games = Games(a.checkpoint)
-    print("cocsim viewer: http://localhost:%d" % a.port, flush=True)
-    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
+    serve(a.checkpoint, a.port)
 
 
 if __name__ == "__main__":

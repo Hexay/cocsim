@@ -1,11 +1,11 @@
-"""cocsim fetch | run | split"""
+"""cocsim view | fetch | run | split"""
 import argparse
 import gzip
 import json
 import sys
 from pathlib import Path
 
-from cocsim import DEFAULT_VERSION, MissingTables, Simulator, Unsupported, fetch
+from cocsim import DEFAULT_VERSION, MissingTables, Simulator, Unsupported, content, fetch
 
 
 def _load(path):
@@ -29,9 +29,27 @@ def _run(args):
     return int(failed)
 
 
+def _view(args):
+    try:
+        from cocsim.viewer.server import serve
+    except ModuleNotFoundError as e:
+        raise ValueError("the viewer needs %s; install cocsim with [viewer], as the README shows" % e.name) from e
+    if not (content.folder(DEFAULT_VERSION) / "logic").is_dir():
+        print("downloading the game's tables, once (4 MB)", flush=True)
+        fetch()
+    try:
+        serve(args.checkpoint, args.port, not args.no_browser)
+    except OSError as e:
+        raise ValueError("port %d can't be used (%s); try --port %d" % (args.port, e.strerror, args.port + 1)) from e
+
+
 def main():
     ap = argparse.ArgumentParser(prog="cocsim", description="Deterministic Clash of Clans battle simulator")
     sub = ap.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("view", help="attack, watch and build villages in the browser")
+    p.add_argument("--port", type=int, default=8790)
+    p.add_argument("--no-browser", action="store_true", help="only print the address")
+    p.add_argument("--checkpoint", type=Path, help="a trained policy to watch")
     p = sub.add_parser("fetch", help="download a content version's tables")
     p.add_argument("version", nargs="?", default=DEFAULT_VERSION)
     p.add_argument("--fingerprint", help="of a version cocsim does not know")
@@ -46,7 +64,9 @@ def main():
     p.add_argument("--version", default=DEFAULT_VERSION)
     args = ap.parse_args()
     try:
-        if args.command == "fetch":
+        if args.command == "view":
+            _view(args)
+        elif args.command == "fetch":
             print(fetch(args.version, args.fingerprint, args.force))
         elif args.command == "split":
             json.dump(Simulator(args.version).scenario(_load(args.file)), sys.stdout, indent=1)

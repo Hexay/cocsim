@@ -1,0 +1,59 @@
+# One wheel per system, for every Python from 3.10 on. A tag puts them on its GitHub release.
+name: Wheels
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/wheels.yml, Cargo.toml, pyproject.toml]
+  workflow_dispatch:
+
+jobs:
+  wheel:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64 }
+          - { os: ubuntu-24.04-arm, target: aarch64 }
+          - { os: windows-latest, target: x64 }
+          - { os: macos-latest, target: universal2-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: auto
+          args: --release --out dist
+      - name: Install it and play a battle
+        shell: bash
+        run: |
+          pip install "$(ls dist/*.whl)[viewer]"
+          cocsim fetch
+          cocsim run examples/dragons.json | tee result.txt
+          grep -q "2 stars, 83%, 93.3 s" result.txt
+          python -c "import cocsim.viewer.server, cocsim.art.build"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: wheel-${{ matrix.os }}
+          path: dist/*.whl
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: wheel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --verify-tag --title "cocsim ${GITHUB_REF_NAME#v}" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+      - run: gh release upload "$GITHUB_REF_NAME" dist/*.whl --clobber
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }

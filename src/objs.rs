@@ -1,5 +1,5 @@
 //! The image's objects in address order, with a page table so that the object holding an address is one probe away.
-//! Copies share the index and every object until one of them writes (`Arc::make_mut`). Objects do not overlap and keep
+//! Copies share the index and every object until one of them writes (`Bytes`). Objects do not overlap and keep
 //! their length while they are held.
 use super::image::Obj;
 use super::objs_order::Order;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 #[derive(Default, Clone)]
 pub struct Objs {
     order: Arc<Order>,
-    vals: Vec<Arc<Obj>>,
+    vals: Vec<Obj>,
     joined: u64,
     stamp: u64,
     direct: u64,
@@ -38,7 +38,7 @@ impl Objs {
 
     /// The last object starting at or before `a`, when it may hold `a`.
     #[inline]
-    fn at(&self, a: u64) -> Option<usize> {
+    pub(super) fn at(&self, a: u64) -> Option<usize> {
         let mut i = self.order.pages.get(a >> PAGE)? as usize;
         while self.order.keys[i] > a {
             i = i.checked_sub(1)?;
@@ -53,7 +53,7 @@ impl Objs {
 
     /// A fixed set, in address order.
     pub fn of(it: impl Iterator<Item = (u64, Obj)>) -> Self {
-        let (keys, vals): (Vec<u64>, Vec<Arc<Obj>>) = it.map(|(k, o)| (k, Arc::new(o))).unzip();
+        let (keys, vals): (Vec<u64>, Vec<Obj>) = it.unzip();
         let written = vec![0; keys.len()];
         let mut s = Objs { order: Arc::new(Order { of: vals.iter().map(|o| o.pool).collect(), keys, ..Default::default() }), vals, written, ..Default::default() };
         for i in 0..s.vals.len() {
@@ -81,11 +81,17 @@ impl Objs {
         &self.vals[i]
     }
 
+    /// The start of the object at position `i`.
+    #[inline]
+    pub fn key(&self, i: usize) -> u64 {
+        self.order.keys[i]
+    }
+
     /// (start, object) of the object holding `a`.
     #[inline]
     pub fn holding(&self, a: u64) -> Option<(u64, &Obj)> {
         let i = self.at(a)?;
-        let (k, o) = (self.order.keys[i], &*self.vals[i]);
+        let (k, o) = (self.order.keys[i], &self.vals[i]);
         (a - k < o.bytes.len() as u64).then_some((k, o))
     }
 
@@ -99,7 +105,7 @@ impl Objs {
 
     #[inline]
     pub fn get(&self, k: &u64) -> Option<&Obj> {
-        self.exact(*k).map(|i| &*self.vals[i])
+        self.exact(*k).map(|i| &self.vals[i])
     }
 
     /// How often an object joined or left: positions hold between two.
@@ -121,15 +127,15 @@ impl Objs {
     }
 
     #[inline]
-    fn touch(&mut self, i: usize) -> &mut Obj {
+    pub(super) fn touch(&mut self, i: usize) -> &mut Obj {
         self.clock += 1;
         self.written[i] = self.clock;
-        Arc::make_mut(&mut self.vals[i])
+        &mut self.vals[i]
     }
 
     /// The object at position `i`, for a store no `Watch` is there for: it does not count as written.
     pub fn nth_unwatched(&mut self, i: usize) -> &mut Obj {
-        Arc::make_mut(&mut self.vals[i])
+        &mut self.vals[i]
     }
 
     /// How often an object was handed out to write, or replaced.
@@ -156,8 +162,7 @@ impl Objs {
     }
 
     pub fn iter(&self) -> Iter<'_> {
-        let held: fn(&Arc<Obj>) -> &Obj = |o| o;
-        self.order.keys.iter().zip(self.vals.iter().map(held))
+        self.order.keys.iter().zip(&self.vals)
     }
 
     pub fn keys(&self) -> impl DoubleEndedIterator<Item = &u64> {
@@ -165,12 +170,17 @@ impl Objs {
     }
 
     pub fn values(&self) -> impl DoubleEndedIterator<Item = &Obj> {
-        self.vals.iter().map(|o| &**o)
+        self.vals.iter()
     }
 
     /// The addresses of pool `p`, in order; the same allocation for as long as no object of the pool joins or leaves.
     pub fn pool(&self, p: u8) -> Arc<Vec<u64>> {
         self.order.pools.iter().find(|e| e.0 == p).map(|e| e.1.clone()).unwrap_or_default()
+    }
+
+    /// Whether `v` is what `pool(p)` gives.
+    pub fn pool_is(&self, p: u8, v: &Arc<Vec<u64>>) -> bool {
+        self.order.pools.iter().find(|e| e.0 == p).map_or(v.is_empty(), |e| Arc::ptr_eq(&e.1, v))
     }
 
     /// Pool `p`'s objects, by address.
@@ -185,22 +195,18 @@ impl Objs {
     pub fn of_pools(&self, pools: &[u8]) -> impl DoubleEndedIterator<Item = (&u64, &Obj)> + use<'_> {
         let mut any = [false; 256];
         pools.iter().for_each(|&p| any[p as usize] = true);
-        self.order.of.iter().zip(self.order.keys.iter().zip(&self.vals)).filter(move |e| any[*e.0 as usize]).map(|(_, (k, o))| (k, &**o))
+        self.order.of.iter().zip(self.order.keys.iter().zip(&self.vals)).filter(move |e| any[*e.0 as usize]).map(|(_, e)| e)
     }
 
     /// Whether both hold one unwritten copy of the object at `k`.
     pub fn shares(&self, other: &Objs, k: u64) -> bool {
         match (self.exact(k), other.exact(k)) {
-            (Some(i), Some(j)) => Arc::ptr_eq(&self.vals[i], &other.vals[j]),
+            (Some(i), Some(j)) => self.vals[i].bytes.same(&other.vals[j].bytes),
             _ => false,
         }
     }
 
     pub fn insert(&mut self, k: u64, o: Obj) -> Option<Obj> {
-        self.insert_shared(k, Arc::new(o)).map(Arc::unwrap_or_clone)
-    }
-
-    fn insert_shared(&mut self, k: u64, o: Arc<Obj>) -> Option<Arc<Obj>> {
         self.stamp += 1;
         self.clock += 1;
         let (len, pool) = (o.bytes.len(), o.pool);
@@ -246,7 +252,7 @@ impl Objs {
         order.pages.shift(i as u32 + 1, -1);
         order.leave(old.pool, *k);
         self.repage(*k, old.bytes.len());
-        Some(Arc::unwrap_or_clone(old))
+        Some(old)
     }
 
     /// Looks up again the pages that `len` bytes at `k` touch.
@@ -274,6 +280,10 @@ impl Objs {
         }
     }
 }
+
+#[path = "objs_copy.rs"]
+mod copy;
+pub use copy::Spares;
 
 #[path = "objs_iter.rs"]
 mod iter;

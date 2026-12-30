@@ -22,6 +22,9 @@ fn building_data(m: &mut impl Mem, obj: Ptr, off: u64, what: &str) -> R<i32> {
 }
 
 pub fn width(m: &mut impl Mem, obj: Ptr) -> R<i32> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.size.width);
+    }
     match class(m, obj)? {
         Class::Character => Ok(1),
         Class::Building => building_data(m, obj, 0xb4, "BuildingData+0xb4 Width"),
@@ -29,6 +32,9 @@ pub fn width(m: &mut impl Mem, obj: Ptr) -> R<i32> {
 }
 
 pub fn height(m: &mut impl Mem, obj: Ptr) -> R<i32> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.size.height);
+    }
     match class(m, obj)? {
         Class::Character => Ok(1),
         Class::Building => building_data(m, obj, 0xb8, "BuildingData+0xb8 Height"),
@@ -37,6 +43,9 @@ pub fn height(m: &mut impl Mem, obj: Ptr) -> R<i32> {
 
 /// Footprint inset: 1 for characters, 0 for walls, else Width − BuildingW (at least 1).
 pub fn inset(m: &mut impl Mem, obj: Ptr) -> R<i32> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.size.inset);
+    }
     match class(m, obj)? {
         Class::Character => Ok(1),
         Class::Building => {
@@ -50,7 +59,19 @@ pub fn inset(m: &mut impl Mem, obj: Ptr) -> R<i32> {
 }
 
 /// For a building, its centre.
+/// `x` and `y`.
+pub fn centre(m: &mut impl Mem, obj: Ptr) -> R<(i32, i32)> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.centre());
+    }
+    Ok((x(m, obj)?, y(m, obj)?))
+}
+
+/// For a building, its centre.
 pub fn x(m: &mut impl Mem, obj: Ptr) -> R<i32> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.centre().0);
+    }
     let x = m.i32(obj, 0x20, "obj+0x20 x")?;
     match class(m, obj)? {
         Class::Character => Ok(x),
@@ -60,6 +81,9 @@ pub fn x(m: &mut impl Mem, obj: Ptr) -> R<i32> {
 
 /// For a building, its centre.
 pub fn y(m: &mut impl Mem, obj: Ptr) -> R<i32> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.centre().1);
+    }
     let y = m.i32(obj, 0x24, "obj+0x24 y")?;
     match class(m, obj)? {
         Class::Character => Ok(y),
@@ -83,16 +107,23 @@ pub fn data_type(m: &mut impl Mem, data: Ptr) -> R<i32> {
 }
 
 pub fn dist2(m: &mut impl Mem, a: Ptr, b: Ptr) -> R<i32> {
-    let (ax, bx) = (x(m, a)?, x(m, b)?);
-    let (ay, by) = (y(m, a)?, y(m, b)?);
+    let ((ax, ay), (bx, by)) = (centre(m, a)?, centre(m, b)?);
     let (dx, dy) = (ax.wrapping_sub(bx), ay.wrapping_sub(by));
     Ok(dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy)))
 }
 
 /// The point of `t` nearest (px, py): a character's centre, else a point of the building's inset footprint.
 pub fn box_point(m: &mut impl Mem, px: i32, py: i32, t: Ptr) -> R<(i32, i32)> {
+    if let Some(p) = m.placed(t) {
+        if !p.building {
+            return Ok((p.x, p.y));
+        }
+        let inset = p.size.inset.wrapping_mul(0x100);
+        let side = |p: i32, at: i32, n: i32| clamp(p, at.wrapping_add(inset), at.wrapping_add(!inset).wrapping_add(n.wrapping_mul(0x200)));
+        return Ok((side(px, p.x, p.size.width), side(py, p.y, p.size.height)));
+    }
     if m.get_type(t)? == 1 {
-        return Ok((x(m, t)?, y(m, t)?));
+        return centre(m, t);
     }
     let inset = inset(m, t)?.wrapping_mul(0x100);
     let tx = m.i32(t, 0x20, "obj+0x20 x")?;
@@ -109,7 +140,7 @@ pub fn master_d2(m: &mut impl Mem, flying: bool, t: Ptr, master: Ptr) -> R<i32> 
     if flying {
         return dist2(m, master, t);
     }
-    let (mx, my) = (x(m, master)?, y(m, master)?);
+    let (mx, my) = centre(m, master)?;
     let (qx, qy) = box_point(m, mx, my, t)?;
     let (dx, dy) = (qx.wrapping_sub(mx), qy.wrapping_sub(my));
     Ok(dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy)))

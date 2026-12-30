@@ -55,7 +55,7 @@ fn store(img: &mut Image, mgr: Ptr, all: &[List]) {
         bytes.extend_from_slice(&head.to_le_bytes());
         l.tag.iter().chain(&l.chars).for_each(|c| bytes.extend_from_slice(&c.to_le_bytes()));
     }
-    img.synth.insert(mgr | KEY, Obj { pool: RUN_HEAP, bytes });
+    img.synth.insert(mgr | KEY, Obj::new(RUN_HEAP, bytes));
 }
 
 /// Stores this sub-step's recalled units, once their spell has ended, and closes recall abilities.

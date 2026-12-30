@@ -23,6 +23,6 @@ pub fn reserve_tables(img: &mut Image, overlay: &Overlay, born: &[Ptr]) {
             }).collect()
     };
     for gid in owners {
-        img.objs.get_or_insert_with(run_reflect_table(gid), ||Obj { pool: RUN_HEAP, bytes: vec![0; 0xc0] });
+        img.objs.get_or_insert_with(run_reflect_table(gid), ||Obj::new(RUN_HEAP, vec![0; 0xc0]));
     }
 }

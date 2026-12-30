@@ -3,11 +3,15 @@
 //! whose count the views compare.
 use super::image::{Image, Obj};
 use super::data_names::{self, Names, Roster};
+use super::bytes::Bytes;
 use super::fast_hash::FastMap;
 use super::footprints::Footprints;
 use super::mem::{ADDR_MASK, Mem, R};
+use super::memory::ability_ptrs;
 use super::shot_object::run_list_of;
+use super::statics::Statics;
 use super::tile_map::TileMap;
+use super::unit_lists::UnitLists;
 use super::writes::{Patch, Writes};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -19,6 +23,8 @@ pub struct Views {
     pub(super) tile_map: RefCell<Option<Arc<TileMap>>>,
     names: RefCell<Option<Arc<Names>>>,
     roster: RefCell<Option<Arc<Roster>>>,
+    units: RefCell<Option<Arc<UnitLists>>>,
+    statics: Statics,
     /// (`synth`'s stamp, ability component → key of its first AbilityList record)
     ability_lists: RefCell<(Option<u64>, Arc<FastMap<u64, u64>>)>,
 }
@@ -39,7 +45,33 @@ impl Image {
         }
         if offs.any(|o| data_names::read_from(pool, o)) {
             self.views.names.take();
+            self.views.units.take();
         }
+    }
+
+    /// Rewrites the object at `k` through `f`; false: there is none.
+    pub fn rewrite(&mut self, k: u64, f: impl FnOnce(&mut [u8])) -> bool {
+        let Some((base, o)) = self.objs.holding_mut(k).filter(|(b, _)| *b == k) else { return false };
+        let was = o.bytes.clone();
+        f(&mut o.bytes);
+        let (pool, now) = (o.pool, o.bytes.clone());
+        self.stored(pool, (0..now.len() as u64).filter(|&i| was[i as usize] != now[i as usize]));
+        debug_assert_eq!(base, k);
+        true
+    }
+
+    pub(super) fn statics(&self) -> &Statics {
+        &self.views.statics
+    }
+
+    /// The lists the passes walk.
+    pub fn units(&self) -> Arc<UnitLists> {
+        if let Some(u) = self.views.units.borrow().as_ref().filter(|u| u.fits(&self.objs, &self.defs)) {
+            return u.clone();
+        }
+        let u = Arc::new(UnitLists::new(&self.objs, &self.defs));
+        *self.views.units.borrow_mut() = Some(u.clone());
+        u
     }
 
     /// Stores a word of one object.
@@ -56,12 +88,21 @@ impl Image {
         let at = p.at & ADDR_MASK;
         let (first, last) = (p.mask.trailing_zeros() as u64, 63 - p.mask.leading_zeros() as u64);
         let whole = run_list_of(at).is_none() && run_list_of(at + last).is_none();
-        if let Some((base, o)) = self.objs.holding_mut(at + first).filter(|(b, o)| whole && at + last - b < o.bytes.len() as u64) {
-            for i in p.offsets() {
-                o.bytes[(at + i as u64 - base) as usize] = p.bytes[i];
+        let held = self.objs.at(at + first).filter(|_| whole).map(|i| (i, self.objs.key(i)));
+        if let Some((i, base)) = held.filter(|&(i, b)| at + last - b < self.objs.nth(i).bytes.len() as u64) {
+            // storing what is there already must not make this copy's own object
+            let old = &self.objs.nth(i).bytes;
+            let differ = p.offsets().filter(|&k| old[(at + k as u64 - base) as usize] != p.bytes[k]).fold(0, |m, k| m | 1 << k);
+            if differ == 0 {
+                return p.mask;
             }
-            let pool = o.pool;
-            self.stored(pool, p.offsets().map(|i| at + i as u64 - base));
+            let o = self.objs.touch(i);
+            let (pool, to) = (o.pool, &mut *o.bytes);
+            let changed = Patch { mask: differ, ..*p };
+            for k in changed.offsets() {
+                to[(at + k as u64 - base) as usize] = p.bytes[k];
+            }
+            self.stored(pool, changed.offsets().map(|k| at + k as u64 - base));
             return p.mask;
         }
         p.offsets().filter(|&i| self.poke(p.at + i as u64, p.bytes[i])).fold(0, |m, i| m | 1 << i)
@@ -101,6 +142,18 @@ impl Image {
         }
         let key = self.views.ability_lists.borrow().1.get(&comp).copied()?;
         self.synth.get(&key)
+    }
+
+    /// `UnitLists::properties`; a component is left out when a word is not in the image.
+    pub fn properties(&self) -> FastMap<u64, (Bytes, u128)> {
+        let word = |a: u64| self.holding(a).and_then(|(b, _, by)| Some(u64::from_le_bytes(*by.get(((a & ADDR_MASK) - b) as usize..)?.first_chunk()?)));
+        let of = |o: &Obj| ability_ptrs(o).try_fold(0u128, |all, ab| {
+            let data = word(ab + 0x18)? & ADDR_MASK;
+            Some(all | word(data + 0xe0)? as u128 | (word(data + 0xe8)? as u128) << 64)
+        });
+        let comps = self.synth.of_pool(ABILITY_LIST).filter(|(_, o)| o.bytes.len() >= 0x10)
+            .map(|(_, o)| u64::from_le_bytes(o.bytes[8..16].try_into().unwrap()) & ADDR_MASK);
+        comps.filter_map(|c| self.ability_list(c).and_then(|o| Some((c, (o.bytes.clone(), of(o)?))))).collect()
     }
 
     /// The characters and buildings with hitpoints; None: one lacks its component or a building its data.

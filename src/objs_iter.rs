@@ -1,8 +1,7 @@
 //! `Objs` as a collection: indexing, iteration, extension.
 use super::{Obj, Objs};
-use std::iter::{Map, Zip};
+use std::iter::Zip;
 use std::ops::Index;
-use std::sync::Arc;
 
 impl Index<&u64> for Objs {
     type Output = Obj;
@@ -11,8 +10,7 @@ impl Index<&u64> for Objs {
     }
 }
 
-type Held<'a> = Map<std::slice::Iter<'a, Arc<Obj>>, fn(&'a Arc<Obj>) -> &'a Obj>;
-pub type Iter<'a> = Zip<std::slice::Iter<'a, u64>, Held<'a>>;
+pub type Iter<'a> = Zip<std::slice::Iter<'a, u64>, std::slice::Iter<'a, Obj>>;
 
 impl<'a> IntoIterator for &'a Objs {
     type Item = (&'a u64, &'a Obj);
@@ -34,7 +32,6 @@ impl IntoIterator for Objs {
     type Item = (u64, Obj);
     type IntoIter = std::vec::IntoIter<(u64, Obj)>;
     fn into_iter(self) -> Self::IntoIter {
-        let vals = self.vals.into_iter().map(Arc::unwrap_or_clone);
-        self.order.keys.iter().copied().zip(vals).collect::<Vec<_>>().into_iter()
+        self.order.keys.iter().copied().zip(self.vals).collect::<Vec<_>>().into_iter()
     }
 }

@@ -51,6 +51,6 @@ pub fn seed_team_list(img: &mut Image) {
     head[0..8].copy_from_slice(&ARRAY.to_le_bytes());
     head[8..12].copy_from_slice(&(n as u32).to_le_bytes());
     head[12..16].copy_from_slice(&(n as u32).to_le_bytes());
-    img.objs.insert(mgr + LIST, Obj { pool: RUN_HEAP, bytes: head });
-    img.objs.insert(ARRAY, Obj { pool: RUN_HEAP, bytes: data });
+    img.objs.insert(mgr + LIST, Obj::new(RUN_HEAP, head));
+    img.objs.insert(ARRAY, Obj::new(RUN_HEAP, data));
 }

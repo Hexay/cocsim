@@ -35,9 +35,10 @@ fn int(img: &Image, a: Ptr) -> i32 {
 /// (building, component) of every guardian component the image holds, in building order.
 fn components(img: &Image) -> Vec<(Ptr, Ptr)> {
     let slot = |o: &Obj| u64::from_le_bytes(o.bytes[SLOT..SLOT + 8].try_into().unwrap()) & ADDR_MASK;
-    let mut v: Vec<(Ptr, Ptr)> = img.objs.of_pool(BUILDING)
-        .filter(|(_, o)| o.bytes.len() >= SLOT + 8 && o.bytes[0x36] >> (T_GUARDIAN - 16) & 1 != 0)
-        .map(|(a, o)| (*a, slot(o))).filter(|(_, c)| img.objs.get(c).is_some_and(|o| o.pool == RUN_HEAP)).collect();
+    let units = img.units();
+    let may = units.guarded.get_or_init(|| img.objs.of_pool(BUILDING)
+        .filter(|(_, o)| o.bytes.len() >= SLOT + 8 && o.bytes[0x36] >> (T_GUARDIAN - 16) & 1 != 0).map(|(a, _)| *a).collect());
+    let mut v: Vec<(Ptr, Ptr)> = may.iter().map(|a| (*a, slot(&img.objs[a]))).filter(|(_, c)| img.objs.get(c).is_some_and(|o| o.pool == RUN_HEAP)).collect();
     v.sort_unstable();
     v
 }
@@ -113,7 +114,7 @@ fn leave(img: &mut Image, before: &Image, al: &dyn BirthAlloc, overlay: &Overlay
     let mov = al.word(ch + 0x58).unwrap_or(0) & ADDR_MASK;
     let born = Born { ch, combat: word(img, ch + 0x40), hp: word(img, ch + 0x48), mov, heap10: 0,
                       delta: load_delta(img).unwrap_or(0), dump: al };
-    img.objs.insert(mov, Obj { pool: MOVEMENT, bytes: vec![0; pool_len(MOVEMENT)] });
+    img.objs.insert(mov, Obj::new(MOVEMENT, vec![0; pool_len(MOVEMENT)]));
     path_lists(img, mov);
     let next = level_mgr(img).map_or(0, |(_, mgr)| int(img, mgr + NEXT_ID));
     let done = run(img, before, overlay, |c| {
@@ -138,7 +139,7 @@ pub(super) fn re_lay(img: &mut Image, overlay: &Overlay, tally: &mut Tally) {
         match r {
             Ok(points) => {
                 let list = word(img, comp + POINTS);
-                img.objs.insert(list, Obj { pool: RUN_HEAP, bytes: point_bytes(&points) });
+                img.objs.insert(list, Obj::new(RUN_HEAP, point_bytes(&points)));
                 tally.tick("reveal 7080: guardian patrol points");
             }
             Err(e) => stopped(tally, "guardian patrol", &e.0),

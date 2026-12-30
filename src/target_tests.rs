@@ -119,6 +119,9 @@ pub fn disabled(m: &mut impl Mem, obj: Ptr) -> R<bool> {
 }
 
 pub fn is_wall(m: &mut impl Mem, obj: Ptr) -> R<bool> {
+    if let Some(p) = m.placed(obj) {
+        return Ok(p.size.wall);
+    }
     if m.get_type(obj)? == 1 {
         return Ok(false);
     }

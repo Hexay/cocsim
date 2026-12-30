@@ -11,9 +11,10 @@ use super::death_spawn::EVOLVE;
 use super::gear_auras;
 use super::hero_save::find_egg;
 use super::hit::{HP, in_battle};
+use super::layout::{Building, Object};
 use super::mem::{Mem, Ptr, R};
 use super::target_tests::is_wall;
-use super::object::{combat_getter, hitpoint_getter, hp_0_test, modifier_lookup};
+use super::object::{alive, combat_getter, hitpoint_getter, hp_0_test, modifier_lookup};
 use super::vt::data_type;
 
 pub fn ability_clocks(c: &mut impl Mem, owner: Ptr) -> R<()> {
@@ -71,6 +72,12 @@ pub fn game_object_tick(c: &mut impl Mem, o: Ptr) -> R<()> {
         }
     }
     Ok(())
+}
+
+/// Whether `building_clocks` would change nothing: the building stands and no timer of it runs.
+pub fn building_idle(c: &impl Mem, b: Ptr) -> bool {
+    let (Some(o), Some(own)) = (c.view::<Object>(b), c.view::<Building>(b)) else { return false };
+    o.stun() <= 0 && o.invisible() <= 0 && o.timer() <= 0 && own.wall_timer() <= 0 && alive(c, b) == Some(true)
 }
 
 /// A dead building runs its death timer and death blast. The wall tile is re-priced when the other timer runs out.

@@ -10,7 +10,7 @@ const CLASS_BASE: Ptr = 0x00c1_a550_0000;
 const STRIDE: u64 = 0x400;
 const CLASS_WORDS: [u64; 3] = [0x370, 0x380, 0x388];
 /// Base address for other table data, keyed by GlobalID, above any heap address.
-const DATA_BASE: Ptr = 1 << 52;
+pub(super) const DATA_BASE: Ptr = 1 << 52;
 const UNHELD: u64 = 0xff << 48;
 
 fn word(img: &Image, a: u64, n: usize) -> Option<u64> {

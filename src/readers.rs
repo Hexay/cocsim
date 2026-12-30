@@ -1,14 +1,18 @@
 //! How a read is answered: directly from a recorded object when no store is near, else from the stores, the context's
 //! weapon data or the underlying sources.
-use super::fast_hash::FastMap;
+use super::columns::Columns;
 use super::mem::{Ptr, R};
 use super::memory::{DATA_DMG_TARGET, Memory};
+use super::preferences::DATA_BASE;
 use super::writes::Cover;
 use std::cell::Cell;
 
-/// The objects read last, by page: (start, bytes).
-pub type Near<'a> = [Cell<(u64, &'a [u8])>; NEAR];
-pub const NEAR: usize = 64;
+/// The objects read last, by page: (start, bytes, pool).
+pub type Near<'a> = [Cell<Held<'a>>; NEAR];
+pub type Held<'a> = (u64, &'a [u8], u8);
+/// in place of a pool: the head of a data object
+const HEAD: u8 = 255;
+pub const NEAR: usize = 32;
 
 /// bytes of an AttackerItemData served from the overlay
 const ITEM: u64 = 0x300;
@@ -17,7 +21,7 @@ const ITEM: u64 = 0x300;
 #[derive(Clone, Copy)]
 pub struct OwnItem<'a> {
     head: u64,
-    row: &'a FastMap<u64, Vec<i64>>,
+    row: &'a Columns<Vec<i64>>,
     level: usize,
 }
 
@@ -38,9 +42,19 @@ impl<'a> Memory<'a> {
     /// Reads the recorded object's word, ignoring anything stored there since.
     #[inline(always)]
     fn held(&self, a: Ptr, n: usize) -> Option<u64> {
-        let (mut base, mut by) = self.near[(a >> 12) as usize % NEAR].get();
+        let (mut base, mut by, _) = self.near[(a >> 12) as usize % NEAR].get();
         if a.wrapping_sub(base) >= by.len() as u64 {
-            (base, by) = self.fetch(a)?;
+            if let Some(((at, ..), Some(own))) = self.own.get() {
+                if n < 8 && (own.head..ITEM).contains(&a.wrapping_sub(at)) {
+                    return self.own_column(a);
+                }
+            }
+            if a >= DATA_BASE {
+                if let Some(v) = self.kept(a, n) {
+                    return Some(v);
+                }
+            }
+            (base, by, _) = self.fetch(a)?;
         }
         let s = by.get((a - base) as usize..)?;
         Some(match n {
@@ -51,16 +65,47 @@ impl<'a> Memory<'a> {
         })
     }
 
+    /// The object's bytes from `a` on, `n` of them in one page at least, when none has been stored over.
+    #[inline(always)]
+    pub fn clean(&self, a: Ptr, n: u64) -> Option<&'a [u8]> {
+        self.clean_in(a, n, u64::MAX)
+    }
+
+    /// `clean` when only the 64-byte `lines` from `a`, a multiple of 64, matter.
+    #[inline(always)]
+    pub fn clean_in(&self, a: Ptr, n: u64, lines: u64) -> Option<&'a [u8]> {
+        let lines = if a % 64 == 0 { lines << (a >> 6 & 63) } else { u64::MAX };
+        if (a ^ (a + n - 1)) >> 12 != 0 || !self.writes.lines_clear(a, lines) {
+            return None;
+        }
+        let (mut base, mut by, _) = self.near[(a >> 12) as usize % NEAR].get();
+        if a.wrapping_sub(base) >= by.len() as u64 {
+            (base, by, _) = self.fetch(a)?;
+        }
+        by.get((a - base) as usize..).filter(|b| b.len() as u64 >= n)
+    }
+
+    /// The pool of the object starting at `obj`.
+    #[inline(always)]
+    pub(super) fn pool_at(&self, obj: Ptr) -> Option<u8> {
+        let (mut base, _, mut pool) = self.near[(obj >> 12) as usize % NEAR].get();
+        if base != obj {
+            (base, _, pool) = self.fetch(obj)?;
+        }
+        (base == obj && pool != HEAD).then_some(pool)
+    }
+
     /// Puts the object or data head holding `a` at hand.
     #[inline(never)]
-    fn fetch(&self, a: Ptr) -> Option<(u64, &'a [u8])> {
+    fn fetch(&self, a: Ptr) -> Option<Held<'a>> {
         // no object holds a word of the context's own item (`own_item`), nor its head one past its end
         if let Some(((at, ..), Some(own))) = self.own.get() {
             if (own.head..ITEM).contains(&a.wrapping_sub(at)) {
                 return None;
             }
         }
-        let at = self.img.objs.holding(a).map(|(b, o)| (b, &o.bytes[..])).or_else(|| self.img.defs.holding(a))?;
+        let at = self.img.objs.holding(a).map(|(b, o)| (b, &o.bytes[..], o.pool))
+            .or_else(|| self.img.defs.holding(a).map(|(b, h)| (b, h, HEAD)))?;
         self.near[(a >> 12) as usize % NEAR].set(at);
         Some(at)
     }

@@ -85,14 +85,26 @@ impl Writes {
         l
     }
 
-    /// False: nothing is stored in the page of `a`, nor under a higher bit of it.
+    /// False: nothing is stored in the line of `a`, nor under a higher bit of it.
     #[inline]
     pub fn near(&self, a: u64) -> bool {
         let (w, bit) = page(a);
         self.pages.as_ref().is_some_and(|p| p.any[w] & bit != 0)
     }
 
-    /// False: nothing is stored in the page of `a` under a higher bit of it.
+    /// Whether nothing is stored in the page of `a`, nor under a higher bit of it.
+    #[inline(always)]
+    pub fn page_clear(&self, a: u64) -> bool {
+        self.pages.as_ref().is_none_or(|p| p.any[page(a).0] == 0)
+    }
+
+    /// `page_clear` for the `lines` (bit 0 the first) of the page.
+    #[inline(always)]
+    pub fn lines_clear(&self, a: u64, lines: u64) -> bool {
+        self.pages.as_ref().is_none_or(|p| p.any[page(a).0] & lines == 0)
+    }
+
+    /// False: nothing is stored in the line of `a` under a higher bit of it.
     #[inline]
     pub fn near_high(&self, a: u64) -> bool {
         let (w, bit) = page(a);
@@ -148,7 +160,8 @@ impl Writes {
 
     /// Whether a line of the `n` bytes from `a` holds anything.
     pub fn any_in(&self, a: u64, n: u64) -> bool {
-        !self.lines.is_empty() && (a / LINE..=(a + n - 1) / LINE).any(|k| self.line(k * LINE).is_some_and(|l| l.mask != 0))
+        let one_page = (a ^ (a + n - 1)) >> 12 == 0;
+        !self.lines.is_empty() && !(one_page && self.page_clear(a & ADDR_MASK)) && (a / LINE..=(a + n - 1) / LINE).any(|k| self.line(k * LINE).is_some_and(|l| l.mask != 0))
     }
 
     /// `n` (1 to 8) bytes at `a`.

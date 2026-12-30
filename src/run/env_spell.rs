@@ -163,8 +163,8 @@ pub(super) fn build_killing(img: &mut Image, mut out: Option<StageOut>, casts: V
         let Some(b) = al.object(img, overlay, Ask { pool: SPELL, data: gid }) else { continue };
         let mut fr = img.clone();
         let len = al.len(SPELL);
-        fr.objs.insert(b.ch, Obj { pool: SPELL, bytes: vec![0; len] });
-        fr.objs.insert(b.heap10, Obj { pool: 255, bytes: vec![0; 8] });
+        fr.objs.insert(b.ch, Obj::new(SPELL, vec![0; len]));
+        fr.objs.insert(b.heap10, Obj::new(255, vec![0; 8]));
         let built = stage(&mut fr, overlay, |c| build(c, &b, &h, mgr));
         fr.objs.remove(&b.heap10);
         let what = match h.after {

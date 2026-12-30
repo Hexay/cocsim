@@ -84,7 +84,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
         if m & 3 == 0 {
             // Casts are built first so that target gathering sees what they create.
             let cast = std::mem::take(&mut casts);
-            let mut base = rebased.or_else(|| (!(cast.is_empty() && grants.is_empty())).then(|| img.clone()));
+            let mut base = rebased.or_else(|| (!(cast.is_empty() && grants.is_empty())).then(|| groups.spares.copy(img)));
             let cast_born = base.as_mut().map_or_else(Vec::new, |pre| {
                 let made = build_into(pre, Some((img, &mut out)), cast, bb.al, overlay, tally);
                 bb.born.extend(build_grants(pre, std::mem::take(&mut grants), bb.al, overlay, tally));
@@ -93,7 +93,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
             let freed = spent(img, overlay, &out.writes, tally);
             let lent = summoning(img, &out.writes, &freed, &summons);
             let mut t1 = (base.is_some() || !freed.is_empty()).then(|| {
-                let mut t = base.take().unwrap_or_else(|| img.clone());
+                let mut t = base.take().unwrap_or_else(|| groups.spares.copy(img));
                 freed.iter().for_each(|a| {
                     t.objs.remove(a);
                 });
@@ -103,7 +103,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
             let mut pups = std::mem::take(&mut kids);
             let fresh: HashSet<u64> = early.difference(&done).copied().collect();
             if !fresh.is_empty() {
-                let pre = t1.get_or_insert_with(|| img.clone());
+                let pre = t1.get_or_insert_with(|| groups.spares.copy(img));
                 pups.extend(spawn_early(pre, &in_kill_order(&parents, &out.kills), &fresh,overlay, bb.al, tally, Some(&out.writes)));
             }
             let (kids, spells): (Vec<u64>, Vec<u64>) = cast_born.into_iter()
@@ -138,6 +138,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
             };
             let (mut n, spawns) = run_pass(&s, owned, tally, &l, out, groups, &mut after_tick);
             let hp_deaths = std::mem::take(&mut groups.pass_deaths);
+            t1.into_iter().for_each(|t| groups.spares.retire(t));
             for &a in &freed {
                 remove_parts(&mut n, a, img);
             }
@@ -204,7 +205,7 @@ pub(super) fn advance(img: &mut Image, groups: &mut Groups, m: u32, overlay: &Ov
             // LogicTrap::tick runs after the characters and buildings: its newborns and statuses tick next step
             tick_slows(&mut n);
             bb.born.extend(run_traps(&mut n, overlay, bb.al, bb.troops, tally));
-            *img = n;
+            groups.spares.retire(std::mem::replace(img, n));
         }
         // hit words carry the SHADOW bit (env_hit.rs): on a non-logic sub-step they land as they are
         Err(out) => {

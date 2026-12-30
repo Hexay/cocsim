@@ -8,6 +8,7 @@ use crate::image::Image;
 use crate::fast_hash::FastSet as HashSet;
 use crate::mem::{ADDR_MASK, Ptr};
 use crate::setup::reveal::REGULAR;
+use crate::unit_lists::Row;
 
 const HIDDEN_TESLA: u32 = 1_000_019;
 const HEROES: u32 = 28;
@@ -51,9 +52,18 @@ pub(super) fn team(img: &Image, owner: Ptr) -> Option<i32> {
 
 /// Combat components in the order they were created.
 pub fn order(img: &Image) -> Vec<Entry> {
-    let names = img.names();
-    let list = names.order.get_or_init(|| read_order(img).iter().map(|e| (e.combat, e.owner, e.pool, e.gid)).collect());
-    list.iter().map(|&(combat, owner, pool, gid)| Entry { combat, owner, pool, gid }).collect()
+    let units = img.units();
+    // read first: whether there are any decides how long the list holds (unit_lists.rs)
+    guardians(img);
+    entries(units.order.get_or_init(|| rows(read_order(img))))
+}
+
+pub(super) fn rows(v: Vec<Entry>) -> Vec<Row> {
+    v.into_iter().map(|e| (e.combat, e.owner, e.pool, e.gid)).collect()
+}
+
+pub(super) fn entries(v: &[Row]) -> Vec<Entry> {
+    v.iter().map(|&(combat, owner, pool, gid)| Entry { combat, owner, pool, gid }).collect()
 }
 
 fn read_order(img: &Image) -> Vec<Entry> {

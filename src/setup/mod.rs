@@ -41,7 +41,7 @@ impl<'a> Setup<'a> {
     /// A zeroed object of `pool` at `at` (`len` bytes); false when the allocator gave none.
     pub fn make(&mut self, at: Option<(Ptr, usize)>, pool: u8) -> Option<Ptr> {
         let (a, len) = at?;
-        self.img.objs.get_or_insert_with(a, ||Obj { pool, bytes: vec![0; len] });
+        self.img.objs.get_or_insert_with(a, ||Obj::new(pool, vec![0; len]));
         Some(a)
     }
 
