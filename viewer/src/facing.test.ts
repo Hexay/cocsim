@@ -8,7 +8,7 @@ const walk = (steps: [number, number][]): Frame[] => {
     [x, y] = [x + dx, y + dy];
     return {
       sub: i * 8, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], invisible: [], buildings: [],
-      traps: [], units: [[1, 4_000_004, x, y, 10, 10, 0, 0, 0, 0]], spells: [], shots: [], flown: [],
+      traps: [], units: [[1, 4_000_004, x, y, 10, 10, 0, 0, 0, 0]], spells: [], shots: [], flown: [], away: [], recalled: null,
     };
   });
 };

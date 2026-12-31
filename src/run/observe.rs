@@ -3,6 +3,7 @@
 use super::battle::{Battle, result};
 use super::battle_over::game_mode;
 use super::cmd::HERO;
+use super::recall::waiting;
 use super::tally::data_gid;
 use crate::image::{Image, Obj};
 use crate::mem::{ADDR_MASK, Ptr};
@@ -11,9 +12,11 @@ use crate::target_tests::cloaked;
 use serde_json::{Value, json};
 
 /// (list, its columns)
-pub const FIELDS: [(&str, &[&str]); 5] = [
+pub const FIELDS: [(&str, &[&str]); 6] = [
     ("buildings", &["id", "data", "level", "x", "y", "hp", "max_hp", "aim", "attacks", "invisible"]),
-    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting", "invisible"]),
+    ("units", &["id", "data", "level", "x", "y", "hp", "max_hp", "team", "target", "attacks", "waiting", "recalled",
+                "invisible"]),
+    ("recalled", &["list", "castle", "unit"]),
     ("spells", &["id", "data", "level", "x", "y", "team"]),
     ("traps", &["id", "data", "level", "x", "y"]),
     ("shots", &["id", "data", "x", "y", "from_x", "from_y", "aim_x", "aim_y", "air"]),
@@ -30,6 +33,8 @@ const HIDDEN: usize = 0x167;
 const AIM: usize = 0x15c;
 /// char +0x14c: a squad member whose spawn delay still runs; it is not on the map yet (clocks.rs)
 const HELD: usize = 0x14c;
+/// char +0x194: taken off the map by a recall or its master's dash, until +0x195 (recall_redeploy.rs)
+const RECALLED: usize = 0x194;
 
 fn int(o: &Obj, at: usize) -> i32 {
     o.bytes.get(at..at + 4).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()))
@@ -70,7 +75,7 @@ fn unit(img: &Image, a: Ptr, o: &Obj) -> Option<Vec<i64>> {
     let mut row = head(img, a, o, 0x140);
     row.extend(health(img, o)?);
     row.push(held(img, o, 0x40).and_then(|c| held(img, c, 0x28)).map_or(0, |t| int(t, 0x30) as i64));
-    row.extend([attacks(img, o), flag(o, HELD) as i64]);
+    row.extend([attacks(img, o), flag(o, HELD) as i64, (flag(o, RECALLED) && !flag(o, RECALLED + 1)) as i64]);
     Some(row)
 }
 
@@ -101,6 +106,9 @@ impl Battle {
         out["units"] = json!(rows(CHARACTER, &|a, o| self.with_cloak(a, unit(img, a, o)?)));
         out["spells"] = json!(rows(SPELL, &|a, o| spell(img, a, o)));
         out["shots"] = self.shots();
+        out["recalled"] = json!(waiting(img).into_iter().flat_map(|(list, side, chars)| {
+            chars.into_iter().filter_map(move |ch| Some([i64::from(list), i64::from(side), int(img.objs.get(&ch)?, 0x30) as i64]))
+        }).collect::<Vec<_>>());
         out["army"] = self.army.to_json();
         out["abilities"] = json!(self.ready_heroes());
         if reveal_all {

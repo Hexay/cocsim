@@ -184,3 +184,30 @@ def test_observation_follows_the_battle(simulator, scenario):
     assert abs(unit["x"] - 3 * TILE) < TILE and abs(unit["y"] - 21 * TILE) < TILE
     assert 170 < now["time_left"] * 0.016 <= 180
     assert dict(now["army"]["units"])[dragon] == dict(start["army"]["units"])[dragon] - 1
+
+
+@pytest.mark.parametrize("castle", [False, True])
+def test_recalled_units_are_placed_again(simulator, scenario, castle):
+    recall = {"spell": "Recall", "level": 1, "count": 1}
+    scenario["plan"] = {"seed": 3}
+    scenario["army"]["spells"] = [] if castle else [recall]
+    scenario["army"]["clan_castle"] = {"units": [recall] if castle else [], "capacity": 0}
+    session = simulator.reset(scenario, digest=True)
+    x, y, there = 3 * TILE, 21 * TILE, 30 * TILE
+    assert session.deploy(content_id(simulator, "characters", "Dragon"), x, y) is None
+    session.step(120)
+    assert session.redeploy(0, x, there, castle=castle) == "army"
+    unit, = (u for u in rows(session.observe(), "units") if u["team"] == 0)
+    assert session.spell(content_id(simulator, "spells", "Recall"), unit["x"], unit["y"], castle=castle) is None
+    session.step(120)
+    seen = session.observe()
+    assert rows(seen, "recalled") == [{"list": 0, "castle": int(castle), "unit": unit["id"]}]
+    assert [u["id"] for u in rows(seen, "units") if u["recalled"]] == [unit["id"]]
+    assert session.redeploy(0, 21 * TILE, 21 * TILE, castle=castle) == "tile"
+    assert session.redeploy(0, x, there, castle=not castle) == "army"
+    assert [session.redeploy(0, x, there, castle=castle) for _ in range(2)] == [None, "army"]
+    session.step(1)
+    seen = session.observe()
+    again, = (u for u in rows(seen, "units") if u["team"] == 0)
+    assert not seen["recalled"] and not again["recalled"] and (again["x"], again["y"]) == (x, there)
+    assert play(session) == digest(simulator, session.replay())

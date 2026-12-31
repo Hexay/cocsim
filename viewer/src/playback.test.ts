@@ -5,7 +5,7 @@ import { makeCamera, toMap, toScreen } from "./projection";
 
 const frame = (sub: number, x: number): Frame => ({
   sub, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], invisible: [],
-  buildings: [], traps: [], units: [[1, 4_000_008, x, 0, 10, 10, 0, 3, 0, 0]], spells: [], shots: [], flown: [],
+  buildings: [], traps: [], units: [[1, 4_000_008, x, 0, 10, 10, 0, 3, 0, 0]], spells: [], shots: [], flown: [], away: [], recalled: null,
 });
 
 test("finds the last frame at or before a moment", () => {

@@ -5,6 +5,7 @@ import threading
 
 from cocsim import content
 from cocsim.geometry import TILE
+from cocsim.viewer.armies import next_recalled
 from cocsim.viewer.layout import layout
 
 FRAME_SUBS = 8          # sub-steps between frames
@@ -40,7 +41,8 @@ class Game:
             "hidden": seen["hidden"], "invisible": [r[0] for r in seen["buildings"] + seen["units"] if r[-1]],
             "buildings": [[b[0], b[5], b[6], b[7], b[8]] for b in seen["buildings"]],
             "traps": [t[0] for t in attack.seen["traps"]],
-            "units": [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8], u[9]] for u in seen["units"] if not u[10]],
+            "units": _units(u for u in seen["units"] if not u[10] and not u[11]),
+            "away": _units(u for u in seen["units"] if u[11]), "recalled": _picture(seen),
             "spells": [[s[0], s[1], s[3], s[4], s[5], _radius(s[1], s[2])] for s in seen["spells"]],
             "shots": _placed(seen["shots"]), "flown": self.flown})
         self.flown = []
@@ -139,6 +141,17 @@ class Game:
 
     def replay(self):
         return json.dumps(self.attack.session.replay())
+
+
+def _units(rows):
+    return [[u[0], u[1], u[3], u[4], u[5], u[6], u[7], u[2], u[8], u[9]] for u in rows]
+
+
+def _picture(seen):
+    """The icon of the first unit placed again next."""
+    ids = [r[2] for r in next_recalled(seen)[:1]]
+    data = next((u[1] for u in seen["units"] if u[0] in ids), None)
+    return next((f"{t}/{content.names(t)[data]}" for t in ("characters", "heroes", "pets") if data in content.names(t)), None)
 
 
 def _placed(shots):

@@ -15,6 +15,8 @@ pub enum Action {
     Spell { spell: u32, x: i32, y: i32, castle: bool },
     Hero { hero: u32, x: i32, y: i32 },
     Ability { data: u32 },
+    /// Places the units of a recall list again; `castle`: of a Clan Castle's Recall.
+    Redeploy { list: u32, x: i32, y: i32, castle: bool },
     Surrender,
 }
 
@@ -51,6 +53,7 @@ impl Session {
             Action::Spell { spell, x, y, castle } => (if castle { -SPELL } else { SPELL }, spell, x, y),
             Action::Hero { hero, x, y } => (HERO, hero, x, y),
             Action::Ability { data } => return self.battle.ability(data),
+            Action::Redeploy { list, x, y, castle } => return self.battle.redeploy(list, castle, x, y),
             Action::Surrender => return self.battle.surrender(),
         };
         let level = self.levels.iter().find(|l| (l.0, l.1) == (ct, data)).ok_or("army")?.2;

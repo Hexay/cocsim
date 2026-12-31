@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import type { Menu, Tap } from "./api";
+import type { Kind, Menu, Tap } from "./api";
 import { Arena, type Shows } from "./Arena";
 import { ArmyBar } from "./ArmyBar";
 import { type Arriving, stillArriving } from "./arriving";
@@ -27,6 +27,7 @@ interface BattlePageProps {
 }
 
 const FIRST_TROOP = 1;
+const LANDING: readonly (Kind["method"] | undefined)[] = ["deploy", "hero", "redeploy"];
 const AIMED = 0;
 
 const caption = (b: Battle, sub: number) => {
@@ -64,11 +65,14 @@ export function BattlePage({ menu, game, shows, top }: BattlePageProps) {
   };
   const methodOf = (kind: number) => battle?.layout.kinds[kind]?.method;
   const lands = (kind: number) =>
-    (person || editing) && (methodOf(kind) === "deploy" || methodOf(kind) === "hero") && moment?.frame.over === null;
+    (person || editing) && LANDING.includes(methodOf(kind)) && moment?.frame.over === null;
   const closed = battle?.layout.closed;
   const ground = useMemo(() => redGround(closed ?? []), [closed]);
   const coming = moment ? stillArriving(game.arriving, moment.frame.sub) : [];
-  const left = moment?.frame.left.map((n, kind) => Math.max(n - coming.filter((a) => a.kind === kind).length, 0)) ?? [];
+  const left = moment?.frame.left.map((n, kind) => {
+    const placed = coming.filter((a) => a.kind === kind).length;
+    return placed && methodOf(kind) === "redeploy" ? 0 : Math.max(n - placed, 0);
+  }) ?? [];
   const spotOf = (kind: number, x: number, y: number) => {
     const spot = lands(kind) && closed ? openSpot(closed, x, y) : onMap(x, y);
     return spot && ([Math.round(spot[0] * TILE), Math.round(spot[1] * TILE)] as [number, number]);

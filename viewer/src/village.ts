@@ -118,7 +118,7 @@ export function asBattle(village: Village, things: Things): { frames: Frame[]; d
       name: "", townHall: village.townHall, flying: [], bursts: {}, buildings, traps: known.filter((p) => p.table === "traps"), kinds: [], ring: [], closed: [],
     },
     frames: [{
-      sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], invisible: [], traps: [], spells: [], shots: [], flown: [],
+      sub: 0, percent: 0, stars: 0, townHall: false, timeLeft: null, over: null, left: [], ready: [], hidden: [], invisible: [], traps: [], spells: [], shots: [], flown: [], away: [], recalled: null,
       buildings: buildings.map((b) => [b.id, 1, 1, b.settings.aim ?? 0, 0]),
       units: heroes.map((h) => [h.id, h.data, (h.x + h.w / 2) * TILE, (h.y + h.h / 2) * TILE, 1, 1, 1, h.level - 1, 0, 0]),
     }],

@@ -7,10 +7,10 @@ export function heard(before: Frame, after: Frame, buildings: ReadonlyMap<number
     const known = new Set(old.map((o) => o[0]));
     return now.filter((n) => !known.has(n[0]));
   };
-  const alive = (frame: Frame) => frame.units.filter((u) => u[4] > 0);
+  const alive = (frame: Frame) => [...frame.units, ...frame.away].filter((u) => u[4] > 0);
   for (const u of fresh(before.units, after.units)) out.push(`deploy/${u[1]}`);
   for (const u of fresh(alive(after), alive(before))) out.push(`die/${u[1]}`);
-  const unitAttacks = new Map(before.units.map((u) => [u[0], u[9]]));
+  const unitAttacks = new Map([...before.units, ...before.away].map((u) => [u[0], u[9]]));
   for (const u of after.units) if (u[9] > (unitAttacks.get(u[0]) ?? 0)) out.push(`attack/${u[1]}`);
   const was = new Map(before.buildings.map((b) => [b[0], b]));
   for (const [id, , , , attacks] of after.buildings) {

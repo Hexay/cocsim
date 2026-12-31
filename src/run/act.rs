@@ -1,10 +1,11 @@
 //! Commands given to a running battle. Each is checked as the game would check it, then queued for the next sub-step.
 use super::battle::Battle;
-use super::battle_army::{DEPLOY, HERO as HERO_DEPLOY, SPELL, refusal};
+use super::battle_army::{DEPLOY, HERO as HERO_DEPLOY, SPELL, open_tile, refusal};
 use super::battle_log::{LogCmd, LogKind};
 use super::birth::PlaceCmd;
 use super::cmd::{AbilityCmd, HERO, attackers};
 use super::env::BattleEnv;
+use super::recall::{RECALL, redeployable};
 use crate::geom::MAP_TILES;
 use crate::hero_ability::hero_ability_command;
 use crate::memory::Memory;
@@ -16,11 +17,7 @@ pub type Refused = &'static str;
 impl Battle {
     /// Places a troop, spell or hero; `c.sub` is set here.
     pub fn place(&mut self, c: PlaceCmd) -> Result<(), Refused> {
-        let c = PlaceCmd { sub: self.next()?, ..c };
-        let on_map = 0..MAP_TILES << 9;
-        if !on_map.contains(&c.x) || !on_map.contains(&c.y) {
-            return Err("tile");
-        }
+        let c = self.aimed(c)?;
         let mut army = self.army.clone();
         for queued in self.cmds.places.iter().filter(|q| q.sub == c.sub) {
             army.deploy(&self.overlay, queued);
@@ -32,6 +29,28 @@ impl Battle {
         self.cmds.places.push(c);
         self.log(&c);
         Ok(())
+    }
+
+    /// Puts the units of recall list `list` down again. `castle`: the list of a Clan Castle's Recall. A replay's command
+    /// is not held to the red tiles (recall_redeploy.rs), but a player's tap is.
+    pub fn redeploy(&mut self, list: u32, castle: bool, x: i32, y: i32) -> Result<(), Refused> {
+        let c = self.aimed(PlaceCmd { sub: 0, ct: RECALL, data: list, x, y, level: castle.into() })?;
+        if !self.recorded(|b| open_tile(&mut b.img, &b.overlay, &c, &mut b.tally)) {
+            return Err("tile");
+        }
+        let queued = self.cmds.places.iter().any(|q| (q.sub, q.ct, q.data, q.level) == (c.sub, RECALL, list, c.level));
+        if queued || !redeployable(&self.img, &self.overlay, &c) {
+            return Err("army");
+        }
+        self.cmds.places.push(c);
+        Ok(())
+    }
+
+    /// `c` for the next sub-step, when it is on the map.
+    fn aimed(&self, c: PlaceCmd) -> Result<PlaceCmd, Refused> {
+        let c = PlaceCmd { sub: self.next()?, ..c };
+        let on_map = 0..MAP_TILES << 9;
+        if on_map.contains(&c.x) && on_map.contains(&c.y) { Ok(c) } else { Err("tile") }
     }
 
     /// The battle log's command of a placement; the log lists a sub-step's by kind, then id.

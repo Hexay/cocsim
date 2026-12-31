@@ -1,13 +1,14 @@
 //! Keeps the units held by the Recall spell and recall abilities so they can be deployed again.
+use super::env::BattleEnv;
 use super::env_shot::RUN_HEAP;
 use super::birth::{PlaceCmd, level_mgr, stage};
 use super::tally::Tally;
 use crate::image::{Image, Obj};
 use crate::mem::Ptr;
-use crate::memory::Overlay;
+use crate::memory::{Memory, Overlay};
 use crate::recall_redeploy::redeploy;
 
-pub(super) const RECALL: i32 = 7760;
+pub const RECALL: i32 = 7760;
 const KEY: u64 = 6;
 /// Header bit: a tag word (the recall ability) follows. Spell lists have none, so their records stay as they were.
 const TAGGED: u64 = 1 << 40;
@@ -41,6 +42,29 @@ fn lists(img: &Image, mgr: Ptr) -> Vec<List> {
         i = at + n;
     }
     out
+}
+
+/// The units waiting to be deployed again: (index among its side's lists, side, characters) of each list that has some.
+pub(super) fn waiting(img: &Image) -> Vec<(u32, u8, Vec<Ptr>)> {
+    let Some((_, mgr)) = level_mgr(img) else { return Vec::new() };
+    let mut count = [0u32; 256];
+    let mut out = Vec::new();
+    for l in lists(img, mgr) {
+        let n = &mut count[l.side as usize];
+        if !l.chars.is_empty() {
+            out.push((*n, l.side, l.chars));
+        }
+        *n += 1;
+    }
+    out
+}
+
+/// Whether `cmd` would place its list now: a trial whose writes are dropped.
+pub(super) fn redeployable(img: &Image, overlay: &Overlay, cmd: &PlaceCmd) -> bool {
+    let Some((level, _)) = level_mgr(img) else { return false };
+    waiting(img).into_iter().find(|l| (l.0, i32::from(l.1)) == (cmd.data, cmd.level)).is_some_and(|(_, _, chars)| {
+        BattleEnv::new(Memory::new(img, overlay, None)).attempt(|c| redeploy(c, level, &chars, cmd.x, cmd.y)).unwrap_or(false)
+    })
 }
 
 /// Whether any recalled unit is still waiting to be deployed again.

@@ -98,7 +98,7 @@ const Placeable = z.object({
 const GuardsOffer = z.object({ units: z.array(z.object({ name: z.string(), level: int, space: int })), space: z.array(int) });
 
 const Kind = z.object({
-  label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability", "carried"]), table: z.string(), name: z.string(),
+  label: z.string(), method: z.enum(["wait", "deploy", "hero", "spell", "ability", "carried", "redeploy"]), table: z.string(), name: z.string(),
   id: int, level: int, castle: z.boolean(),
 });
 
@@ -121,6 +121,9 @@ const Layout = z.object({
 /** id, x, y, data, the aim's x and y, how much of the way is flown from 0 to 1, 1 when it goes for something in the air */
 const Shot = z.tuple([int, z.number(), z.number(), int, z.number(), z.number(), z.number(), int]);
 
+/** id, data, x, y, hitpoints, full hitpoints, team, level index, target's id or 0, how often it attacked */
+const Unit = z.tuple([int, int, z.number(), z.number(), z.number(), z.number(), int, int, int, int]);
+
 const Frame = z.object({
   sub: int,
   percent: z.number(),
@@ -137,8 +140,11 @@ const Frame = z.object({
   buildings: z.array(z.tuple([int, z.number(), z.number(), z.number(), int])),
   /** ids of the triggered ones */
   traps: z.array(int),
-  /** id, data, x, y, hitpoints, full hitpoints, team, level index, target's id or 0, how often it attacked */
-  units: z.array(z.tuple([int, int, z.number(), z.number(), z.number(), z.number(), int, int, int, int])),
+  units: z.array(Unit),
+  /** alive but off the map, as after a Recall */
+  away: z.array(Unit),
+  /** the icon of what the "redeploy" card places next */
+  recalled: z.string().nullable(),
   /** id, data, x, y, team, radius in tiles */
   spells: z.array(z.tuple([int, int, z.number(), z.number(), int, z.number()])),
   shots: z.array(Shot),
