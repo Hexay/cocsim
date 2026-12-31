@@ -9,6 +9,13 @@ import { MAP, toScreen } from "./projection";
 import { type Playing, drawSprite } from "./sprite";
 import type { Brush } from "./brush";
 
+const SHADE: Tint = [0, 0, 0, 0.3, 0, 0, 0, 1];
+/** A flat circle as a strip, in the white corner of the first page. */
+const DISC = Array.from({ length: 24 }, (_, i) => {
+  const turn = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
+  return [Math.cos(turn), Math.sin(turn) * 0.6, 0.0005, 0.0005];
+}).flat();
+
 type Unit = Frame["units"][number];
 type Action = "walk" | "idle" | "attack" | "die";
 
@@ -82,9 +89,5 @@ function lit({ scene, since }: Brush, id: number): number | undefined {
 
 function shadow({ batch, scene }: Brush, px: number, py: number, radius: number) {
   const { white } = scene.art.atlas;
-  const points = Array.from({ length: 24 }, (_, i) => {
-    const turn = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
-    return [Math.cos(turn) * radius, Math.sin(turn) * radius * 0.6, 0.0005, 0.0005];
-  }).flat();
-  batch.strip(white, points, [1, 0, 0, 1, px, py], [0, 0, 0, 0.3, 0, 0, 0, 1]);
+  batch.strip(white, DISC, [radius, 0, 0, radius, px, py], SHADE);
 }

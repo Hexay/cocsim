@@ -1,11 +1,12 @@
 import type { Tint } from "./batch";
 import { BYTES, type Model } from "./model";
+import { GROUP } from "./pages";
 import { makeProgram } from "./program";
 
 /** Models are drawn back to front, each in a slice of the depths of its own, in front of the ones before it. */
 const SLICES = 64;
-const BONES_UNIT = 1;
-const UNIFORMS = ["size", "bones", "row", "stand", "deep", "mul", "add"] as const;
+const BONES_UNIT = GROUP;
+const UNIFORMS = ["size", "bones", "row", "stand", "deep", "page", "mul", "add"] as const;
 
 // .75 and .66: height and depth on screen for a camera that shows a tile three quarters as high as wide
 const VERTEX = `#version 300 es
@@ -40,7 +41,7 @@ precision mediump float;
 uniform sampler2D page;
 uniform vec4 mul;
 uniform vec4 add;
-in vec2 uv;
+in highp vec2 uv;
 out vec4 color;
 void main() {
   vec4 t = texture(page, uv);
@@ -83,8 +84,8 @@ export class Skins {
     this.slice = 0;
   }
 
-  /** Over what is drawn already, with the model's page bound. The caller binds its own program and vertices again. */
-  draw({ model, row, x, y, yaw, scale, tint }: Standing) {
+  /** Over what is drawn already, with the model's page on the texture unit `unit`. The caller binds its own program and vertices again. */
+  draw({ model, row, x, y, yaw, scale, tint }: Standing, unit: number) {
     const { gl, shader: { program, at } } = this;
     const { vertices, bones } = this.copies.get(model) ?? this.copy(model);
     if (this.slice === SLICES) {
@@ -96,6 +97,7 @@ export class Skins {
     gl.activeTexture(gl.TEXTURE0 + BONES_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, bones);
     gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(at.page, unit);
     gl.uniform1i(at.row, row);
     gl.uniform4f(at.stand, x, y, Math.cos(yaw), Math.sin(yaw));
     gl.uniform3f(at.deep, scale, model.reach, this.slice++);

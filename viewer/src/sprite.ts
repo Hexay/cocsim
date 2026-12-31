@@ -1,5 +1,6 @@
 import { Batch, type Matrix, PLAIN, type Tint } from "./batch";
 import type { Clip, Sprites } from "./parts";
+import { drawStamp } from "./stamps";
 
 /** The game's numbers for how a piece covers what is behind it. */
 const [MULTIPLY, SCREEN, ADD] = [3, 4, 8];
@@ -64,7 +65,7 @@ function frameOf(count: number, rate: number, playing: Playing): number {
 type Strip = (points: readonly number[], m: Matrix, tint: Tint) => void;
 
 /** Calls `strip` for every piece of a sprite, back to front. Clips inside it loop on their own. */
-function visit(art: Sprites, id: number, playing: Playing, m: Matrix, tint: Tint, strip: Strip, weapon = IDLE) {
+export function visit(art: Sprites, id: number, playing: Playing, m: Matrix, tint: Tint, strip: Strip, weapon = IDLE) {
   const shape = art.shapes[id];
   if (shape) {
     for (const points of shape) strip(points, m, tint);
@@ -87,7 +88,8 @@ export function drawSprite(
   batch: Batch, art: Sprites | undefined, id: number | null | undefined, playing: Playing, m: Matrix, tint: Tint = PLAIN,
   weapon?: Weapon,
 ) {
-  if (art && id != null) visit(art, id, playing, m, tint, (...piece) => batch.strip(art, ...piece), weapon);
+  if (!art || id == null || (tint === PLAIN && drawStamp(batch, art, id, playing, m, weapon))) return;
+  visit(art, id, playing, m, tint, (points, at, color) => batch.strip(art, points, at, color), weapon);
 }
 
 const extents = new WeakMap<Sprites, Map<number, { x: number; y: number }>>();

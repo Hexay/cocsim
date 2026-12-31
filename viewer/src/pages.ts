@@ -3,6 +3,8 @@ import { type Atlas, PAGE } from "./atlas";
 /** A page and its smaller versions, down to a quarter of the art's size. */
 const LEVELS = 3;
 const COPY_MS = 12;
+/** Pages that can be drawn from at a time, each on a texture unit of its own. */
+export const GROUP = 8;
 const WHITE = 8;
 
 /** An atlas's pages on the graphics card, at the art's size or at `half` of it. */
@@ -12,6 +14,8 @@ export class Pages {
   private readonly textures: WebGLTexture[] = [];
   private readonly stale = new Set<number>();
   private copied = 0;
+  /** whose pages are on the texture units, -1 after another texture was there */
+  private group = -1;
   private readonly shrink: number;
   private readonly from: WebGLFramebuffer;
   private readonly to: WebGLFramebuffer;
@@ -31,8 +35,17 @@ export class Pages {
     return this.shown < this.atlas.images.length;
   }
 
-  bind(page: number) {
-    this.gl.bindTexture(this.gl.TEXTURE_2D, this.textures[page]!);
+  /** Makes the pages of a group the ones that are drawn from. */
+  show(group: number) {
+    if (this.group === group) return;
+    const gl = this.gl;
+    for (let i = 0; i < GROUP; i++) {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      // a unit without a texture makes browsers warn
+      gl.bindTexture(gl.TEXTURE_2D, this.textures[group * GROUP + i] ?? this.textures[0]!);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    this.group = group;
   }
 
   /** Copies the images that are new: some of them, so that many at once don't stop the picture, or `all`, as when nothing shows yet. */
@@ -50,7 +63,7 @@ export class Pages {
     }
     if (this.copied < atlas.images.length) return;
     for (const page of this.stale) {
-      this.bind(page);
+      this.open(page);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     this.stale.clear();
@@ -67,7 +80,8 @@ export class Pages {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
-    this.bind(page);
+    gl.bindTexture(gl.TEXTURE_2D, this.textures[page]!);
+    this.group = -1;
     this.stale.add(page);
   }
 

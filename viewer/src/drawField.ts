@@ -171,6 +171,10 @@ export interface Shown {
   art?: Art;
 }
 
+/** Whether anything is drawn over the game's art. */
+export const hasNotes = ({ moment, art, ranges, thought }: Shown): boolean =>
+  !art || ranges || thought !== undefined || !hasBars(art) || moment.units.some((u) => !art.look(u[1], u[7]));
+
 /** Everything over the ground. Buildings are drawn back to front. */
 export function drawBattle(g: CanvasRenderingContext2D, c: Camera, shown: Shown) {
   const { layout, moment, art } = shown;
