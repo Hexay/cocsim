@@ -120,8 +120,11 @@
   .marks { height: 8px; }
   .marks .tap { bottom: 0; }
   /* one row, moved sideways; the padding leaves room for the glow of a chosen card */
-  .player .army { flex: 1; flex-wrap: nowrap; justify-content: safe center; justify-self: stretch; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+  .player .army { flex: 1; flex-wrap: nowrap; justify-content: flex-start; justify-self: stretch; padding: 4px; overflow-x: auto; scrollbar-width: none; }
   .player .army .card { flex: none; }
+  /* centers them only while they fit: older browsers have no `safe center`, and cut the first cards off */
+  .player .army .card:first-child { margin-left: auto; }
+  .player .army .card:last-child { margin-right: auto; }
   .army:not(.still) .card { width: 50px; }
   .army:not(.still) .card :is(img, .blank) { height: 54px; }
   .army.still .card { width: 34px; }
@@ -133,4 +136,7 @@
   .paused { grid-template: "track clock" auto "actions actions" auto / 1fr auto; }
   .paused .actions { justify-self: center; }
   .paused .sheet { position: fixed; right: 12px; left: 12px; bottom: calc(100% + 10px); width: auto; }
+}
+@media (max-width: 800px) and (pointer: fine) {
+  .player .army { scrollbar-width: thin; }
 }

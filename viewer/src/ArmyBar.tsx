@@ -31,7 +31,7 @@ export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, o
   const icon = useIcon();
   const watching = chosen === null;
   return (
-    <div className={watching ? "army still" : "army"}>
+    <div className={watching ? "army still" : "army"} onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
       {layout.kinds.map((kind, i) => {
         if (kind.method === "wait" || kind.method === "ability") return null;
         const count = frame.left[i] ?? 0;
