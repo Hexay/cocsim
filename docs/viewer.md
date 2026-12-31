@@ -66,7 +66,7 @@ When a new cocsim draws some of the art differently, the viewer updates those fi
 
 ## Moving around
 
-Drag to move the map and scroll to zoom; with the game's art, zooming out ends where its scenery does. Hidden
+Drag to move the map and scroll, or pinch on a phone, to zoom; with the game's art, zooming out ends where its scenery does. Hidden
 traps and Teslas can be shown; the policy never sees them.
 
 ## Changing it

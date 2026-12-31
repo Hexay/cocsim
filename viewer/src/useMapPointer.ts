@@ -1,5 +1,5 @@
 import { type PointerEvent, type RefObject, useEffect, useImperativeHandle, useRef } from "react";
-import { type Camera, leastZoom, toMap } from "./projection";
+import { type Camera, type Pixel, leastZoom, pinch, toMap, zoomAt } from "./projection";
 
 /** Takes the pointer from the map while something on it is held. Places are in tiles. */
 export interface Grip {
@@ -37,9 +37,7 @@ const GLIDE_MS = 60;
 /** A drawn scene ends sooner than the plain map does. */
 const farthest = (c: Camera) => Math.max(FARTHEST, c.view === "isometric" ? leastZoom(c) : 0);
 
-interface Press {
-  x: number;
-  y: number;
+interface Press extends Pixel {
   doing: "waiting" | "moving" | "holding" | "repeating";
   timer: number;
 }
@@ -47,6 +45,8 @@ interface Press {
 /** What the pointer does on the map: taps, taps by holding, moving the map, zooming, and holding things. */
 export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camera: RefObject<Camera>, wants: MapPointer) {
   const press = useRef<Press | null>(null);
+  /** by pointer id, where each is that is down */
+  const fingers = useRef(new Map<number, Pixel>());
   const latest = useRef(wants);
   useEffect(() => {
     latest.current = wants;
@@ -60,10 +60,8 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
       const share = 1 - Math.exp(-(now - last) / GLIDE_MS);
       const near = Math.abs(goal / c.zoom - 1) < 0.002;
       const next = near ? goal : c.zoom * (goal / c.zoom) ** share;
-      const [x, y] = [spotX - c.width / 2, spotY - c.height / 2];
-      c.panX = x - ((x - c.panX) * next) / c.zoom;
-      c.panY = y - ((y - c.panY) * next) / c.zoom;
-      [c.zoom, last] = [next, now];
+      zoomAt(c, next, spotX, spotY);
+      last = now;
       handle = near ? 0 : requestAnimationFrame(glide);
     };
     const zoom = (e: WheelEvent) => {
@@ -88,18 +86,38 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
     return toMap(camera.current, x - box.left, y - box.top);
   };
   useImperativeHandle(wants.tiles, () => (x, y) => (document.elementFromPoint(x, y) === canvas.current ? tileAt({ x, y }) : undefined));
-  const spot = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
+  const spot = (e: PointerEvent): Pixel => ({ x: e.clientX, y: e.clientY });
+  const onCanvas = ({ x, y }: Pixel): Pixel => {
+    const box = canvas.current!.getBoundingClientRect();
+    return { x: x - box.left, y: y - box.top };
+  };
   const release = () => {
     const from = press.current;
     window.clearTimeout(from?.timer);
     press.current = null;
     return from;
   };
+  /** Ends what a finger was doing without a tap. */
+  const stop = () => {
+    const from = release();
+    if (from?.doing === "holding") wants.grip?.drop();
+    else if (from) wants.onLift?.();
+  };
+  /** Takes a finger away. After a pinch the one that stays moves the map on. Returns whether it was a pinch. */
+  const lift = (id: number): boolean => {
+    const pinched = fingers.current.size > 1;
+    fingers.current.delete(id);
+    const [stays] = fingers.current.values();
+    if (pinched && stays && fingers.current.size === 1) press.current = { ...stays, doing: "moving", timer: 0 };
+    return pinched;
+  };
 
   return {
     onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
-      if (e.button !== 0 || press.current) return;
+      if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
+      fingers.current.set(e.pointerId, spot(e));
+      if (fingers.current.size > 1) return stop();
       const at = tileAt(spot(e));
       const held = wants.grip?.take(...at) ?? false;
       const now: Press = { ...spot(e), doing: held ? "holding" : "waiting", timer: 0 };
@@ -116,6 +134,13 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
       now.timer = window.setTimeout(again, HOLD_MS);
     },
     onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
+      const before = fingers.current.get(e.pointerId);
+      if (before) fingers.current.set(e.pointerId, spot(e));
+      if (before && fingers.current.size > 1) {
+        const other = [...fingers.current].find(([id]) => id !== e.pointerId)![1];
+        const [was, is, still] = [before, spot(e), other].map(onCanvas) as [Pixel, Pixel, Pixel];
+        return pinch(camera.current, [was, still], [is, still], [farthest(camera.current), CLOSEST]);
+      }
       const from = press.current;
       if (!from) return wants.onHover?.(...tileAt(spot(e)));
       if (from.doing === "holding") return wants.grip?.move(...tileAt(spot(e)));
@@ -130,15 +155,14 @@ export function useMapPointer(canvas: RefObject<HTMLCanvasElement | null>, camer
       }
       Object.assign(from, spot(e));
     },
-    onPointerUp() {
+    onPointerUp(e: PointerEvent<HTMLCanvasElement>) {
+      if (lift(e.pointerId)) return;
       const from = release();
       if (from?.doing === "holding") wants.grip?.drop();
       else if (from?.doing === "waiting") wants.onTap(...tileAt(from));
     },
-    onPointerCancel() {
-      const from = release();
-      if (from?.doing === "holding") wants.grip?.drop();
-      else if (from) wants.onLift?.();
+    onPointerCancel(e: PointerEvent<HTMLCanvasElement>) {
+      if (!lift(e.pointerId)) stop();
     },
   };
 }
