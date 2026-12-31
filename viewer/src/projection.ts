@@ -48,6 +48,29 @@ export function keepInScene(c: Camera) {
   c.panY = clamp(c.panY, c.height / 2 - bottom * s, -top * s - c.height / 2);
 }
 
+/** Zooms so that what is at pixel (x, y) stays there. */
+export function zoomAt(c: Camera, zoom: number, x: number, y: number) {
+  const [dx, dy] = [x - c.width / 2, y - c.height / 2];
+  c.panX = dx - ((dx - c.panX) * zoom) / c.zoom;
+  c.panY = dy - ((dy - c.panY) * zoom) / c.zoom;
+  c.zoom = zoom;
+}
+
+export interface Pixel {
+  x: number;
+  y: number;
+}
+
+/** Moves the map with two fingers: what was between them stays between them. */
+export function pinch(c: Camera, from: readonly [Pixel, Pixel], to: readonly [Pixel, Pixel], [least, most]: readonly [number, number]) {
+  const apart = ([a, b]: readonly [Pixel, Pixel]) => Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1);
+  const middle = ([a, b]: readonly [Pixel, Pixel]) => [(a.x + b.x) / 2, (a.y + b.y) / 2] as const;
+  const [[x, y], [nextX, nextY]] = [middle(from), middle(to)];
+  zoomAt(c, Math.min(Math.max((c.zoom * apart(to)) / apart(from), least), most), x, y);
+  c.panX += nextX - x;
+  c.panY += nextY - y;
+}
+
 /** Tiles to pixels; `up` raises the point. */
 export function toScreen(c: Camera, x: number, y: number, up = 0): [number, number] {
   const s = scaleOf(c);
