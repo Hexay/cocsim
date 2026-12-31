@@ -1,7 +1,7 @@
 import { Art } from "./art";
 import { Batch } from "./batch";
 import type { Index, Sprites } from "./parts";
-import { detail } from "./screen";
+import { isCoarse } from "./screen";
 import { drawPicture } from "./sprite";
 
 const SIZE = 112;
@@ -17,7 +17,7 @@ export class Studio {
   constructor(index: Index) {
     this.art = new Art(index);
     [this.canvas.width, this.canvas.height] = [SIZE, SIZE];
-    this.batch = new Batch(this.canvas, this.art.atlas, detail());
+    this.batch = new Batch(this.canvas, this.art.atlas, isCoarse());
   }
 
   /** The address of a picture of sprites of one part, on top of each other. */

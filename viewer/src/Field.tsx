@@ -8,7 +8,7 @@ import { Loading } from "./Loading";
 import { momentAt } from "./playback";
 import { type Camera, type View, keepInScene, makeCamera } from "./projection";
 import { type RedGround, drawRedGround, strengthOf } from "./redGround";
-import { detail, pixelRatio } from "./screen";
+import { isCoarse, pixelRatio } from "./screen";
 import { drawStage } from "./stage";
 import type { Battle } from "./useGame";
 import { type MapPointer, useMapPointer } from "./useMapPointer";
@@ -75,7 +75,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
     const g = notes.getContext("2d")!;
     // the game's art is drawn for one view only
     const used = view === "isometric" ? art : undefined;
-    if (used) batch.current ??= new Batch(scene, used.atlas, detail());
+    if (used) batch.current ??= new Batch(scene, used.atlas, isCoarse());
     const history = new History();
     const flying = new Set(battle.layout.flying);
     if (used) fetchArmy(used, battle.layout);

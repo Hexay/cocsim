@@ -43,6 +43,8 @@ interface Image extends Placed {
   /** null once it was copied: open images take far more memory than their files */
   bitmap: ImageBitmap | null;
   opening: boolean;
+  /** the file is at half the size of its place */
+  halved: boolean;
 }
 
 /** Images opened at a time for a canvas that comes after they were released. */
@@ -57,14 +59,16 @@ export class Atlas {
   readonly white: Located;
   private readonly shelves = new Shelves();
 
-  constructor() {
+  /** `half`: its pages are kept at half their size. */
+  constructor(readonly half: boolean) {
     this.white = { ...this.shelves.place(8, 8), order: -1 };
   }
 
-  async add(file: Blob): Promise<Located> {
+  /** `whole`: the size of the image that `file` shows at half of it. */
+  async add(file: Blob, whole?: readonly [number, number]): Promise<Located> {
     const bitmap = await openImage(file);
-    const placed = this.shelves.place(bitmap.width, bitmap.height);
-    const order = this.images.push({ ...placed, file, bitmap, opening: false }) - 1;
+    const placed = this.shelves.place(...(whole ?? [bitmap.width, bitmap.height] as const));
+    const order = this.images.push({ ...placed, file, bitmap, opening: false, halved: whole !== undefined }) - 1;
     return { ...placed, order };
   }
 

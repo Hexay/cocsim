@@ -12,6 +12,7 @@ import { layRedGround } from "./redGround";
 import { drawOver, drawUnder } from "./spells";
 import { type Playing, type Weapon, compose, drawSprite } from "./sprite";
 import { act, drawUnit } from "./units";
+import { wallPiece } from "./walls";
 
 const DYING_MS = 700;
 const TRAP_MS = 1500;
@@ -57,14 +58,14 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
       drawSprite(batch, part, part.entry.ruin, { type: "once", ms: since(history.ruined.get(b.id) ?? 0) }, at(b.x, b.y));
       return;
     }
-    const join = b.class === "Wall" ? Number(walls.has((b.x - 1) * MAP + b.y)) + 2 * Number(walls.has(b.x * MAP + b.y - 1)) : 0;
+    const piece = b.class === "Wall" ? wallPiece(walls, b.x, b.y, part.entry.corners ?? []) : 0;
     const state = states.get(b.id);
     const aim = moment.turning.get(b.id) ?? state?.[3] ?? 0;
     const fired = history.sinceAttack(b.id, moment.sub);
     const weapon: Weapon = { aim: ((Math.round(aim) % 360) + 360) % 360, awake: fired !== undefined || (state?.[1] ?? 0) < (state?.[2] ?? 0), fired };
     const playing: Playing = part.entry.turret ? { type: "frame", frame: weapon.aim, ms } : { type: "loop", ms };
     const tint = hidden.has(b.id) ? GHOST : invisible.has(b.id) ? CLOAKED : PLAIN;
-    drawSprite(batch, part, part.entry.sprites[join], playing, at(b.x, b.y), tint, weapon);
+    drawSprite(batch, part, part.entry.sprites[piece], playing, at(b.x, b.y), tint, weapon);
     const { guard } = part.entry;
     if (guard) {
       const turn = (aim * Math.PI) / 180;

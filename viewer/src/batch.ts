@@ -1,7 +1,6 @@
 import { type Atlas, type Located, PAGE } from "./atlas";
 import { GROUP, Pages } from "./pages";
 import { makeProgram } from "./program";
-import type { Detail } from "./screen";
 import { Skins, type Standing } from "./skins";
 
 type Source = Pick<Located, "page" | "order">;
@@ -111,7 +110,7 @@ export class Batch {
   private first: WebGLSync | null = null;
   private height = 1;
 
-  constructor(canvas: HTMLCanvasElement, private readonly atlas: Atlas, { half, smooth }: Detail) {
+  constructor(canvas: HTMLCanvasElement, private readonly atlas: Atlas, smooth: boolean) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: smooth, preserveDrawingBuffer: true });
     if (!gl) throw new Error("This browser can't draw with WebGL 2.");
     this.gl = gl;
@@ -119,7 +118,7 @@ export class Batch {
     gl.useProgram(this.shader.program);
     gl.uniform1iv(this.shader.at.pages, Array.from({ length: GROUP }, (_, i) => i));
     this.skins = new Skins(gl);
-    this.pages = new Pages(gl, atlas, half);
+    this.pages = new Pages(gl, atlas);
     [this.layout, this.buffer] = [gl.createVertexArray(), gl.createBuffer()];
     gl.bindVertexArray(this.layout);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);

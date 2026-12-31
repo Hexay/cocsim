@@ -1,5 +1,5 @@
 import type { Building, Frame, Layout } from "./api";
-import { MAP } from "./projection";
+import { placeOf } from "./walls";
 
 /** Something of the village's own, and how near the viewer it stands. */
 type Placed = { depth: number } & ({ building: Building; trap?: undefined } | { trap: Layout["traps"][number]; building?: undefined });
@@ -22,7 +22,7 @@ interface Seen {
   hidden: ReadonlySet<number>;
   invisible: ReadonlySet<number>;
   sprung: ReadonlySet<number>;
-  /** places of the walls that stand, as x * MAP + y */
+  /** places of the walls that stand */
   walls: ReadonlySet<number>;
 }
 
@@ -53,6 +53,6 @@ export function seenOf(layout: Layout, frame: Frame): Seen {
   const states = new Map(frame.buildings.map((b) => [b[0], b]));
   return (plan.seen = {
     frame, states, hidden: new Set(frame.hidden), invisible: new Set(frame.invisible), sprung: new Set(frame.traps),
-    walls: new Set(plan.walls.filter((b) => (states.get(b.id)?.[1] ?? 0) > 0).map((b) => b.x * MAP + b.y)),
+    walls: new Set(plan.walls.filter((b) => (states.get(b.id)?.[1] ?? 0) > 0).map((b) => placeOf(b.x, b.y))),
   });
 }

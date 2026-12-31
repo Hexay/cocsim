@@ -5,14 +5,8 @@ const SMALL = 600;
 
 export const pixelRatio = () => Math.min(window.devicePixelRatio || 1, MOST);
 
-/** How the scene is drawn on this screen. */
-export interface Detail {
-  /** keep the art at half its size, which takes a quarter of the memory */
-  half: boolean;
-  smooth: boolean;
-}
+/** Whether to keep the art at half its size, which takes a quarter of the memory. */
+export const isSmall = () => window.matchMedia("(pointer: coarse)").matches && Math.min(window.screen.width, window.screen.height) < SMALL;
 
-export const detail = (): Detail => ({
-  half: window.matchMedia("(pointer: coarse)").matches && Math.min(window.screen.width, window.screen.height) < SMALL,
-  smooth: pixelRatio() < MOST,
-});
+/** Whether edges need smoothing: on a dense screen they don't. */
+export const isCoarse = () => pixelRatio() < MOST;
