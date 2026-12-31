@@ -4,18 +4,19 @@ import type { Clip, Sprites } from "./parts";
 /** The game's numbers for how a piece covers what is behind it. */
 const [MULTIPLY, SCREEN, ADD] = [3, 4, 8];
 
+// compose, tinted and visit run thousands of times a frame: taking arrays apart by pattern there makes garbage
+
 export function compose(m: Matrix, n: Matrix): Matrix {
-  const [a, b, c, d, x, y] = m as [number, number, number, number, number, number];
-  const [e, f, g, h, u, v] = n as [number, number, number, number, number, number];
-  return [a * e + c * f, b * e + d * f, a * g + c * h, b * g + d * h, a * u + c * v + x, b * u + d * v + y];
+  const a = m[0]!, b = m[1]!, c = m[2]!, d = m[3]!;
+  const e = n[0]!, f = n[1]!, g = n[2]!, h = n[3]!, u = n[4]!, v = n[5]!;
+  return [a * e + c * f, b * e + d * f, a * g + c * h, b * g + d * h, a * u + c * v + m[4]!, b * u + d * v + m[5]!];
 }
 
 function tinted(t: Tint, color: readonly number[] | undefined, blend: number | undefined): Tint {
   const cover = blend === ADD ? 0 : blend === MULTIPLY ? 2 : blend === SCREEN ? 3 : t[7]!;
-  if (!color && cover === t[7]) return t;
-  const [r, g, b, a, ar, ag, ab] = (color ?? [255, 255, 255, 255, 0, 0, 0]) as [number, number, number, number, number, number, number];
-  return [t[0]! * r / 255, t[1]! * g / 255, t[2]! * b / 255, t[3]! * a / 255,
-    t[4]! + ar / 255, t[5]! + ag / 255, t[6]! + ab / 255, cover];
+  if (!color) return cover === t[7] ? t : [t[0]!, t[1]!, t[2]!, t[3]!, t[4]!, t[5]!, t[6]!, cover];
+  return [t[0]! * color[0]! / 255, t[1]! * color[1]! / 255, t[2]! * color[2]! / 255, t[3]! * color[3]! / 255,
+    t[4]! + color[4]! / 255, t[5]! + color[5]! / 255, t[6]! + color[6]! / 255, cover];
 }
 
 export type Playing =
@@ -73,7 +74,7 @@ function visit(art: Sprites, id: number, playing: Playing, m: Matrix, tint: Tint
   if (!clip?.frames.length) return;
   const frame = clip.frames[stateFrame(clip, weapon, playing.ms) ?? frameOf(clip.frames.length, clip.rate, playing)]!;
   for (let i = 0; i < frame.length; i += 3) {
-    const [child, matrix, color] = [frame[i]!, frame[i + 1]!, frame[i + 2]!];
+    const child = frame[i]!, matrix = frame[i + 1]!, color = frame[i + 2]!;
     const inner = clip.children[child];
     if (inner == null) continue;
     visit(art, inner, childPlaying(clip, child, art.clips[inner], weapon, playing),
