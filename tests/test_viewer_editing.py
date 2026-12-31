@@ -137,3 +137,33 @@ def test_own_villages_and_armies_are_kept(games, tmp_path):
             saved.save("villages", name, {})
     with pytest.raises(ValueError):
         games.save("villages", "Bad", {**village.empty(4), "buildings": []})
+
+
+def test_recalled_troops_come_back_by_their_card(simulator):
+    army = armies.army(13, {"units": {"Dragon": 3}, "spells": {"Recall": 1}})
+    game = Game(Attack.on_village(simulator, village.starter(13), army, 1), None, "recall")
+    dragon, spell, card = ([k.method for k in game.attack.kinds].index(m) for m in ("deploy", "spell", "redeploy"))
+    x, y = (round(v * 512) for v in next(filter(None, game.attack.ring)))
+    assert [game.tap(dragon, x, y) for _ in range(3)] == [None] * 3 and game.tap(card, x, y) == "army"
+    game.advance(game.attack.session.sub + 80)
+    first = next(u for u in game.frames[-1]["units"] if u[6] == 0)
+    assert game.tap(spell, first[2], first[3]) is None
+    game.advance(game.attack.session.sub + 160)
+    frame = game.frames[-1]
+    away = {u[0] for u in frame["away"]}
+    assert len(away) == frame["left"][card] == 3 and not away & {u[0] for u in frame["units"]}
+    assert frame["recalled"] == "characters/Dragon"
+    assert game.tap(card, x, y) is None
+    game.advance(game.attack.session.sub + 40)
+    frame = game.frames[-1]
+    assert away <= {u[0] for u in frame["units"]} and not frame["away"] and not frame["left"][card]
+    twin = game.changed(plain(game.taps))
+    twin.advance(game.attack.session.sub)
+    assert twin.frames[-1] == frame
+
+
+def test_the_autopilot_places_recalled_troops_again(simulator):
+    army = armies.army(13, {"units": {"Dragon": 6}, "spells": {"Recall": 1}})
+    game = Game(Attack.on_village(simulator, village.starter(13), army, 1), autopilot, "recall")
+    game.advance(20_000)
+    assert "redeploy" in {game.attack.kinds[t["kind"]].method for t in game.taps} and not game.frames[-1]["away"]

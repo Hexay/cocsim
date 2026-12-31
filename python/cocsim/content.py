@@ -33,7 +33,18 @@ def home() -> Path:
 
 
 def folder(version: str) -> Path:
+    return _folder(os.environ.get("COCSIM_HOME"), version)
+
+
+@functools.lru_cache(maxsize=None)
+def _folder(_home: str | None, version: str) -> Path:
+    """The same object every time: a path is slow to make and to hash, and tables are looked up by it."""
     return home() / version
+
+
+@functools.lru_cache(maxsize=None)
+def _file(folder: Path, table: str) -> Path:
+    return folder / "logic" / (table + ".csv")
 
 
 def active() -> str:
@@ -58,11 +69,11 @@ def _table(path: Path):
 
 def table(name: str):
     """{entity: [level row, ...]} of a logic table at the active version; shared, do not mutate."""
-    return _table(folder(active()) / "logic" / (name + ".csv"))
+    return _table(_file(folder(active()), name))
 
 
 def has_table(name: str) -> bool:
-    return (folder(active()) / "logic" / (name + ".csv")).is_file()
+    return _file(folder(active()), name).is_file()
 
 
 def per_version(fn):
@@ -92,11 +103,12 @@ def _names(path: Path, base: int | None):
 
 def names(name: str) -> dict[int, str]:
     """{GlobalID: entity name} of a logic table."""
-    return _names(folder(active()) / "logic" / (name + ".csv"), ROW_IDS.get(name))
+    return _names(_file(folder(active()), name), ROW_IDS.get(name))
 
 
+@per_version
 def ids(name: str) -> dict[str, int]:
-    """{entity name: GlobalID}, the first id when a name repeats."""
+    """{entity name: GlobalID}, the first id when a name repeats; shared, do not mutate."""
     out: dict[str, int] = {}
     for gid, entity in names(name).items():
         out.setdefault(entity, gid)

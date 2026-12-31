@@ -5,7 +5,7 @@ import { compose } from "./sprite";
 
 const frame = (sub: number, hitpoints: number, units: Frame["units"]): Frame => ({
   sub, percent: 0, stars: 0, townHall: false, timeLeft: 0, over: "", left: [], ready: [], hidden: [], invisible: [], traps: [],
-  buildings: [[1, hitpoints, 100, 0, sub >= 8 ? 1 : 0]], units, spells: [], shots: [], flown: [],
+  buildings: [[1, hitpoints, 100, 0, sub >= 8 ? 1 : 0]], units, spells: [], shots: [], flown: [], away: [], recalled: null,
 });
 const unit: Frame["units"][number] = [7, 1, 0, 0, 10, 10, 0, 3, 0, 0];
 
@@ -23,6 +23,12 @@ describe("History", () => {
     expect(history.fallen).toEqual([{ sub: 16, unit }]);
     expect([...history.died]).toEqual([[7, 16]]);
   });
+});
+
+it("does not take a recalled unit for a fallen one", () => {
+  const history = new History();
+  history.update([frame(0, 100, [unit]), { ...frame(8, 100, []), away: [unit] }, frame(16, 100, [unit])]);
+  expect(history.fallen).toEqual([]);
 });
 
 describe("what lands", () => {

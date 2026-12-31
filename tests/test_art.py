@@ -12,6 +12,7 @@ for module in ("PIL", "texture2ddecoder", "zstandard"):
 from cocsim import content  # noqa: E402
 from cocsim.art import catalogue, effects, sounds  # noqa: E402
 from cocsim.art.flat import root  # noqa: E402
+from cocsim.art.halves import save_halves  # noqa: E402
 from cocsim.art.models import _matrices, _track  # noqa: E402
 from cocsim.art.parts import Part, Rows, _drawn  # noqa: E402
 from cocsim.art.states import role, states  # noqa: E402
@@ -41,6 +42,30 @@ def test_sprites_have_as_many_directions_as_the_tables_say():
     clips = catalogue._clips(moves, part)
     assert {action: len(c["clips"]) for action, c in clips.items()} == {"walk": 9, "idle": 3, "die": 1}
     assert catalogue._shot("trollBoulder_lvl1", part)["views"] == ["trollBoulder_lvl1_%d" % i for i in (1, 2, 3)]
+
+
+def test_walls_have_corners_from_level_9(simulator):
+    names = {}
+
+    def use(file, export):
+        return None if export and "lvl8_corner" in export else names.setdefault(export, len(names))
+    part = SimpleNamespace(use=use, clips={})
+    with content.using(simulator.version):
+        walls = [catalogue._building("Wall", level, False, {}, part) for level in (8, 9, 17)]
+    assert [w["corners"] for w in walls] == [[], ["end", "turn"], ["end", "turn", "tee"]]
+    assert [len(w["sprites"]) for w in walls] == [8, 8, 8]
+
+
+def test_large_images_have_a_copy_at_half_the_size(tmp_path):
+    pixels = np.zeros((1001, 1000, 4), np.uint8)
+    pixels[:2, :2] = [[[200, 0, 0, 255], [0, 0, 0, 0]], [[0, 0, 0, 0], [0, 100, 0, 101]]]
+    Image.fromarray(pixels).save(tmp_path / "large.png")
+    Image.fromarray(pixels[:9, :9]).save(tmp_path / "small.png")
+    assert save_halves(tmp_path, ["large", "small"]) == ["large"]
+    half = np.array(Image.open(tmp_path / "large.half.png"))
+    assert half.shape == (501, 500, 4) and half[0, 0].tolist() == [50, 25, 0, 89]
+    made = (tmp_path / "large.half.png").stat().st_mtime_ns
+    assert save_halves(tmp_path, ["large"]) == ["large"] and (tmp_path / "large.half.png").stat().st_mtime_ns == made
 
 
 def test_tracks_hold_and_resume():

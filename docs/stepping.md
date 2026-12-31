@@ -15,6 +15,7 @@ sim.run(session.replay())                               # the same battle again
 | Call | |
 | --- | --- |
 | `deploy`, `spell`, `hero`, `ability`, `surrender` | queue an action for the next sub-step |
+| `redeploy(list, x, y)` | places the units of a recall again, all at one spot |
 | `step(n)` | plays up to `n` sub-steps, fewer when the battle ends, and returns how many |
 | `observe(reveal_all=False)` | what the attacker sees |
 | `shots()` | only its projectiles, for looking at them more often |
@@ -34,7 +35,8 @@ A refused action changes nothing.
 
 **Observations.** A dict of rows; `session.FIELDS` names the columns. Hitpoints are x100, levels are indexes from 0, and
 team 0 attacks. A unit is `waiting` while it is a squad member that has yet to come out. `invisible` is what a spell or an
-ability cloaks. `time_left` is in sub-steps, None
+ability cloaks, and a unit is `recalled` while it is off the map. `recalled` lists the units that wait to be placed again:
+the `list` for `redeploy`, whether it takes `castle=True`, and the unit. `time_left` is in sub-steps, None
 until the first deploy starts the clock. Traps appear once triggered and Hidden Teslas once they come up; `reveal_all=True`
 adds both and the defending Clan Castle's troops.
 
@@ -42,4 +44,4 @@ adds both and the defending Clan Castle's troops.
 stepped, forked and re-run battles have the digests of `run`. A step that needs something cocsim cannot play raises
 `Unsupported`, and so does every later call on that session.
 
-Placing a recalled unit or a portal is not an action yet; both still work in a battle's own commands.
+Placing a portal is not an action yet; it still works in a battle's own commands.

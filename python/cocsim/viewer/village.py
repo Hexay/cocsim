@@ -1,4 +1,5 @@
 """Building a village: what a Town Hall may have, whether a village can stand, and one to start from."""
+import copy
 import itertools
 
 from cocsim import content
@@ -44,10 +45,11 @@ def _top(table: str, name: str, town_hall: int) -> int:
     return sum((r.get(column) or HIGHEST + 1) <= town_hall for r in content.table(table)[name])
 
 
+@content.per_version
 def things(town_hall: int) -> list[dict]:
     """[{"table", "count", "top", "otherRange", "fresh": settings of a new one, ...settings.options, ...layout.described}]: how
     many of each thing a Town Hall allows and up to which level. The count is 0 for what it doesn't have; an imported
-    village may."""
+    village may. Shared, do not mutate."""
     allowed, out = _allowed(town_hall), []
 
     def add(table, name, count, top):
@@ -102,6 +104,11 @@ def empty(town_hall: int) -> dict:
 
 
 def starter(town_hall: int) -> dict:
+    return copy.deepcopy(_starter(town_hall))
+
+
+@content.per_version
+def _starter(town_hall: int) -> dict:
     """A whole village with everything a Town Hall has: the Town Hall and strongest defenses in the middle, walls in rings."""
     base, spots = empty(town_hall) | {"buildings": []}, _from_the_middle()
     taken: set[tuple[int, int]] = set()

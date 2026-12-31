@@ -74,7 +74,7 @@ export class History {
       }
       for (const id of frame.traps) if (!this.sprung.has(id)) this.sprung.set(id, frame.sub);
       if (!before) continue;
-      const alive = new Set(frame.units.filter((u) => u[4] > 0).map((u) => u[0]));
+      const alive = new Set([...frame.units, ...frame.away].filter((u) => u[4] > 0).map((u) => u[0]));
       for (const unit of before.units) {
         if (unit[4] > 0 && !alive.has(unit[0])) {
           this.fallen.push({ sub: frame.sub, unit });

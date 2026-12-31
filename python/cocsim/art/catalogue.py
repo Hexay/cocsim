@@ -14,7 +14,11 @@ from cocsim.viewer.settings import STATION
 
 BUILDINGS = "sc/buildings.sc"
 UI = "sc/ui.sc"
-WALL_JOINS = ("", "_1", "_2", "_3")     # joined to nothing, the wall at x - 1, at y - 1, both
+# joined to nothing, the wall at x - 1, at y - 1, both; then the same for corners, which levels below 9 have none of
+WALL_PIECES = ("", "_1", "_2", "_3", "_corner", "_corner_1", "_corner_2", "_corner_3")
+WALL_CORNERS = {"end": "UseCustomCornerPiecesInEnds", "turn": "UseCustomCornerPiecesInTurns",
+                "tee": "UseCustomCornerPiecesInTJunctions"}
+ICONS = ("characters", "heroes", "spells", "pets", "character_items")
 ACTIONS = ("walk", "idle", "attack", "die")
 DIRECTIONS = 3                          # a sprite is drawn in, if its animation doesn't say; siege machines have 9
 DETAIL = ".loda1.glb"                   # the middle of the game's three versions of a model
@@ -83,10 +87,12 @@ def _building(name, level, other, animations, part):
     export = other and row["AlternateExportName"] or row["ExportName"]
     if not export:
         return None
-    sprites = [part.use(file, export + j) for j in (WALL_JOINS if name == "Wall" else ("",))]
+    sprites = [part.use(file, export + j) for j in (WALL_PIECES if name == "Wall" else ("",))]
     if name in RESTING and sprites[0] in part.clips:
         part.clips[sprites[0]]["states"] = {"asleep": [0, 1]}
     out = _standing(sprites, part.use(file, row["ExportNameBase"]), row, part)
+    if name == "Wall":
+        out["corners"] = [c for c, column in WALL_CORNERS.items() if row.get(column) and sprites[-1] is not None]
     guard = _clips(animations.get(row["DefenderCharacter"]), part)
     if guard:
         out["guard"] = {"actions": guard, "count": row["DefenderCount"] or 1,
@@ -161,14 +167,19 @@ def _ground(part):
     return {"sprite": sprite}
 
 
-def _icons(tables, part):
+def _icon(file, export, part):
+    sprite = part.use(file, export)
+    return None if sprite is None else {"sprite": sprite}
+
+
+def _icons() -> dict:
     out = {}
-    for table in tables:
+    for table in ICONS:
         for name, rows in content.table(table).items():
-            out["%s/%s" % (table, name)] = part.use(rows[0].get("IconSWF") or UI, rows[0].get("IconExportName"))
-            if rows[0].get("AbilityIcon"):
-                out["ability/" + name] = part.use(rows[0].get("IconSWF") or UI, rows[0]["AbilityIcon"])
-    return {k: v for k, v in out.items() if v is not None}
+            for kind, column in ((table, "IconExportName"), ("ability", "AbilityIcon")):
+                if rows[0].get(column):
+                    out["icons/%s/%s" % (kind, name)] = functools.partial(_icon, rows[0].get("IconSWF") or UI, rows[0][column])
+    return out
 
 
 def catalogue(library, animations) -> tuple[dict, dict]:
@@ -192,8 +203,7 @@ def catalogue(library, animations) -> tuple[dict, dict]:
     parts |= dict(sorted(units.items(), key=lambda u: str(u[1].args)))
     for name, id in gids("projectiles").items():
         parts["shots/%d" % id] = functools.partial(_shot, name)
-    parts["icons"] = functools.partial(_icons, ("characters", "heroes", "spells"))
-    parts["gear"] = functools.partial(_icons, ("pets", "character_items"))
+    parts |= _icons()
     parts["effects"] = effects
     parts["ground"] = _ground
     parts["scenery"] = lambda part: {"sprite": part.use("sc/background_player.sc", "Player_Background")}

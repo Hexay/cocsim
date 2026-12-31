@@ -22,8 +22,8 @@ const iconOf = (kind: Kind) => `${kind.table}/${kind.name}`;
 const ATTACKERS = 0;
 
 /** The share of its hitpoints an attacking hero has left, 0 once it fell. */
-export function healthOf(frame: Pick<Frame, "units">, hero: number): number {
-  const [, , , , left, full] = frame.units.find((u) => u[1] === hero && u[6] === ATTACKERS) ?? [];
+export function healthOf(frame: Pick<Frame, "units" | "away">, hero: number): number {
+  const [, , , , left, full] = [...frame.units, ...frame.away].find((u) => u[1] === hero && u[6] === ATTACKERS) ?? [];
   return left && full ? Math.min(Math.max(left / full, 0), 1) : 0;
 }
 
@@ -35,6 +35,7 @@ export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, o
       {layout.kinds.map((kind, i) => {
         if (kind.method === "wait" || kind.method === "ability") return null;
         const count = frame.left[i] ?? 0;
+        if (kind.method === "redeploy" && count === 0) return null;
         const title = kind.castle ? `${kind.label}, from the Clan Castle` : kind.label;
         // a hero's card stays where it is, for its health and its ability
         if (kind.method === "hero" && count === 0) {
@@ -51,7 +52,7 @@ export function ArmyBar({ layout, frame, coming, chosen, anyAbility, onChoose, o
         }
         return (
           <Card
-            key={i} label={kind.label} title={title} picture={icon(iconOf(kind))} count={count} pressed={chosen === i}
+            key={i} label={kind.label} title={title} picture={icon((kind.method === "redeploy" && frame.recalled) || iconOf(kind))} ready={kind.method === "redeploy"} count={count} pressed={chosen === i}
             disabled={count === 0 || (!watching && kind.method === "carried")}
             drag={watching ? undefined : dragOf(i)} onClick={watching ? undefined : () => onChoose(i)}
           />

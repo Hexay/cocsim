@@ -14,6 +14,8 @@ export const entries = {
   building: z.object({
     sprites: z.array(sprite), base: sprite, ruin: sprite, turret: z.boolean(),
     guard: z.object({ actions: Actions, count: id, up: z.number() }).optional(),
+    /** where a wall shows one of its last four sprites */
+    corners: z.array(z.enum(["end", "turn", "tee"])).optional(),
   }),
   trap: z.object({ set: sprite, sprung: sprite }),
   unit: z.object({ actions: Actions.optional() }),
@@ -22,7 +24,7 @@ export const entries = {
     /** tiles it rises on its way, 0 when the tables don't say how many, null for a straight flight */
     arc: z.number().nullish(), shadow: sprite,
   }),
-  icons: z.record(id),
+  icon: z.object({ sprite }),
   effects: z.object({
     named: z.record(sprite),
     spells: z.record(z.object({ drop: sprite, ring: sprite, ground: sprite, fill: sprite, spread: z.array(sprite) })),
@@ -38,6 +40,8 @@ const States = z.object({ asleep: Span, awake: Span.optional(), fire: Span.optio
 
 /** What python/cocsim/art/parts.py writes. Places in the image are in pixels. */
 export const File = z.object({
+  /** pixels its image is wide and high */
+  size: z.tuple([id, id]),
   /** per shape, its triangle strips: [x, y, u, v, ...] */
   shapes: z.record(z.array(numbers)),
   /** per frame, child, matrix and color, each an index or -1 for none */
@@ -59,6 +63,10 @@ export const File = z.object({
 });
 
 export const Index = z.object({
+  /** of the files, empty for art that is about to be drawn again */
+  version: z.string().default(""),
+  /** parts whose image is there at half its size too */
+  halves: z.array(z.string()).default([]),
   parts: z.array(z.string()),
   /** id -> the part of each level */
   units: z.record(z.object({ looks: z.array(z.string().nullable()) })),

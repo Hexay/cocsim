@@ -129,6 +129,16 @@ fn beside(&[x, y, w, h]: &[i32; 4], tx: i32, ty: i32) -> bool {
     (x - 1..=x + w).contains(&tx) && (y - 1..=y + h).contains(&ty)
 }
 
+/// Whether a troop can be put where `c` points: not a red tile.
+pub(super) fn open_tile(img: &mut Image, overlay: &Overlay, c: &PlaceCmd, tally: &mut Tally) -> bool {
+    let (tx, ty) = (c.x >> 9, c.y >> 9);
+    let mut open = true;
+    if let Err(e) = stage(img, overlay, |e| tile_deployable(e, tx, ty).map(|t| open = t)) {
+        tally.lost("deploy tile test", &e.0);
+    }
+    open && !overlay.hero_flags.values().any(|f| beside(f, tx, ty))
+}
+
 /// Why the game refuses the deploy `c`: "army" (not in the army), "tile" (a red tile) or "start" (before the battle may
 /// begin). An accepted one leaves `army`.
 pub(super) fn refusal(img: &mut Image, overlay: &Overlay, cmds: &Commands, army: &mut Army, c: &PlaceCmd, tally: &mut Tally)
@@ -137,11 +147,7 @@ pub(super) fn refusal(img: &mut Image, overlay: &Overlay, cmds: &Commands, army:
         return Some("start");
     }
     if matches!(c.ct.abs(), DEPLOY | HERO) && !cmds.squads.iter().any(|s| s.gid == c.data) {
-        let mut open = true;
-        if let Err(e) = stage(img, overlay, |e| tile_deployable(e, c.x >> 9, c.y >> 9).map(|t| open = t)) {
-            tally.lost("deploy tile test", &e.0);
-        }
-        if !open || overlay.hero_flags.values().any(|f| beside(f, c.x >> 9, c.y >> 9)) {
+        if !open_tile(img, overlay, c, tally) {
             return Some("tile");
         }
     }

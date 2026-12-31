@@ -12,9 +12,9 @@ from cocsim import content
 from cocsim.art.files import write_whole
 from cocsim.art.library import Library, Report, folder
 
-FORMAT = 2          # of the parts; index.json says which one they have
+FORMAT = 3          # of the parts; index.json says which one they have
 # what each format changed: beginnings of the parts' names
-CHANGED = {2: ("effects", "shots/", "buildings/Builders Hut-", "buildings/BOBs Hut-")}
+CHANGED = {2: ("effects", "shots/", "buildings/Builders Hut-", "buildings/BOBs Hut-"), 3: ("buildings/Wall-",)}
 LISTED = 0.05       # how much of the work is done once the files are listed
 
 
@@ -29,6 +29,7 @@ def fetch(report: Report, only: str = "") -> tuple[int, int, list[str]]:
     from cocsim.art import sounds
     from cocsim.art.build import build
     from cocsim.art.catalogue import animations, catalogue
+    from cocsim.art.halves import save_halves
     version = content.DEFAULT
     library, target = Library(version, report), folder(version)
     with content.using(version):
@@ -40,7 +41,9 @@ def fetch(report: Report, only: str = "") -> tuple[int, int, list[str]]:
                        target / "parts", lambda doing, share: report(doing, LISTED + (1 - LISTED) * share), changed)
         index = sounds.save(library, heard, target / "sounds")
     saved = [n for n in parts if (target / "parts" / (n + ".json")).is_file()]
-    index = {"format": FORMAT, "parts": saved, "units": units, "sounds": index}
+    # the viewer asks for files by "version", so that browsers can keep them
+    index = {"format": FORMAT, "version": "%s-%d" % (version, FORMAT), "parts": saved,
+             "halves": save_halves(target / "parts", saved), "units": units, "sounds": index}
     write_whole(target / "index.json", json.dumps(index, separators=(",", ":")))
     return len(saved), len(parts), failed
 

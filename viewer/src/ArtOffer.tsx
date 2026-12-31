@@ -37,7 +37,7 @@ export function ArtOffer({ status, onChange }: ArtOfferProps) {
         <strong>See battles as the game draws them</strong>
         {status.type === "failed" && <p role="alert">The download stopped: {status.error}</p>}
         <p>
-          {again ? "It goes on where it was." : "A 380 MB download that takes a minute or two and 1.8 GB of disk space."}
+          {again ? "It goes on where it was." : "A 380 MB download that takes a minute or two and 2.1 GB of disk space."}
           {" "}The pictures and sounds are Supercell's, for your own use only.
         </p>
       </div>

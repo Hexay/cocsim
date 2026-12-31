@@ -1,8 +1,7 @@
 import { Atlas, PAGE } from "./atlas";
 import { packModel } from "./packModel";
 import { type Entries, File, Index, type Part, entries } from "./parts";
-
-const address = (name: string) => `/art/parts/${name.split("/").map(encodeURIComponent).join("/")}`;
+import { isSmall } from "./screen";
 
 async function get(url: string): Promise<Response> {
   const reply = await fetch(url);
@@ -12,8 +11,10 @@ async function get(url: string): Promise<Response> {
 
 /** The downloaded art. A part is fetched when it is first asked for, and is undefined until it is there. */
 export class Art {
-  readonly atlas = new Atlas();
+  readonly atlas = new Atlas(isSmall());
   private readonly names: ReadonlySet<string>;
+  /** those with an image at half the size too */
+  private readonly halves: ReadonlySet<string>;
   private readonly parts = new Map<string, Part<keyof Entries> | undefined>();
 
   /** how many parts came: whether there is something new to draw */
@@ -23,6 +24,7 @@ export class Art {
 
   constructor(readonly index: Index) {
     this.names = new Set(index.parts);
+    this.halves = new Set(index.halves);
   }
 
   has(name: string): boolean {
@@ -66,11 +68,18 @@ export class Art {
     return other && this.names.has(`${plain}+`) ? `${plain}+` : plain;
   }
 
+  /** With the art's version, so that the browser keeps the file until there is another. */
+  private address(name: string, ending: string): string {
+    const { version } = this.index;
+    return `/art/parts/${name.split("/").map(encodeURIComponent).join("/")}.${ending}${version && `?v=${version}`}`;
+  }
+
   async load<K extends keyof Entries>(kind: K, name: string): Promise<Part<K>> {
-    const [json, image] = await Promise.all([get(`${address(name)}.json`), get(`${address(name)}.png`)]);
+    const halved = this.atlas.half && this.halves.has(name);
+    const [json, image] = await Promise.all([get(this.address(name, "json")), get(this.address(name, halved ? "half.png" : "png"))]);
     const file = File.parse(await json.json());
     const entry = entries[kind].parse(file.entry) as Entries[K];
-    const place = await this.atlas.add(await image.blob());
+    const place = await this.atlas.add(await image.blob(), halved ? file.size : undefined);
     const { page, order, x, y } = place;
     for (const points of Object.values(file.shapes).flat()) {
       for (let i = 0; i < points.length; i += 4) {

@@ -3,7 +3,7 @@ import json
 
 from cocsim import _native
 from cocsim.errors import Unsupported
-from cocsim.replay.commands import CAST_SPELL, DEPLOY, HERO_ABILITY, HERO_DEPLOY, SURRENDER, UNIT_ABILITY, tick
+from cocsim.replay.commands import CAST_SPELL, DEPLOY, HERO_ABILITY, HERO_DEPLOY, RECALL, SURRENDER, UNIT_ABILITY, tick
 from cocsim.replay.inputs import session_input
 
 TILE = 512      # position units per tile
@@ -58,6 +58,11 @@ class Session:
         else:
             command = {"ct": UNIT_ABILITY, "c": {"t": self.sub, "d": gid}}
         return self._act(command, "ability", gid)
+
+    def redeploy(self, recalled, x, y, *, castle=False):
+        """Places the units of a list in the observation's "recalled" again."""
+        return self._act({"ct": RECALL, "c": {"base": {"t": self.sub}, "i": recalled, "x": x, "y": y, "a": castle}},
+                         "redeploy", recalled, x, y, castle=castle)
 
     def surrender(self):
         return self._act({"ct": SURRENDER, "c": {"t": self.sub}}, "surrender")

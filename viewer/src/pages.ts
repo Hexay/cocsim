@@ -7,7 +7,7 @@ const COPY_MS = 12;
 export const GROUP = 8;
 const WHITE = 8;
 
-/** An atlas's pages on the graphics card, at the art's size or at `half` of it. */
+/** An atlas's pages on the graphics card, at the art's size or at half of it. */
 export class Pages {
   /** images that can be drawn: a page's smaller versions are made once all are copied */
   shown = 0;
@@ -20,8 +20,8 @@ export class Pages {
   private readonly from: WebGLFramebuffer;
   private readonly to: WebGLFramebuffer;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly atlas: Atlas, half: boolean) {
-    this.shrink = half ? 2 : 1;
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly atlas: Atlas) {
+    this.shrink = atlas.half ? 2 : 1;
     [this.from, this.to] = [gl.createFramebuffer(), gl.createFramebuffer()];
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     const { page, x, y } = atlas.white;
@@ -55,9 +55,9 @@ export class Pages {
     while (this.copied < atlas.images.length && performance.now() < until) {
       const bitmap = atlas.take(this.copied);
       if (!bitmap) return;
-      const { page, x, y } = atlas.images[this.copied]!;
+      const { page, x, y, halved } = atlas.images[this.copied]!;
       this.open(page);
-      if (this.shrink === 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      if (halved || this.shrink === 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, x / this.shrink, y / this.shrink, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
       else this.copyHalf(page, x, y, bitmap);
       atlas.release(this.copied++);
     }

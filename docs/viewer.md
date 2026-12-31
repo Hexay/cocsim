@@ -51,7 +51,7 @@ By default the viewer draws its own simple shapes. To see battles as the game dr
 or behind the eye. You can attack meanwhile; the art appears by itself once it is all there. A download that was stopped goes on
 where it was. `pip install ".[art]"` and `python -m cocsim.art.fetch` do the same without the viewer.
 
-This gets the sprites, models and sounds, about 380 MB, from the game's public asset server and turns them into about 1.8 GB in
+This gets the sprites, models and sounds, about 380 MB, from the game's public asset server and turns them into about 2.1 GB in
 `~/.cocsim/art/` on your computer. It takes a minute or two on a fast connection, longer with little free memory. Delete that folder to go back to the shapes.
 
 They are Supercell's, for your own non-commercial use: don't commit, publish or share them, or screenshots passed off as the

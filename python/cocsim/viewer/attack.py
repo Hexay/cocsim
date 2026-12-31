@@ -7,7 +7,7 @@ from cocsim.geometry import TILE, deploy_ring, deployable
 from cocsim.replay.build import IDS, KINDS
 from cocsim.replay.commands import CAST_SPELL, DEPLOY, HERO_ABILITY, HERO_DEPLOY, SURRENDER, tick
 from cocsim.replay.split import army_of, base_of
-from cocsim.viewer.armies import Kind, kinds, left
+from cocsim.viewer.armies import Kind, kinds, left, next_recalled
 
 RING = 48               # deploy points around a village
 THINK_SUBS = 31         # half a second
@@ -67,6 +67,9 @@ class Attack:
             return "carried"
         if card.method in ("deploy", "spell"):
             return getattr(self.session, card.method)(card.id, *where, castle=card.castle)
+        if card.method == "redeploy":
+            waiting = next_recalled(self.session.observe())
+            return self.session.redeploy(waiting[0][0], *where, castle=bool(waiting[0][1])) if waiting else "army"
         return getattr(self.session, card.method)(card.id, *(where if card.method == "hero" else ()))
 
     def follow(self, until: int):
@@ -108,7 +111,7 @@ def autopilot(attack: Attack):
     """A plain attacker for any army: strong troops first, along the side nearest the Town Hall, then spells on its own
     troops. It makes battles worth watching; it does not learn or plan."""
     now, counts = attack.session.sub, attack.left()
-    waiting = [i for i, n in enumerate(counts) if n > 0 and attack.kinds[i].method in ("deploy", "hero")]
+    waiting = [i for i, n in enumerate(counts) if n > 0 and attack.kinds[i].method in ("deploy", "hero", "redeploy")]
     if waiting:
         spots = [s for s in attack.ring if s]
         hall = next(b for b in attack.base["buildings"] if b["name"] == "Town Hall")

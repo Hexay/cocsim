@@ -127,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         file = (folder / name).resolve()
         if not file.is_relative_to(folder.resolve()) or not file.is_file():
             return self._json(404, {"error": "not found"})
-        self._file(file, folder is STATIC and name.startswith("assets/"))
+        self._file(file, name.startswith("assets/") if folder is STATIC else "?v=" in self.path)
 
     def log_message(self, *args):
         pass
