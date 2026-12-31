@@ -1,6 +1,7 @@
 import type { Building } from "./api";
 import type { Art } from "./art";
 import type { Brush } from "./brush";
+import { seenOf } from "./plan";
 import { TILE } from "./playback";
 import { drawSprite } from "./sprite";
 
@@ -25,11 +26,10 @@ export function drawHealthBars(brush: Brush) {
     const count = sprite == null ? 0 : (effects?.clips[sprite]?.frames.length ?? 0);
     if (count) drawSprite(batch, effects, sprite, { type: "frame", frame: Math.ceil(share * (count - 1)), ms: 0 }, at(x, y, up, scale));
   };
-  const states = new Map(moment.frame.buildings.map((b) => [b[0], b]));
-  const hidden = new Set(scene.hiddenThings ? [] : moment.frame.hidden);
+  const { states, hidden } = seenOf(scene.layout, moment.frame);
   for (const b of scene.layout.buildings) {
     const [, left = 0, full = 1] = states.get(b.id) ?? [];
-    if (left > 0 && left < full && b.class !== "Wall" && !hidden.has(b.id)) bar("health", left / full, b.x + b.w / 2, b.y + b.h / 2, OVER[b.class]);
+    if (left > 0 && left < full && b.class !== "Wall" && (scene.hiddenThings || !hidden.has(b.id))) bar("health", left / full, b.x + b.w / 2, b.y + b.h / 2, OVER[b.class]);
   }
   for (const [, data, x, y, left, full, team] of moment.units) {
     if (left <= 0 || left >= full) continue;

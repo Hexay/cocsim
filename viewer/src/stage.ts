@@ -5,6 +5,7 @@ import { facing } from "./facing";
 import { drawHealthBars } from "./healthBars";
 import { drawHits } from "./hits";
 import { COLLAPSE_MS, drawBlast, drawCollapse } from "./particles";
+import { planOf, seenOf } from "./plan";
 import { type Moment, TILE } from "./playback";
 import { type Camera, MAP, SCENE, scaleOf } from "./projection";
 import { layRedGround } from "./redGround";
@@ -26,41 +27,14 @@ const GHOST: Tint = [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 1];
 
 type Draw = { depth: number; draw: () => void };
 
-/** What a village's layout says of its buildings, by id. */
-interface Plan {
-  middle: ReadonlyMap<number, readonly [number, number]>;
-  widths: ReadonlyMap<number, number>;
-  walls: readonly Building[];
-  wallIds: ReadonlySet<number>;
-}
-
-const plans = new WeakMap<Layout, Plan>();
-
-function planOf(layout: Layout): Plan {
-  const known = plans.get(layout);
-  if (known) return known;
-  const walls = layout.buildings.filter((b) => b.class === "Wall");
-  const plan = {
-    middle: new Map(layout.buildings.map((b) => [b.id, [b.x + b.w / 2, b.y + b.h / 2] as const])),
-    widths: new Map(layout.buildings.map((b) => [b.id, b.w])),
-    walls, wallIds: new Set(walls.map((b) => b.id)),
-  };
-  plans.set(layout, plan);
-  return plan;
-}
-
 export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Moment) {
   const brush = makeBrush(batch, camera, scene, moment);
   const { at, since, ms } = brush;
   const { art, layout, history } = scene;
   const { frame } = moment;
-  const { middle, widths, walls: allWalls, wallIds } = planOf(layout);
-  const states = new Map(frame.buildings.map((b) => [b[0], b]));
-  const hidden = new Set(frame.hidden);
-  const invisible = new Set(frame.invisible);
-  const sprung = new Set(frame.traps);
+  const { middle, widths, wallIds, order } = planOf(layout);
+  const { states, hidden, invisible, sprung, walls } = seenOf(layout, frame);
   const standing = (b: Building) => (states.get(b.id)?.[1] ?? 0) > 0;
-  const walls = new Set(allWalls.filter(standing).map((b) => b.x * MAP + b.y));
   const look = (b: Building) => art.building(b.look, b.other);
 
   const [scenery, ground] = [art.part("backdrop", "scenery"), art.part("backdrop", "ground")];
@@ -112,8 +86,7 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
     }
   }
 
-  const queue: Draw[] = layout.buildings.map((b) => ({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => building(b) }));
-  for (const t of layout.traps) queue.push({ depth: t.x + t.y, draw: () => trap(t) });
+  const queue: Draw[] = [];
   const above: Draw[] = [];
   const add = (u: (typeof moment.units)[number], draw: () => void) =>
     (scene.flying.has(u[1]) ? above : queue).push({ depth: (u[2] + u[3]) / TILE, draw });
@@ -126,7 +99,15 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
 
   drawUnder(brush);
   const byDepth = (a: Draw, b: Draw) => a.depth - b.depth;
-  for (const item of [...queue.sort(byDepth), ...above.sort(byDepth)]) item.draw();
+  queue.sort(byDepth);
+  let next = 0;
+  for (const thing of order) {
+    while (next < queue.length && queue[next]!.depth < thing.depth) queue[next++]!.draw();
+    if (thing.building) building(thing.building);
+    else trap(thing.trap);
+  }
+  for (; next < queue.length; next++) queue[next]!.draw();
+  for (const item of above.sort(byDepth)) item.draw();
 
   for (const [id, fell] of history.ruined) {
     const [spot, age] = [middle.get(id), since(fell)];

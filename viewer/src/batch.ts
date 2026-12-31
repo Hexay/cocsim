@@ -1,5 +1,5 @@
 import { type Atlas, type Located, PAGE } from "./atlas";
-import { Pages } from "./pages";
+import { GROUP, Pages } from "./pages";
 import { makeProgram } from "./program";
 import type { Detail } from "./screen";
 import { Skins, type Standing } from "./skins";
@@ -17,31 +17,68 @@ export const PLAIN: Tint = [1, 1, 1, 1, 0, 0, 0, 1];
 export const CLOAKED: Tint = [0.7, 0.8, 1, 0.4, 0.15, 0.2, 0.3, 1];
 
 const SAME: Matrix = [1, 0, 0, 1, 0, 0];
-const FLOATS = 12;
+/** Four-byte words per vertex: x, y, u and v, what to multiply by, what to add with the page and how it covers. */
+const WORDS = 5;
 const VERTICES = 65_536;
+/** Colors are multiplied by at most this much. A byte holds 1 exactly, or all art would be a little too bright. */
+const BRIGHTEST = 255 / 127;
 
 const VERTEX = `#version 300 es
 uniform vec2 size;
-layout(location=0) in vec4 place;
-layout(location=1) in vec4 multiply;
-layout(location=2) in vec4 plus;
-out vec2 uv; out vec4 mul; out vec4 add;
+layout(location=0) in vec2 place;
+layout(location=1) in vec2 where;
+layout(location=2) in vec4 multiply;
+layout(location=3) in vec4 plus;
+out vec2 uv; out vec4 mul; out vec3 add;
+flat out int slot; flat out int cover;
 void main() {
   gl_Position = vec4(place.x / size.x * 2. - 1., 1. - place.y / size.y * 2., 0., 1.);
-  uv = place.zw; mul = multiply; add = plus;
+  int both = int(plus.a * 255. + .5);
+  uv = where; mul = multiply * ${BRIGHTEST}; add = plus.rgb; slot = both >> 2; cover = both & 3;
 }`;
-// the art's colors are already multiplied by its alpha
+// the art's colors are already multiplied by its alpha; mediump is too coarse for places on a page
 const FRAGMENT = `#version 300 es
 precision mediump float;
-uniform sampler2D page;
-in vec2 uv; in vec4 mul; in vec4 add;
+uniform sampler2D pages[${GROUP}];
+in highp vec2 uv; in vec4 mul; in vec3 add;
+flat in int slot; flat in int cover;
 out vec4 color;
 void main() {
-  vec4 t = texture(page, uv);
+  vec4 t;
+  ${Array.from({ length: GROUP }, (_, i) => `if (slot == ${i}) t = texture(pages[${i}], uv);`).join("\n  else ")}
   float gray = dot(t.rgb * mul.rgb, vec3(1. / 3.));
-  color = add.a > 2.5 ? vec4(t.rgb * mul.rgb, gray) * mul.a : add.a > 1.5 ? vec4(0., 0., 0., (t.a - dot(t.rgb, vec3(1. / 3.))) * mul.a)
-    : vec4((t.rgb * mul.rgb + add.rgb * t.a) * mul.a, t.a * mul.a * add.a);
+  color = cover == 3 ? vec4(t.rgb * mul.rgb, gray) * mul.a : cover == 2 ? vec4(0., 0., 0., (t.a - dot(t.rgb, vec3(1. / 3.))) * mul.a)
+    : vec4((t.rgb * mul.rgb + add * t.a) * mul.a, t.a * mul.a * float(cover));
 }`;
+
+const byte = (share: number) => (share <= 0 ? 0 : share >= 1 ? 255 : Math.round(share * 255));
+const packed = (r: number, g: number, b: number, a: number) => (r | (g << 8) | (b << 16) | (a << 24)) >>> 0;
+const packPlace = (u: number, v: number) => (Math.round(u * 65_535) | (Math.round(v * 65_535) << 16)) >>> 0;
+const packMultiply = (t: Tint) => packed(byte(t[0]! / BRIGHTEST), byte(t[1]! / BRIGHTEST), byte(t[2]! / BRIGHTEST), byte(t[3]! / BRIGHTEST));
+const packAdd = (t: Tint, page: number) => packed(byte(t[4]!), byte(t[5]!), byte(t[6]!), ((page % GROUP) << 2) | t[7]!);
+
+/** A whole sprite as the graphics card takes it, but for where it goes. */
+export interface Stamp {
+  /** x and y of each vertex */
+  places: Float32Array;
+  /** the other words of each vertex */
+  rest: Uint32Array;
+  corners: Uint16Array;
+}
+
+/** Puts the pieces `visit` calls its argument with into one stamp. */
+export function packStrips({ page }: Pick<Source, "page">, visit: (strip: (points: readonly number[], m: Matrix, tint: Tint) => void) => void): Stamp {
+  const [places, rest, corners]: [number[], number[], number[]] = [[], [], []];
+  visit((points, m, tint) => {
+    const [first, multiply, add] = [places.length / 2, packMultiply(tint), packAdd(tint, page)];
+    for (let i = 0; i < points.length; i += 4) {
+      places.push(m[0]! * points[i]! + m[2]! * points[i + 1]! + m[4]!, m[1]! * points[i]! + m[3]! * points[i + 1]! + m[5]!);
+      rest.push(packPlace(points[i + 2]!, points[i + 3]!), multiply, add);
+    }
+    for (let i = 2; i < points.length / 4; i++) corners.push(first + i - 2, first + i - 1, first + i);
+  });
+  return { places: Float32Array.from(places), rest: Uint32Array.from(rest), corners: Uint16Array.from(corners) };
+}
 
 interface Box {
   x: number;
@@ -52,7 +89,7 @@ interface Box {
 
 type Command =
   /** the corners from `first` up to `end` */
-  | { type: "strips"; page: number; first: number; end: number }
+  | { type: "strips"; group: number; first: number; end: number }
   | { type: "model"; standing: Standing }
   | { type: "clip"; box: Box | null };
 
@@ -61,10 +98,12 @@ export class Batch {
   private readonly gl: WebGL2RenderingContext;
   private readonly pages: Pages;
   private readonly skins: Skins;
-  private readonly shader: ReturnType<typeof makeProgram<"size">>;
+  private readonly shader: ReturnType<typeof makeProgram<"size" | "pages">>;
   private readonly layout: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
-  private readonly vertices = new Float32Array(VERTICES * FLOATS);
+  private readonly words = new Uint32Array(VERTICES * WORDS);
+  /** the same memory */
+  private readonly floats = new Float32Array(this.words.buffer);
   private readonly corners = new Uint16Array(VERTICES * 3);
   private vertexCount = 0;
   private cornerCount = 0;
@@ -76,19 +115,22 @@ export class Batch {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: smooth, preserveDrawingBuffer: true });
     if (!gl) throw new Error("This browser can't draw with WebGL 2.");
     this.gl = gl;
-    this.shader = makeProgram(gl, VERTEX, FRAGMENT, ["size"]);
+    this.shader = makeProgram(gl, VERTEX, FRAGMENT, ["size", "pages"]);
+    gl.useProgram(this.shader.program);
+    gl.uniform1iv(this.shader.at.pages, Array.from({ length: GROUP }, (_, i) => i));
     this.skins = new Skins(gl);
     this.pages = new Pages(gl, atlas, half);
     [this.layout, this.buffer] = [gl.createVertexArray(), gl.createBuffer()];
     gl.bindVertexArray(this.layout);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.vertices.byteLength, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.words.byteLength, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.corners.byteLength, gl.DYNAMIC_DRAW);
-    for (const i of [0, 1, 2]) {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, i * 16);
-    }
+    for (const i of [0, 1, 2, 3]) gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, WORDS * 4, 0);
+    gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, true, WORDS * 4, 8);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, WORDS * 4, 12);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, WORDS * 4, 16);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -143,16 +185,15 @@ export class Batch {
     if (order >= this.pages.shown) return;
     const count = points.length / 4;
     if (this.vertexCount + count > VERTICES) this.flush();
-    const { vertices, corners, vertexCount: first } = this;
-    let at = first * FLOATS;
-    for (let i = 0; i < points.length; i += 4, at += FLOATS) {
-      const px = points[i]!;
-      const py = points[i + 1]!;
-      vertices[at] = m[0]! * px + m[2]! * py + m[4]!;
-      vertices[at + 1] = m[1]! * px + m[3]! * py + m[5]!;
-      vertices[at + 2] = points[i + 2]!;
-      vertices[at + 3] = points[i + 3]!;
-      for (let k = 0; k < 8; k++) vertices[at + 4 + k] = tint[k]!;
+    const { words, floats, corners, vertexCount: first } = this;
+    const [multiply, add] = [packMultiply(tint), packAdd(tint, page)];
+    for (let i = 0, at = first * WORDS; i < points.length; i += 4, at += WORDS) {
+      const px = points[i]!, py = points[i + 1]!;
+      floats[at] = m[0]! * px + m[2]! * py + m[4]!;
+      floats[at + 1] = m[1]! * px + m[3]! * py + m[5]!;
+      words[at + 2] = packPlace(points[i + 2]!, points[i + 3]!);
+      words[at + 3] = multiply;
+      words[at + 4] = add;
     }
     let end = this.cornerCount;
     for (let i = 2; i < count; i++, end += 3) {
@@ -160,9 +201,33 @@ export class Batch {
       corners[end + 1] = first + i - 1;
       corners[end + 2] = first + i;
     }
+    this.collected(page, count, end);
+  }
+
+  stamp({ page, order }: Source, { places, rest, corners }: Stamp, m: Matrix) {
+    if (order >= this.pages.shown) return;
+    const count = places.length / 2;
+    if (this.vertexCount + count > VERTICES) this.flush();
+    const { words, floats, vertexCount: first } = this;
+    const a = m[0]!, b = m[1]!, c = m[2]!, d = m[3]!, x = m[4]!, y = m[5]!;
+    for (let v = 0, at = first * WORDS; v < count; v++, at += WORDS) {
+      const px = places[2 * v]!, py = places[2 * v + 1]!;
+      floats[at] = a * px + c * py + x;
+      floats[at + 1] = b * px + d * py + y;
+      words[at + 2] = rest[3 * v]!;
+      words[at + 3] = rest[3 * v + 1]!;
+      words[at + 4] = rest[3 * v + 2]!;
+    }
+    for (let i = 0; i < corners.length; i++) this.corners[this.cornerCount + i] = first + corners[i]!;
+    this.collected(page, count, this.cornerCount + corners.length);
+  }
+
+  /** Adds `count` vertices and the corners up to `end` to what is drawn next. */
+  private collected(page: number, count: number, end: number) {
+    const group = Math.floor(page / GROUP);
     const last = this.commands[this.commands.length - 1];
-    if (last?.type === "strips" && last.page === page) last.end = end;
-    else this.commands.push({ type: "strips", page, first: this.cornerCount, end });
+    if (last?.type === "strips" && last.group === group) last.end = end;
+    else this.commands.push({ type: "strips", group, first: this.cornerCount, end });
     this.cornerCount = end;
     this.vertexCount += count;
   }
@@ -173,18 +238,19 @@ export class Batch {
     this.use();
     if (this.cornerCount) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices, 0, this.vertexCount * FLOATS);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.words, 0, this.vertexCount * WORDS);
       gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, this.corners, 0, this.cornerCount);
     }
     let before: Command["type"] | undefined;
     for (const command of this.commands) {
       if (command.type === "clip") this.scissor(command.box);
       else if (command.type === "model") {
-        this.pages.bind(command.standing.model.page);
-        this.skins.draw(command.standing);
+        const { page } = command.standing.model;
+        this.pages.show(Math.floor(page / GROUP));
+        this.skins.draw(command.standing, page % GROUP);
       } else {
         if (before === "model") this.use();
-        this.pages.bind(command.page);
+        this.pages.show(command.group);
         gl.drawElements(gl.TRIANGLES, command.end - command.first, gl.UNSIGNED_SHORT, command.first * 2);
       }
       if (command.type !== "clip") before = command.type;

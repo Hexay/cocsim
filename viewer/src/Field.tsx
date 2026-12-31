@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import { type Arriving, asUnits, drawLandings, fetchArmy, stillArriving } from "./arriving";
 import type { Art } from "./art";
 import { Batch } from "./batch";
-import { drawBattle, drawGround } from "./drawField";
+import { type Shown, drawBattle, drawGround, hasNotes } from "./drawField";
 import { History } from "./history";
 import { Loading } from "./Loading";
 import { momentAt } from "./playback";
@@ -82,6 +82,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
     let [handle, whole] = [0, false];
     /** what the picture on screen was made of */
     let drawn: readonly unknown[] = [];
+    let noted = true;
     const draw = () => {
       handle = requestAnimationFrame(draw);
       if (!whole && used && !used.hasVillage(battle.layout.buildings) && !shownOnce.current) return;
@@ -105,13 +106,20 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
           [surface.width, surface.height] = [Math.round(width * ratio), Math.round(height * ratio)];
         }
       }
-      g.setTransform(ratio, 0, 0, ratio, 0, 0);
-      g.clearRect(0, 0, width, height);
       const now = momentAt(battle.frames, battle.decisions, sub.current);
       const coming = now ? stillArriving(comingLatest.current, now.frame.sub) : NONE;
       const moment = now && coming.length ? { ...now, units: [...now.units, ...asUnits(battle.layout, coming)] } : now;
       const red = redLatest.current && strength > 0 ? { ground: redLatest.current.ground, strength } : null;
-      if (moment) {
+      const shown: Shown | undefined = moment && {
+        layout: battle.layout, moment, thought: thought === "chosen" ? moment.decision?.kind : thought, hiddenThings, ranges, flying, art: used,
+      };
+      const notable = coming.length > 0 || extra.current !== undefined || (shown !== undefined && hasNotes(shown));
+      if (notable || noted) {
+        g.setTransform(ratio, 0, 0, ratio, 0, 0);
+        g.clearRect(0, 0, width, height);
+      }
+      noted = notable;
+      if (moment && shown) {
         if (used && batch.current) {
           history.update(battle.frames);
           batch.current.begin(width, height, BEYOND);
@@ -120,8 +128,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
           drawGround(g, c);
           if (red) drawRedGround(g, c, red.ground, red.strength);
         }
-        const kind = thought === "chosen" ? moment.decision?.kind : thought;
-        drawBattle(g, c, { layout: battle.layout, moment, thought: kind, hiddenThings, ranges, flying, art: used });
+        if (notable) drawBattle(g, c, shown);
         drawLandings(g, c, coming);
         extra.current?.(g, c);
       }
