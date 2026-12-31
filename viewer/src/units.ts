@@ -1,7 +1,7 @@
 import type { Frame } from "./api";
 import { CLOAKED, PLAIN, type Tint } from "./batch";
 import { type Facing, MOVED, type Way, facing, viewOf } from "./facing";
-import { drawModel } from "./model";
+import { poseAt } from "./model";
 import { drawBreath } from "./particles";
 import type { Actions, Sprites } from "./parts";
 import { TILE } from "./playback";
@@ -55,7 +55,9 @@ export function drawUnit(brush: Brush, middle: ReadonlyMap<number, readonly [num
   if (part.model) {
     const [sx, sy] = toScreen(brush.camera, x, y);
     shadow(brush, sx, sy, size * 26);
-    drawModel(brush.batch, part.model, doing, time, Math.atan2(way[0] - way[1], way[0] + way[1]), sx, sy, size * MODEL, tint);
+    const pose = poseAt(part.model, doing, time);
+    const yaw = Math.atan2(way[0] - way[1], way[0] + way[1]);
+    if (pose) brush.batch.model({ model: part.model, row: pose.row, x: sx, y: sy, yaw, scale: size * MODEL * pose.scale, tint });
     return;
   }
   const fading = 1 - (dying ?? 0) / PUFF_MS;

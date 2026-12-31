@@ -15,7 +15,9 @@ export class Shelves {
   /** per page, the height its shelves take */
   private readonly filled: number[] = [];
 
-  place(width: number, height: number): Placed {
+  /** At even places, so that a page can be kept at half its size. */
+  place(wide: number, high: number): Placed {
+    const [width, height] = [wide + (wide % 2), high + (high % 2)];
     if (width > PAGE || height > PAGE) throw new Error(`An image of ${width} x ${height} pixels doesn't fit a page.`);
     let shelf = this.shelves.find((s) => s.height >= height && s.height <= height * 1.5 && s.x + width <= PAGE);
     if (!shelf) {
@@ -36,9 +38,18 @@ export interface Located extends Placed {
   order: number;
 }
 
-export interface Image extends Placed {
-  bitmap: ImageBitmap;
+interface Image extends Placed {
+  file: Blob;
+  /** null once it was copied: open images take far more memory than their files */
+  bitmap: ImageBitmap | null;
+  opening: boolean;
 }
+
+/** Images opened at a time for a canvas that comes after they were released. */
+const AHEAD = 6;
+
+/** Its colors are already multiplied by its alpha. */
+const openImage = (file: Blob) => createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
 
 /** The images of the parts loaded so far. Each Batch copies the new ones to the graphics card. */
 export class Atlas {
@@ -50,9 +61,29 @@ export class Atlas {
     this.white = { ...this.shelves.place(8, 8), order: -1 };
   }
 
-  add(bitmap: ImageBitmap): Located {
+  async add(file: Blob): Promise<Located> {
+    const bitmap = await openImage(file);
     const placed = this.shelves.place(bitmap.width, bitmap.height);
-    const order = this.images.push({ ...placed, bitmap }) - 1;
+    const order = this.images.push({ ...placed, file, bitmap, opening: false }) - 1;
     return { ...placed, order };
+  }
+
+  /** The image to copy, or null while it is opened again. */
+  take(order: number): ImageBitmap | null {
+    const { bitmap } = this.images[order]!;
+    if (!bitmap) for (const image of this.images.slice(order, order + AHEAD)) void this.reopen(image);
+    return bitmap;
+  }
+
+  release(order: number) {
+    const image = this.images[order]!;
+    image.bitmap?.close();
+    image.bitmap = null;
+  }
+
+  private async reopen(image: Image) {
+    if (image.bitmap || image.opening) return;
+    image.opening = true;
+    image.bitmap = await openImage(image.file).finally(() => { image.opening = false; });
   }
 }

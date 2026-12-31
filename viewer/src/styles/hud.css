@@ -104,10 +104,32 @@
 @media (max-width: 800px) {
   .plate { grid-area: 2 / 1 / 3 / 3; align-self: start; margin-top: 0; padding-right: 12px; }
   .plate input { width: 120px; }
-  .score { top: 72px; }
-  .player:not(.whole) { flex-wrap: wrap; justify-content: center; }
-  .player.whole, .player.whole:has(.army:not(.still)) { grid-template: "track track track" auto "army army army" auto "actions actions actions" auto "play clock speed" auto / auto 1fr auto; }
+  .top { margin: 8px; }
+  .top button:not(.round) { padding: 0 10px; }
+  .score { top: 8px; left: 8px; gap: 8px; padding: 0 10px; }
+  .score svg { width: 16px; height: 16px; }
+  .score .percent { font-size: 16px; }
+  .score small { display: none; }
+  /* two battles leave no room beside the buttons */
+  .two .score { top: 62px; }
+  .dock { width: calc(100% - 16px); max-width: none; margin: 8px; }
+  .player { gap: 8px; padding: 6px 8px; }
+  .player.whole, .player.whole:has(.army:not(.still)) { width: calc(100% - 16px); grid-template: "play track clock speed" auto "army army army army" auto "actions actions actions actions" auto / auto minmax(0, 1fr) auto auto; gap: 4px 8px; }
+  .player select { padding: 0 24px 0 10px; background-position: right 8px center; }
+  .track { padding-top: 8px; }
+  .marks { height: 8px; }
+  .marks .tap { bottom: 0; }
+  /* one row, moved sideways; the padding leaves room for the glow of a chosen card */
+  .player .army { flex: 1; flex-wrap: nowrap; justify-content: safe center; justify-self: stretch; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+  .player .army .card { flex: none; }
+  .army:not(.still) .card { width: 50px; }
+  .army:not(.still) .card :is(img, .blank) { height: 54px; }
+  .army.still .card { width: 34px; }
+  .army.still .card :is(img, .blank) { height: 34px; }
   .actions { justify-content: center; }
+  .actions > button, .actions > .popover > button { padding: 0 8px; font-size: 13px; }
+  .whole .actions .popover { position: static; }
+  .whole .sheet.up { right: 0; bottom: calc(100% + 8px); left: 0; width: auto; }
   .paused { grid-template: "track clock" auto "actions actions" auto / 1fr auto; }
   .paused .actions { justify-self: center; }
   .paused .sheet { position: fixed; right: 12px; left: 12px; bottom: calc(100% + 10px); width: auto; }

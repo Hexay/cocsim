@@ -1,6 +1,7 @@
 import { Art } from "./art";
 import { Batch } from "./batch";
 import type { Index, Part } from "./parts";
+import { detail } from "./screen";
 import { drawPicture } from "./sprite";
 
 const SIZE = 112;
@@ -24,7 +25,7 @@ export class Pictures {
   constructor(index: Index, private readonly onIcons: () => void) {
     this.art = new Art(index);
     [this.canvas.width, this.canvas.height] = [SIZE, SIZE];
-    this.batch = new Batch(this.canvas, this.art.atlas);
+    this.batch = new Batch(this.canvas, this.art.atlas, detail());
   }
 
   /** The image address of an icon such as "heroes/Archer Queen", if there is one and its sheet is here. The first call fetches that. */

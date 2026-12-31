@@ -51,8 +51,8 @@ export function keepInScene(c: Camera) {
 /** Tiles to pixels; `up` raises the point. */
 export function toScreen(c: Camera, x: number, y: number, up = 0): [number, number] {
   const s = scaleOf(c);
-  const [dx, dy] = [x - MAP / 2, y - MAP / 2];
-  const [centreX, centreY] = [c.width / 2 + c.panX, c.height / 2 + c.panY];
+  const dx = x - MAP / 2, dy = y - MAP / 2;
+  const centreX = c.width / 2 + c.panX, centreY = c.height / 2 + c.panY;
   if (c.view === "top") return [centreX + dx * s, centreY + dy * s];
   return [centreX + (dx - dy) * s, centreY + (dx + dy) * s * FLAT - up * s];
 }

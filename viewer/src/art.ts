@@ -1,4 +1,5 @@
 import { Atlas, PAGE } from "./atlas";
+import { packModel } from "./packModel";
 import { type Entries, File, Index, type Part, entries } from "./parts";
 
 const address = (name: string) => `/art/parts/${name.split("/").map(encodeURIComponent).join("/")}`;
@@ -15,6 +16,8 @@ export class Art {
   private readonly names: ReadonlySet<string>;
   private readonly parts = new Map<string, Part<keyof Entries> | undefined>();
 
+  /** how many parts came: whether there is something new to draw */
+  loaded = 0;
   /** the names of those on their way */
   private readonly coming = new Set<string>();
 
@@ -67,17 +70,18 @@ export class Art {
     const [json, image] = await Promise.all([get(`${address(name)}.json`), get(`${address(name)}.png`)]);
     const file = File.parse(await json.json());
     const entry = entries[kind].parse(file.entry) as Entries[K];
-    const bitmap = await createImageBitmap(await image.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-    const { page, order, x, y } = this.atlas.add(bitmap);
+    const place = await this.atlas.add(await image.blob());
+    const { page, order, x, y } = place;
     for (const points of Object.values(file.shapes).flat()) {
       for (let i = 0; i < points.length; i += 4) {
         points[i + 2] = (points[i + 2]! + x) / PAGE;
         points[i + 3] = (points[i + 3]! + y) / PAGE;
       }
     }
-    const model = file.model && { ...file.model, page, order, uvs: file.model.uvs.map((n, i) => (n + (i % 2 ? y : x)) / PAGE) };
+    const model = file.model && packModel(file.model, place);
     const part = { ...file, page, order, model, entry };
     this.parts.set(name, part);
+    this.loaded++;
     return part;
   }
 }

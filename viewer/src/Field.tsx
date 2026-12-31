@@ -8,6 +8,7 @@ import { Loading } from "./Loading";
 import { momentAt } from "./playback";
 import { type Camera, type View, keepInScene, makeCamera } from "./projection";
 import { type RedGround, drawRedGround, strengthOf } from "./redGround";
+import { detail, pixelRatio } from "./screen";
 import { drawStage } from "./stage";
 import type { Battle } from "./useGame";
 import { type MapPointer, useMapPointer } from "./useMapPointer";
@@ -50,6 +51,8 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
     [extra.current, redLatest.current, comingLatest.current] = [overlay, red, arriving];
   }, [overlay, red, arriving]);
 
+  useEffect(() => () => batch.current?.release(), []);
+
   useEffect(() => {
     const el = over.current!;
     const fit = () => {
@@ -72,19 +75,31 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
     const g = notes.getContext("2d")!;
     // the game's art is drawn for one view only
     const used = view === "isometric" ? art : undefined;
-    if (used) batch.current ??= new Batch(scene, used.atlas);
+    if (used) batch.current ??= new Batch(scene, used.atlas, detail());
     const history = new History();
     const flying = new Set(battle.layout.flying);
     if (used) fetchArmy(used, battle.layout);
     let [handle, whole] = [0, false];
+    /** what the picture on screen was made of */
+    let drawn: readonly unknown[] = [];
     const draw = () => {
       handle = requestAnimationFrame(draw);
       if (!whole && used && !used.hasVillage(battle.layout.buildings) && !shownOnce.current) return;
       if (!whole) [whole, shownOnce.current] = [true, true];
-      const [ratio, width, height] = [window.devicePixelRatio || 1, notes.clientWidth, notes.clientHeight];
+      const [ratio, width, height] = [pixelRatio(), notes.clientWidth, notes.clientHeight];
       const c = camera.current;
       [c.width, c.height] = [width, height];
       if (used) keepInScene(c);
+      const strength = redLatest.current ? strengthOf(performance.now() - redLatest.current.refusedAt) : 0;
+      const pending = batch.current?.pending ?? false;
+      const makes = [
+        sub.current, battle.frames.length, c.zoom, c.panX, c.panY, width, height, ratio, strength, used?.loaded, extra.current, comingLatest.current,
+      ];
+      if (!pending && makes.every((v, i) => v === drawn[i])) {
+        if (!used || batch.current?.appeared()) setReady(true);
+        return;
+      }
+      drawn = pending ? [] : makes;
       for (const surface of [scene, notes]) {
         if (surface.width !== Math.round(width * ratio) || surface.height !== Math.round(height * ratio)) {
           [surface.width, surface.height] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -95,7 +110,6 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
       const now = momentAt(battle.frames, battle.decisions, sub.current);
       const coming = now ? stillArriving(comingLatest.current, now.frame.sub) : NONE;
       const moment = now && coming.length ? { ...now, units: [...now.units, ...asUnits(battle.layout, coming)] } : now;
-      const strength = redLatest.current ? strengthOf(performance.now() - redLatest.current.refusedAt) : 0;
       const red = redLatest.current && strength > 0 ? { ground: redLatest.current.ground, strength } : null;
       if (moment) {
         if (used && batch.current) {

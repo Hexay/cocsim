@@ -26,20 +26,41 @@ const GHOST: Tint = [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 1];
 
 type Draw = { depth: number; draw: () => void };
 
+/** What a village's layout says of its buildings, by id. */
+interface Plan {
+  middle: ReadonlyMap<number, readonly [number, number]>;
+  widths: ReadonlyMap<number, number>;
+  walls: readonly Building[];
+  wallIds: ReadonlySet<number>;
+}
+
+const plans = new WeakMap<Layout, Plan>();
+
+function planOf(layout: Layout): Plan {
+  const known = plans.get(layout);
+  if (known) return known;
+  const walls = layout.buildings.filter((b) => b.class === "Wall");
+  const plan = {
+    middle: new Map(layout.buildings.map((b) => [b.id, [b.x + b.w / 2, b.y + b.h / 2] as const])),
+    widths: new Map(layout.buildings.map((b) => [b.id, b.w])),
+    walls, wallIds: new Set(walls.map((b) => b.id)),
+  };
+  plans.set(layout, plan);
+  return plan;
+}
+
 export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Moment) {
   const brush = makeBrush(batch, camera, scene, moment);
   const { at, since, ms } = brush;
   const { art, layout, history } = scene;
   const { frame } = moment;
-  const middle = new Map(layout.buildings.map((b) => [b.id, [b.x + b.w / 2, b.y + b.h / 2] as const]));
-  const widths = new Map(layout.buildings.map((b) => [b.id, b.w]));
+  const { middle, widths, walls: allWalls, wallIds } = planOf(layout);
   const states = new Map(frame.buildings.map((b) => [b[0], b]));
   const hidden = new Set(frame.hidden);
   const invisible = new Set(frame.invisible);
   const sprung = new Set(frame.traps);
   const standing = (b: Building) => (states.get(b.id)?.[1] ?? 0) > 0;
-  const walls = new Set(layout.buildings.filter((b) => b.class === "Wall" && standing(b)).map((b) => b.x * MAP + b.y));
-  const wallIds = new Set(layout.buildings.filter((b) => b.class === "Wall").map((b) => b.id));
+  const walls = new Set(allWalls.filter(standing).map((b) => b.x * MAP + b.y));
   const look = (b: Building) => art.building(b.look, b.other);
 
   const [scenery, ground] = [art.part("backdrop", "scenery"), art.part("backdrop", "ground")];
