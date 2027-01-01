@@ -1,7 +1,7 @@
 # WebAssembly
 
 The engine alone also builds for `wasm32-unknown-unknown`: battles then run in a web page, a worker or Node, with no
-server and no Python. The [viewer](viewer.md) does not use it.
+server and no Python. The [demo site](demo.md) is made with it; the [viewer](viewer.md) does not use it.
 
 ```sh
 rustup target add wasm32-unknown-unknown

@@ -81,11 +81,11 @@ def choice_of(brought: dict) -> dict:
     return {**{key: counts(brought[key], name) for key, name in COUNTED.items()},
             "heroes": [{"name": h["hero"], "equipment": [i["name"] for i in h["equipment"]], "pet": h.get("pet", {}).get("name")}
                        for h in brought["heroes"]],
-            "castle": {"units": counts(castle, "unit", lambda n: not _is_siege(n)), "spells": counts(castle, "spell"),
-                       "sieges": counts(castle, "unit", _is_siege)}}
+            "castle": {"units": counts(castle, "unit", lambda n: not is_siege(n)), "spells": counts(castle, "spell"),
+                       "sieges": counts(castle, "unit", is_siege)}}
 
 
-def _is_siege(unit) -> bool:
+def is_siege(unit) -> bool:
     name = content.names("characters").get(unit) if isinstance(unit, int) else unit
     return content.table("characters")[name][0].get("ProductionBuilding") == "Siege Workshop"
 
@@ -103,7 +103,7 @@ def kinds(brought: dict) -> list[Kind]:
     heroes = [h["hero"] for h in brought.get("heroes") or []]
     return [WAIT, *(card("deploy", "characters", u["unit"], u["count"], u.get("level")) for u in brought.get("units") or []),
             *(card("deploy", "characters", u["unit"], u["count"], u.get("level")) for u in brought.get("sieges") or []),
-            *(card("deploy" if _is_siege(u["unit"]) else "carried", "characters", u["unit"], u["count"], u.get("level"),
+            *(card("deploy" if is_siege(u["unit"]) else "carried", "characters", u["unit"], u["count"], u.get("level"),
                    castle=True)
               for u in castle if "unit" in u),
             *(card("hero", "heroes", h, 1) for h in heroes),
@@ -128,7 +128,7 @@ def left(cards: list[Kind], seen: dict) -> list[int]:
             return len(next_recalled(seen))
         return 0 if card.method in (None, "ability") else (castle if card.castle else own).get(card.id, 0)
     counts = [count(k) for k in cards]
-    sieges = [i for i, k in enumerate(cards) if k.method == "deploy" and _is_siege(k.id)]
+    sieges = [i for i, k in enumerate(cards) if k.method == "deploy" and is_siege(k.id)]
     if any(counts[i] < cards[i].count for i in sieges):
         counts = [0 if i in sieges else n for i, n in enumerate(counts)]
     return counts

@@ -18,6 +18,7 @@ interface BattleActionsProps {
 export function BattleActions({ menu, battle, game, clip, beside }: BattleActionsProps) {
   const others = menu.minds.filter((m) => m !== "person" && (m !== POLICY || battle.mind === POLICY));
   const kept = game.state.type === "playing" && game.state.rival !== null;
+  const replay = replayUrl(battle.id);
   return (
     <div className="actions">
       <Popover up label="Try something different">
@@ -44,9 +45,11 @@ export function BattleActions({ menu, battle, game, clip, beside }: BattleAction
             {(close) => (
               <>
                 <Option title="Record clip" text="Film the screen until you stop it." onClick={() => { close(); void clip.toggle(); }} />
-                <a className="option" href={replayUrl(battle.id)} download="battle.json" onClick={close}>
-                  <strong>Save replay</strong><span>A file that opens here again.</span>
-                </a>
+                {replay && (
+                  <a className="option" href={replay} download="battle.json" onClick={close}>
+                    <strong>Save replay</strong><span>A file that opens here again.</span>
+                  </a>
+                )}
               </>
             )}
           </Popover>

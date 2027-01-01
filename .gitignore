@@ -7,6 +7,7 @@ __pycache__/
 *.so
 *.pyd
 node_modules/
+/viewer/demo-site/
 # other players' villages and battles, and the game's files, are never committed
 base.json
 *.raid.json

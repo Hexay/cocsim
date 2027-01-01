@@ -218,14 +218,24 @@ export type Tap = z.infer<typeof Tap>;
 export type News = z.infer<typeof News>;
 export type Started = z.infer<typeof Started>;
 
-async function call<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, path: string, body?: unknown): Promise<T> {
+type Answer = (path: string, body?: unknown) => Promise<unknown>;
+
+async function overHttp(path: string, body?: unknown): Promise<unknown> {
   const init = body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const response = await fetch(`/api/${path}`, init || undefined);
   const value: unknown = await response.json();
   if (!response.ok) {
     throw new Error(z.object({ error: z.string() }).parse(value).error);
   }
-  return schema.parse(value);
+  return value;
+}
+
+let answer: Answer = overHttp;
+/** For the demo site, which has no server. */
+export const answerWith = (other: Answer) => { answer = other; };
+
+async function call<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, path: string, body?: unknown): Promise<T> {
+  return schema.parse(await answer(path, body));
 }
 
 export const getMenu = () => call(Menu, "menu");
@@ -247,4 +257,5 @@ export const readLink = (link: string) => call(z.object({ choice: Choice }), "re
 export const writeLink = (choice: Choice) => call(z.object({ link: z.string() }), "writelink", { choice });
 export const getArtStatus = () => call(ArtStatus, "art");
 export const changeArt = (what: "start" | "stop") => call(ArtStatus, "art", { do: what });
-export const replayUrl = (id: number) => `/api/replay/${id}`;
+/** null where there is no server to ask */
+export const replayUrl = (id: number) => (answer === overHttp ? `/api/replay/${id}` : null);
