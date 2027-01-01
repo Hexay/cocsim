@@ -3,6 +3,8 @@
 pub mod api;
 #[cfg(feature = "python")]
 mod python;
+#[cfg(target_arch = "wasm32")]
+mod wasm;
 
 mod ability;
 mod ability_activate;

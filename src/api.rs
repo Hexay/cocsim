@@ -9,6 +9,7 @@ use crate::setup::pool_alloc::PoolAlloc;
 use crate::setup::start_image;
 use crate::setup::statics::OwnStatics;
 use serde_json::{Value, json};
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -83,7 +84,11 @@ impl Tables {
 pub fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|e| {
         drop(crate::strict_read::take());
-        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
-        Err(why.unwrap_or_else(|| "internal error".into()))
+        Err(panic_text(&*e))
     })
+}
+
+pub(crate) fn panic_text(e: &dyn Any) -> String {
+    let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+    why.unwrap_or_else(|| "internal error".into())
 }

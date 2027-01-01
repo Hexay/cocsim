@@ -132,14 +132,18 @@ def test_a_part_keeps_a_models_colors(tmp_path):
     part = Part(sources=None)
     skin = np.zeros((8, 8, 4), np.uint8)
     skin[2, 5] = 200, 100, 50, 0
-    model = SimpleNamespace(points=np.zeros((1, 3)), uvs=np.array([[5.5 / 8, 2.5 / 8]]), joints=np.zeros((1, 4), int),
+    model = SimpleNamespace(points=np.array([[0, 3.0, 4.0]]), uvs=np.array([[5.5 / 8, 2.5 / 8]]), joints=np.zeros((1, 4), int),
                             weights=np.array([[1.0, 0, 0, 0]]), corners=np.zeros((1, 3), int))
-    part.set_model(model, {"idle": {"rate": 30.0, "start": 0, "scale": 1.0, "bones": np.zeros((2, 1, 3, 4))}}, skin)
+    bones = np.tile(np.eye(4)[:3] * 2, (2, 1, 1, 1))
+    part.set_model(model, {"idle": {"rate": 30.0, "start": 0, "scale": 1.0, "bones": bones}}, skin)
     part.save(tmp_path / "king", {})
-    king = json.loads((tmp_path / "king.json").read_text())["model"]
-    u, v = king["uvs"]
+    king, data = json.loads((tmp_path / "king.json").read_text())["model"], (tmp_path / "king.model").read_bytes()
+    x, y, z, u, v = np.frombuffer(data, "<f4", 5)
+    assert (x, y, z) == (0, 3, 4) and np.frombuffer(data, "<u2", 4, 24).tolist() == [65535, 0, 0, 0]
     assert np.array(Image.open(tmp_path / "king.png"))[int(v), int(u)].tolist() == [200, 100, 50, 255]
-    assert [len(f) for f in king["motions"]["idle"]["frames"]] == [12, 12]
+    assert king["motions"]["idle"] == {"rate": 30.0, "start": 0, "scale": 1.0, "first": 0, "count": 2}
+    assert [king[k] for k in ("vertices", "bones", "corners", "reach")] == [1, 1, 3, 13.0]      # twice as far, and 1.3 to be sure
+    assert np.frombuffer(data, "<f4", 24, 32).tolist() == bones.ravel().tolist() and len(data) == 32 + 2 * 48 + 3 * 2
 
 
 def test_every_named_sound_belongs_to_something(simulator):

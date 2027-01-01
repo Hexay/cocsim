@@ -18,8 +18,8 @@ Names are the `Name` column of the game's tables (`~/.cocsim/<version>/logic/*.c
 | `clan_castle` | `{"unit" or "spell", "level", "count"}` |
 | `troop_levels` | `{troop: level}` of the owner, needed only by Town Hall variants |
 
-A building can have `"alt_mode": true` (X-Bow aiming at air, single Inferno Tower) and a `client` object with the
-game's own fields for what has no key here. An `Air Sweeper` or `Firespitter` can have `"aim"`, the degrees it points from +x
+A building can have `"alt_mode": true` (X-Bow aiming at air too, Inferno Tower at many targets), and so can a `Skeleton Trap`
+for air. Both can have a `client` object with the game's own fields for what has no key here. An `Air Sweeper` or `Firespitter` can have `"aim"`, the degrees it points from +x
 towards +y, and a `Spell Tower` `"weapon"`, a name of `weapons.csv` such as `SpellTowerRage`. A `Crafting Station` can have
 `"crafted": {"name", "modules": [1, 1, 1]}`: the crafted defense in use (`seasonal_defense_archetypes.csv`)
 and the levels of its three modules.

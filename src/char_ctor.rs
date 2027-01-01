@@ -45,7 +45,7 @@ pub trait HeapWords {
 impl HeapWords for Image {
     fn word(&self, a: Ptr) -> Option<u64> {
         let (base, _, b) = self.holding(a)?;
-        let o = (a - base) as usize;
+        let o = usize::try_from(a - base).ok()?;
         b.get(o..o + 8).map(|s| u64::from_le_bytes(s.try_into().unwrap()))
     }
 }

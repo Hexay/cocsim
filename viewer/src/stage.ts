@@ -78,7 +78,7 @@ export function drawStage(batch: Batch, camera: Camera, scene: Scene, moment: Mo
   }
 
   function trap(t: Layout["traps"][number]) {
-    const part = art.part("trap", `traps/${t.name}-${t.level}`);
+    const part = art.trap(t.name, t.level, t.other);
     const age = since(history.sprung.get(t.id) ?? 0);
     if (sprung.has(t.id)) {
       if (age < TRAP_MS) drawSprite(batch, part, part?.entry.sprung ?? part?.entry.set, { type: "once", ms: age }, at(t.x, t.y));

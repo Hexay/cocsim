@@ -16,7 +16,7 @@ pub struct Tally {
 
 pub(super) fn bytes(img: &Image, a: u64, n: u64) -> Option<Vec<u8>> {
     let (base, _, b) = img.holding(a)?;
-    let o = (a - base) as usize;
+    let o = usize::try_from(a - base).ok()?;
     b.get(o..o + n as usize).map(|s| s.to_vec())
 }
 

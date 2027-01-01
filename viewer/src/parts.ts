@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const id = z.number().int();
 const sprite = id.nullish();
-/** Looking at each of a model's 300,000 numbers takes longer than drawing them. */
+/** Looking at each of them takes longer than drawing them. */
 const numbers = z.custom<number[]>((value) => Array.isArray(value) && (!value.length || typeof value[0] === "number"));
 const Action = z.object({ clips: z.array(id), loop: z.boolean(), scale: z.number() });
 const Actions = z.record(Action);
@@ -38,6 +38,16 @@ const Role = z.enum(["aim", "full", "fire"]);
 const Span = z.tuple([id, id]);
 const States = z.object({ asleep: Span, awake: Span.optional(), fire: Span.optional() });
 
+const Motion = z.object({
+  rate: z.number(),
+  /** the frame it goes on from once it was played */
+  start: id,
+  scale: z.number(),
+  /** its first row of bones */
+  first: id,
+  count: id,
+});
+
 /** What python/cocsim/art/parts.py writes. Places in the image are in pixels. */
 export const File = z.object({
   /** pixels its image is wide and high */
@@ -51,13 +61,12 @@ export const File = z.object({
   })),
   matrices: z.array(numbers),
   colors: z.array(numbers),
+  /** how many of each its own file has (readModel.ts) */
   model: z.object({
-    /** per vertex: x, y, z; u, v; four bones; four weights */
-    points: numbers, uvs: numbers, joints: numbers, weights: numbers,
-    /** three vertices per triangle */
-    corners: numbers,
-    /** per frame, a 3 x 4 matrix per bone, row by row */
-    motions: z.record(z.object({ rate: z.number(), start: id, scale: z.number(), frames: z.array(numbers) })),
+    vertices: id, bones: id, corners: id,
+    /** no pose goes further from the middle */
+    reach: z.number(),
+    motions: z.record(Motion),
   }).nullable(),
   entry: z.unknown(),
 });
@@ -74,6 +83,7 @@ export const Index = z.object({
   sounds: z.record(z.array(z.string())),
 });
 
+export type Motion = z.infer<typeof Motion>;
 export type Actions = z.infer<typeof Actions>;
 export type Index = z.infer<typeof Index>;
 export type File = z.infer<typeof File>;

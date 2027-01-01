@@ -41,14 +41,14 @@ export function fromBase({ town_hall, buildings, traps, heroes, clan_castle, ...
     ...traps.map(({ name, ...row }) => ({ table: "traps" as const, name, settings: {}, row })),
     ...heroes.map(({ hero, ...row }) => ({ table: "heroes" as const, name: hero, settings: {}, row })),
   ];
-  const pieces = rows.map(({ table, name, settings, row: { level, x, y, alt_mode, ...more } }, i) => (
-    { id: i + 1, table, name, level, x, y, other: alt_mode ?? false, settings, rest: more }));
+  const pieces = rows.map(({ table, name, settings, row: { level, x, y, ...more } }, i) => (
+    { id: i + 1, table, name, level, x, y, other: more.alt_mode ?? false, settings, rest: more }));
   return { townHall: town_hall, pieces, guards: clan_castle, rest };
 }
 
 export function toBase({ townHall, pieces, guards, rest }: Village): Base {
   const rows = (table: Piece["table"]) => pieces.filter((p) => p.table === table).map(({ name, level, x, y, other, settings, rest: more }) => (
-    { ...more, ...settings, name, level, x, y, ...(other ? { alt_mode: true } : {}) }));
+    { ...more, ...settings, name, level, x, y, ...(other || "alt_mode" in more ? { alt_mode: other } : {}) }));
   return {
     ...rest, town_hall: townHall, buildings: rows("buildings"),
     clan_castle: pieces.some((p) => p.name === "Clan Castle") ? guards : [], traps: rows("traps"),

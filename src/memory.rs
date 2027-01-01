@@ -19,7 +19,7 @@ pub type DataCtx = Option<(Ptr, u32, usize)>;
 #[inline]
 pub(crate) fn word(img: &Image, a: u64, n: usize) -> Option<u64> {
     let (b, _, by) = img.holding(a)?;
-    let s = by.get((a - b) as usize..)?;
+    let s = by.get(usize::try_from(a - b).ok()?..)?;
     match n {
         8 => s.first_chunk().map(|w| u64::from_le_bytes(*w)),
         4 => s.first_chunk().map(|w| u32::from_le_bytes(*w) as u64),

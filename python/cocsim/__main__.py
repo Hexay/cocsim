@@ -1,4 +1,4 @@
-"""cocsim view | fetch | run | split"""
+"""cocsim view | fetch | run | split | export"""
 import argparse
 import gzip
 import json
@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from cocsim import DEFAULT_VERSION, MissingTables, Simulator, Unsupported, content, fetch
+from cocsim.export import export
 
 
 def _load(path):
@@ -62,12 +63,18 @@ def main():
     p = sub.add_parser("split", help="turn a replay document into a scenario")
     p.add_argument("file")
     p.add_argument("--version", default=DEFAULT_VERSION)
+    p = sub.add_parser("export", help="write a battle and the tables as the engine's own input files")
+    p.add_argument("file")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--version", default=DEFAULT_VERSION)
     args = ap.parse_args()
     try:
         if args.command == "view":
             _view(args)
         elif args.command == "fetch":
             print(fetch(args.version, args.fingerprint, args.force))
+        elif args.command == "export":
+            print(export(Simulator(args.version), _load(args.file), args.folder, Path(args.file).name.split(".")[0]))
         elif args.command == "split":
             json.dump(Simulator(args.version).scenario(_load(args.file)), sys.stdout, indent=1)
         else:

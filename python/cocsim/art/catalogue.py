@@ -100,9 +100,10 @@ def _building(name, level, other, animations, part):
     return out
 
 
-def _trap(name, level, part):
-    row = content.table("traps")[name][level - 1]
-    return {"set": part.use(row["SWF"], row["ExportName"]), "sprung": part.use(row["SWF"], row["ExportNameTriggered"])}
+def _trap(name, level, other, part):
+    row, side = content.table("traps")[name][level - 1], "Air" * other
+    return {"set": part.use(row["SWF"], row["ExportName" + side]),
+            "sprung": part.use(row["SWF"], row["ExportNameTriggered" + side])}
 
 
 def _shot(name, part):
@@ -132,6 +133,11 @@ def _model_unit(skin, animation, library, part):
         motions[action] = {"rate": rate, "start": int(row.get("LoopStartFrame", 0)), "bones": bones, "scale": _scale(row)}
     part.set_model(model, motions, read_texture(texture))
     return {}
+
+
+def models(parts: dict) -> tuple[str, ...]:
+    """The names of the parts that are 3D models."""
+    return tuple(name for name, build in parts.items() if getattr(build, "func", None) is _model_unit)
 
 
 def _look(row, first, skins, animations) -> tuple[str, dict | None] | None:
@@ -196,8 +202,11 @@ def catalogue(library, animations) -> tuple[dict, dict]:
         for level, look in enumerate(content.table("special_abilities")[rows[0]["SpecialAbility"]], 1):
             parts["buildings/%s-%d" % (name, level)] = functools.partial(_crafted, look)
     for name, rows in content.table("traps").items():
-        for level in range(1, len(rows) + 1):
-            parts["traps/%s-%d" % (name, level)] = functools.partial(_trap, name, level)
+        if name.startswith(OTHER_BASE):
+            continue
+        for level, row in enumerate(rows, 1):
+            for other in (False, True) if row.get("ExportNameAir") else (False,):
+                parts["traps/%s-%d%s" % (name, level, "+" * other)] = functools.partial(_trap, name, level, other)
     units, index = _units(library, animations)
     # by source file: only a few are kept open
     parts |= dict(sorted(units.items(), key=lambda u: str(u[1].args)))

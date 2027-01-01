@@ -13,16 +13,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --profile fast
+      - run: cargo clippy --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo build --lib --release --target wasm32-unknown-unknown
       - run: pip install ruff && ruff check .
       - run: pip install ".[test]" --config-settings=build-args="--profile fast"
       - run: cocsim fetch
       - run: pytest
+        env:
+          COCSIM_WASM: target/wasm32-unknown-unknown/release/cocsim.wasm
 
   viewer:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@
 # layout index -> the suffix of its keys in a building
 SUFFIXES = ("", "_war", "2", "3", "4", "5", "_chal", "_arrw", "8", "9", "10", "11", "_leg", "_legb")
 WAR_TYPES = (5, 7)
+MODE = {"buildings": "attack_mode", "traps": "air_mode"}     # the key of a second mode, before the suffix
 
 
 def active_layout(level):

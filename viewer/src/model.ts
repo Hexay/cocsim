@@ -1,25 +1,16 @@
 import type { Located } from "./atlas";
-
-interface Motion {
-  rate: number;
-  /** the frame it goes on from once it was played */
-  start: number;
-  scale: number;
-  /** its first row of bones */
-  first: number;
-  count: number;
-}
+import type { Motion } from "./parts";
 
 /** Bytes per vertex: x, y (up) and z, u and v, four bones and four weights. */
 export const BYTES = 32;
 
 /** A 3D model as the graphics card takes it. */
 export interface Model extends Pick<Located, "page" | "order"> {
-  vertices: ArrayBuffer;
+  vertices: Float32Array<ArrayBuffer>;
   /** three vertices per triangle */
-  corners: Uint16Array;
+  corners: Uint16Array<ArrayBuffer>;
   /** a row per frame of all motions, with three times four numbers per bone */
-  bones: Float32Array;
+  bones: Float32Array<ArrayBuffer>;
   /** fours of numbers in a row */
   across: number;
   motions: Record<string, Motion>;

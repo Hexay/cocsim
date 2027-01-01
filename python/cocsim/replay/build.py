@@ -12,7 +12,7 @@ from cocsim.replay.commands import (
     UNIT_ABILITY,
     tick,
 )
-from cocsim.replay.layout import active_layout, layout_index
+from cocsim.replay.layout import MODE, SUFFIXES, active_layout, layout_index
 from cocsim.replay.stations import crafted_fields
 from cocsim.tables.common import gids
 
@@ -83,8 +83,8 @@ def _placed(rows, table):
     for i, r in enumerate(rows or []):
         o = {"data": _gid(table, r["name"]), "id": r.get("id", IDS[table] + i), "lvl": r["level"] - 1, "x": r["x"], "y": r["y"]}
         o.update(r.get("client") or {})
-        if r.get("alt_mode"):
-            o.update(attack_mode=True, attack_mode_war=True)
+        if "alt_mode" in r:
+            o.update({MODE[table] + suffix: bool(r["alt_mode"]) for suffix in SUFFIXES})
         if "aim" in r:
             o.update(aim_angle=r["aim"], aim_angle_war=r["aim"])
         if "weapon" in r:

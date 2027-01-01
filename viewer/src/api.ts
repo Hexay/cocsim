@@ -110,7 +110,7 @@ const Layout = z.object({
   /** ids of what explodes when it dies -> how many tiles wide */
   bursts: z.record(z.number()),
   buildings: z.array(Building),
-  traps: z.array(z.object({ id: int, name: z.string(), level: int, x: z.number(), y: z.number(), w: z.number() })),
+  traps: z.array(z.object({ id: int, name: z.string(), level: int, x: z.number(), y: z.number(), w: z.number(), other: z.boolean() })),
   kinds: z.array(Kind),
   /** tiles where no troop can be put, as x * MAP + y */
   closed: z.array(int),
