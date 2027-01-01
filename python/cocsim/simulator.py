@@ -57,14 +57,20 @@ class Simulator:
         r = out["result"]
         return Result(r["stars"], r["pct"], r["town_hall"], end * SUB_MS / 1000, why, out)
 
+    def opening(self, battle: dict) -> tuple[dict, int]:
+        """The replay document of an interactive battle, and the sub-step it starts at (`reset`)."""
+        with content.using(self.version):
+            if "level" in battle:
+                return battle, 0
+            battle = {**battle, "plan": battle.get("plan") or {"seed": DEFAULT_SEED}}
+            return document(battle), battle["plan"].get("first_sub", FIRST_SUB)
+
     def reset(self, battle: dict, *, digest: bool = False) -> Session:
         """An interactive battle (session.py). A scenario needs no plan and starts where its first tap would fall; a
         replay document starts at sub-step 0. The battle's own commands, if any, still run at their times."""
+        doc, start = self.opening(battle)
         with content.using(self.version):
-            if "level" in battle:
-                return Session(self._tables, battle, 0, digest)
-            battle = {**battle, "plan": battle.get("plan") or {"seed": DEFAULT_SEED}}
-            return Session(self._tables, document(battle), battle["plan"].get("first_sub", FIRST_SUB), digest)
+            return Session(self._tables, doc, start, digest)
 
     def scenario(self, replay: dict) -> dict:
         """A replay document as a scenario, to edit and run."""

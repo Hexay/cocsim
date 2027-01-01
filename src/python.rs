@@ -69,18 +69,10 @@ impl PySession {
 
 #[pymethods]
 impl PySession {
-    /// None, or why the game refuses it. `kind`: deploy, spell, hero, ability, redeploy or surrender; x, y in 1/512 tile.
+    /// None, or why the game refuses it. `kind` as `Action::named` takes it; x, y in 1/512 tile.
     #[pyo3(signature = (kind, data=0, x=0, y=0, castle=false))]
     fn act(&self, py: Python<'_>, kind: &str, data: u32, x: i32, y: i32, castle: bool) -> PyResult<Option<&'static str>> {
-        let action = match kind {
-            "deploy" => Action::Deploy { unit: data, x, y, castle },
-            "spell" => Action::Spell { spell: data, x, y, castle },
-            "hero" => Action::Hero { hero: data, x, y },
-            "ability" => Action::Ability { data },
-            "redeploy" => Action::Redeploy { list: data, x, y, castle },
-            "surrender" => Action::Surrender,
-            _ => return Err(PyValueError::new_err(format!("no action {kind}"))),
-        };
+        let action = Action::named(kind, data, x, y, castle).map_err(PyValueError::new_err)?;
         self.with(py, |s| Ok(s.act(action).err()))
     }
 

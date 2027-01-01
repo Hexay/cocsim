@@ -20,6 +20,21 @@ pub enum Action {
     Surrender,
 }
 
+impl Action {
+    /// `kind`: deploy, spell, hero, ability, redeploy or surrender.
+    pub fn named(kind: &str, data: u32, x: i32, y: i32, castle: bool) -> Result<Action, String> {
+        Ok(match kind {
+            "deploy" => Action::Deploy { unit: data, x, y, castle },
+            "spell" => Action::Spell { spell: data, x, y, castle },
+            "hero" => Action::Hero { hero: data, x, y },
+            "ability" => Action::Ability { data },
+            "redeploy" => Action::Redeploy { list: data, x, y, castle },
+            "surrender" => Action::Surrender,
+            _ => return Err(format!("no action {kind}")),
+        })
+    }
+}
+
 /// A fork (`clone`) plays on independently, on any thread.
 #[derive(Clone)]
 pub struct Session {

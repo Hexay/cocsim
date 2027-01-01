@@ -15,7 +15,7 @@ const UNHELD: u64 = 0xff << 48;
 
 fn word(img: &Image, a: u64, n: usize) -> Option<u64> {
     img.holding(a).and_then(|(b, _, by)| {
-        let o = (a - b) as usize;
+        let o = usize::try_from(a - b).ok()?;
         (o + n <= by.len()).then(|| by[o..o + n].iter().rev().fold(0u64, |v, x| v << 8 | *x as u64))
     })
 }
