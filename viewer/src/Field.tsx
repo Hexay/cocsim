@@ -22,20 +22,21 @@ interface FieldProps extends MapPointer {
   hiddenThings: boolean;
   ranges: boolean;
   arriving?: readonly Arriving[];
+  /** pixels the map starts higher than the middle, for the controls below it */
+  raised?: number;
   /** the ground no troop can be put on, and when one was last refused */
   red?: { ground: RedGround; refusedAt: number } | null;
   /** drawn over everything */
   overlay?: (g: CanvasRenderingContext2D, c: Camera) => void;
 }
 
-/** Pixels the map starts higher than the middle, for the controls below it. */
 const RAISED = 50;
 const ZOOM = 0.7;
 const BEYOND = [0.07, 0.078, 0.09] as const;
 const NONE: readonly Arriving[] = [];
 
 /** Two canvases: the scene, and over it what explains the scene. */
-export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, red = null, overlay, arriving = NONE, ...pointer }: FieldProps) {
+export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, red = null, overlay, arriving = NONE, raised = RAISED, ...pointer }: FieldProps) {
   const under = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
   const batch = useRef<Batch | null>(null);
@@ -56,7 +57,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
   useEffect(() => {
     const el = over.current!;
     const fit = () => {
-      camera.current = { ...makeCamera(el.clientWidth, el.clientHeight, view), zoom: ZOOM, panY: -RAISED };
+      camera.current = { ...makeCamera(el.clientWidth, el.clientHeight, view), zoom: ZOOM, panY: -raised };
       if (art && view === "isometric") keepInScene(camera.current);
       else camera.current.zoom = 1;
     };
@@ -68,7 +69,7 @@ export function Field({ battle, sub, view, art, thought, hiddenThings, ranges, r
     fit();
     watch.observe(el);
     return () => watch.disconnect();
-  }, [view, art]);
+  }, [view, art, raised]);
 
   useEffect(() => {
     const [scene, notes] = [under.current!, over.current!];
