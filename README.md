@@ -5,7 +5,7 @@ village in your browser, or run thousands of battles from Python.
 
 ![A Town Hall 19 attack in cocsim's viewer](docs/battle.gif)
 
-*The viewer, with the game's own art, which it can download for you. It starts with simple shapes.*
+*The viewer, with the game's own art, which it downloads the first time (380 MB, 2.1 GB on disk).*
 
 [Everything the viewer does](docs/viewer.md)
 
@@ -111,7 +111,7 @@ cargo test --profile fast
 | `python/cocsim/tables/` | builds the simulator's tables from the game's |
 | `python/cocsim/replay/` | reads replay documents and scenarios |
 | `python/cocsim/rl/` | the attack environment, training and evaluation |
-| `python/cocsim/art/` | the viewer's optional download of the game's art |
+| `python/cocsim/art/` | the viewer's download of the game's art |
 | `python/cocsim/viewer/`, `viewer/` | the viewer's server and its browser client |
 
 The most useful bug report is a replay document that cocsim plays differently from the game. Please never commit game

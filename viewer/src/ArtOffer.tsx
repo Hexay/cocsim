@@ -5,6 +5,8 @@ interface ArtOfferProps {
   onChange: (what: "start" | "stop") => void;
 }
 
+const SIZE = "380 MB to download and 2.1 GB on disk";
+
 /** The download of the game's art, until it is there. */
 export function ArtOffer({ status, onChange }: ArtOfferProps) {
   if (status.type === "ready") return null;
@@ -14,7 +16,7 @@ export function ArtOffer({ status, onChange }: ArtOfferProps) {
         <div>
           <strong>{status.doing} ({Math.floor(status.share * 100)}%)</strong>
           <progress value={status.share} aria-label="Download" />
-          <p>You can attack meanwhile. The art appears by itself.</p>
+          <p>{SIZE}. The pictures and sounds are Supercell's, for your own use only. You can attack meanwhile; the art appears by itself.</p>
         </div>
         <button type="button" onClick={() => onChange("stop")}>Stop</button>
       </section>
@@ -37,7 +39,7 @@ export function ArtOffer({ status, onChange }: ArtOfferProps) {
         <strong>See battles as the game draws them</strong>
         {status.type === "failed" && <p role="alert">The download stopped: {status.error}</p>}
         <p>
-          {again ? "It goes on where it was." : "A 380 MB download that takes a minute or two and 2.1 GB of disk space."}
+          {again ? "It goes on where it was." : `${SIZE}. It takes a minute or two.`}
           {" "}The pictures and sounds are Supercell's, for your own use only.
         </p>
       </div>

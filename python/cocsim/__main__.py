@@ -39,7 +39,7 @@ def _view(args):
         print("downloading the game's tables, once (4 MB)", flush=True)
         fetch()
     try:
-        serve(args.checkpoint, args.port, not args.no_browser)
+        serve(args.checkpoint, args.port, not args.no_browser, not args.no_art)
     except OSError as e:
         raise ValueError("port %d can't be used (%s); try --port %d" % (args.port, e.strerror, args.port + 1)) from e
 
@@ -50,6 +50,7 @@ def main():
     p = sub.add_parser("view", help="attack, watch and build villages in the browser")
     p.add_argument("--port", type=int, default=8790)
     p.add_argument("--no-browser", action="store_true", help="only print the address")
+    p.add_argument("--no-art", action="store_true", help="don't download the game's art (380 MB, 2.1 GB on disk)")
     p.add_argument("--checkpoint", type=Path, help="a trained policy to watch")
     p = sub.add_parser("fetch", help="download a content version's tables")
     p.add_argument("version", nargs="?", default=DEFAULT_VERSION)

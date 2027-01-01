@@ -46,11 +46,26 @@ def test_art_an_older_cocsim_drew_is_updated(download, tmp_path):
     index = folder / "index.json"
     index.write_text('{"parts": []}')
     d = download(STEP + "import pathlib; pathlib.Path(%r).write_text('{\"format\": %d}')" % (str(index), FORMAT))
-    d.update()
+    assert not d.prepare()
     assert d.status()["type"] == "running"
     assert until(d, lambda s: s["type"] != "running") == {"type": "ready"} and format_of(folder) == FORMAT
-    d.update()
+    assert not d.prepare()
     assert d.status() == {"type": "ready"}
+
+
+def test_missing_art_is_downloaded_until_a_person_stops_it(download, monkeypatch):
+    d = download(STEP + "import time; time.sleep(60)")
+    assert not d.prepare(wanted=False) and d.status()["type"] == "absent"
+    with monkeypatch.context() as full:
+        full.setattr(art_download, "ROOM", 1 << 62)
+        assert not d.prepare()
+    assert d.prepare() and d.status()["type"] == "running"
+    d.change("stop")
+    again = download(STEP)
+    assert not again.prepare() and again.status()["type"] == "absent"
+    again.change("start")
+    until(again, lambda s: s["type"] != "running")
+    assert again.prepare()
 
 
 def test_a_failed_download_says_why_and_can_start_again(download):

@@ -28,7 +28,7 @@ export function VillagePreview({ village, townHall }: VillagePreviewProps) {
   }, [key]);
   return (
     <div className="preview" aria-label="How the village looks" role="img">
-      {battle && <Field battle={battle} sub={still} view="isometric" art={art} thought={undefined} hiddenThings ranges={false} onTap={() => undefined} />}
+      {battle && <Field battle={battle} sub={still} view="isometric" art={art} thought={undefined} hiddenThings ranges={false} raised={0} onTap={() => undefined} />}
       {error && <p role="alert">{error}</p>}
     </div>
   );

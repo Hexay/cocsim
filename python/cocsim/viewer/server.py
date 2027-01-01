@@ -1,4 +1,4 @@
-"""The viewer's local web server: cocsim view, or python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790]
+"""The viewer's local web server: cocsim view, or python -m cocsim.viewer.server [--checkpoint POLICY.pt] [--port 8790] [--no-art]
 
 GET  /api/menu                                          -> service.Games.menu
 POST /api/start    {"village", "attacker", "choice", "mind", "seed"}
@@ -137,13 +137,15 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"     # Windows would let two servers share a port
 
 
-def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = False):
-    """Runs until it is interrupted. `browser`: opens the page."""
+def serve(checkpoint: Path | None = None, port: int = PORT, browser: bool = False, art: bool = True):
+    """Runs until it is interrupted. `browser`: opens the page; `art`: downloads the game's art if it is missing."""
     server = Server(("127.0.0.1", port), Handler)
     Handler.games = Games(checkpoint)
-    Handler.games.art_download.update()
+    downloads = Handler.games.art_download.prepare(art)
     address = "http://127.0.0.1:%d" % port      # on Windows, "localhost" costs every new connection 0.2 s
     print("cocsim viewer: %s (Ctrl+C stops it)" % address, flush=True)
+    if downloads:
+        print("downloading the game's art (380 MB, 2.1 GB on disk); stop it in the viewer, or use --no-art", flush=True)
     if browser:
         webbrowser.open(address)
     with contextlib.suppress(KeyboardInterrupt):
@@ -154,8 +156,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", type=Path, help="a trained policy to watch")
     ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--no-art", action="store_true", help="don't download the game's art")
     a = ap.parse_args()
-    serve(a.checkpoint, a.port)
+    serve(a.checkpoint, a.port, art=not a.no_art)
 
 
 if __name__ == "__main__":
