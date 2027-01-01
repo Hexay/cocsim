@@ -1,6 +1,6 @@
 import { Atlas, PAGE } from "./atlas";
-import { packModel } from "./packModel";
 import { type Entries, File, Index, type Part, entries } from "./parts";
+import { readModel } from "./readModel";
 import { isSmall } from "./screen";
 
 async function get(url: string): Promise<Response> {
@@ -79,7 +79,10 @@ export class Art {
     const [json, image] = await Promise.all([get(this.address(name, "json")), get(this.address(name, halved ? "half.png" : "png"))]);
     const file = File.parse(await json.json());
     const entry = entries[kind].parse(file.entry) as Entries[K];
-    const place = await this.atlas.add(await image.blob(), halved ? file.size : undefined);
+    const [place, model] = await Promise.all([
+      image.blob().then((blob) => this.atlas.add(blob, halved ? file.size : undefined)),
+      file.model && get(this.address(name, "model")).then((reply) => reply.arrayBuffer()),
+    ]);
     const { page, order, x, y } = place;
     for (const points of Object.values(file.shapes).flat()) {
       for (let i = 0; i < points.length; i += 4) {
@@ -87,8 +90,7 @@ export class Art {
         points[i + 3] = (points[i + 3]! + y) / PAGE;
       }
     }
-    const model = file.model && packModel(file.model, place);
-    const part = { ...file, page, order, model, entry };
+    const part = { ...file, page, order, model: file.model && model && readModel(file.model, model, place), entry };
     this.parts.set(name, part);
     this.loaded++;
     return part;

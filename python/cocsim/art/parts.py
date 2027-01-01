@@ -1,4 +1,5 @@
-"""One thing's art as an image and a JSON file, the format viewer/src/art.ts reads. catalogue.py says which things there are.
+"""One thing's art as an image, a JSON file and for a 3D model one more (model_file.py), the format viewer/src/art.ts reads.
+catalogue.py says which things there are.
 
 Decoded textures are up to 64 MB each, so `Sources` keeps only the last few and a part goes through its own one by one."""
 import functools
@@ -11,6 +12,7 @@ from PIL import Image
 
 from cocsim.art.banks import NONE
 from cocsim.art.files import write_whole
+from cocsim.art.model_file import pack
 from cocsim.art.sprites import beside, read_sprites
 from cocsim.art.states import role, states
 from cocsim.art.textures import read_texture
@@ -70,17 +72,13 @@ def _drawn(frame: list, kinds: list):
             yield piece
 
 
-def _flat(values: np.ndarray) -> list[float]:
-    return values.round(4).ravel().tolist()
-
-
 class Part:
     def __init__(self, sources: Sources):
         self.sources = sources
         self.ids: dict[tuple, int] = {}         # (file, id in the file) -> id in the part
         self.shapes, self.clips = {}, {}
         self.matrices, self.colors = {}, {}
-        self.model = self.skin = None
+        self.model = self.motions = self.skin = None
 
     def file(self, name: str) -> bytes:
         return self.sources.library.get(name)
@@ -116,14 +114,9 @@ class Part:
         return new
 
     def set_model(self, model, motions: dict, skin: np.ndarray):
-        """`motions`: {action: {"rate", "start", "bones"}}, from read_motion."""
+        """`motions` as model_file.pack takes them."""
         self.skin = np.dstack([skin[..., :3], np.full(skin.shape[:2], 255, np.uint8)])
-        self.model = {
-            "points": _flat(model.points), "uvs": model.uvs, "joints": model.joints.ravel().tolist(),
-            "weights": _flat(model.weights), "corners": model.corners.ravel().tolist(),
-            "motions": {action: {**m, "bones": None, "frames": [_flat(b) for b in m["bones"]]} for action, m in motions.items()}}
-        for motion in self.model["motions"].values():
-            del motion["bones"]
+        self.model, self.motions = model, motions
 
     @staticmethod
     def _number(seen: dict, value: tuple) -> int:
@@ -151,7 +144,8 @@ class Part:
         return {key: pieces[key] for commands in strips.values() for key, _ in commands}, strips
 
     def save(self, path: Path, entry: dict):
-        """Writes `path`.png and `path`.json. Places in the image are in pixels: the viewer puts it on a larger one."""
+        """Writes `path`.png, `path`.json and for a model `path`.model. Places in the image are in pixels: the viewer
+        puts it on a larger one."""
         pieces, strips = self._cut()
         if self.skin is not None:
             pieces["skin"] = self.skin
@@ -162,12 +156,14 @@ class Part:
             sheet[y:y + piece.shape[0], x:x + piece.shape[1]] = piece
         shapes = {id: [[round(n, 3) for px, py, u, v in points for n in (px, py, u + rows.at[key][0], v + rows.at[key][1])]
                        for key, points in commands] for id, commands in strips.items()}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        about = None
         if self.model:
             h, w = self.skin.shape[:2]
-            self.model["uvs"] = (self.model["uvs"] * [w, h] + list(rows.at["skin"])).round(2).ravel().tolist()
-        path.parent.mkdir(parents=True, exist_ok=True)
+            about, data = pack(self.model, self.motions, self.model.uvs * [w, h] + list(rows.at["skin"]))
+            write_whole(path.with_name(path.name + ".model"), data)
         Image.fromarray(sheet).save(path.with_name(path.name + ".png"), compress_level=1)
         # last, because a part counts as done once this one is there
         write_whole(path.with_name(path.name + ".json"), json.dumps({
             "size": [rows.width, max(rows.height, 1)], "shapes": shapes, "clips": self.clips, "matrices": list(self.matrices),
-            "colors": list(self.colors), "model": self.model, "entry": entry}, separators=(",", ":")))
+            "colors": list(self.colors), "model": about, "entry": entry}, separators=(",", ":")))

@@ -134,6 +134,11 @@ def _model_unit(skin, animation, library, part):
     return {}
 
 
+def models(parts: dict) -> tuple[str, ...]:
+    """The names of the parts that are 3D models."""
+    return tuple(name for name, build in parts.items() if getattr(build, "func", None) is _model_unit)
+
+
 def _look(row, first, skins, animations) -> tuple[str, dict | None] | None:
     """(name, skin or None) of what draws a level of a unit."""
     skin = skins.get(row.get("DefaultSkin") or first.get("DefaultSkin"))
