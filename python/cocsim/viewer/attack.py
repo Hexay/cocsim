@@ -107,17 +107,21 @@ def _strength(card: Kind) -> int:
     return (content.table(card.table)[card.name][0].get("Hitpoints") or 0) if card.method in ("deploy", "hero") else 0
 
 
+def landing_line(attack: Attack) -> list[list[int]]:
+    """Where the autopilot puts troops, in turn: along the side nearest the Town Hall, in 1/512 tile."""
+    spots = [s for s in attack.ring if s]
+    hall = next(b for b in attack.base["buildings"] if b["name"] == "Town Hall")
+    nearest = min(range(len(spots)), key=lambda i: math.dist(spots[i], (hall["x"], hall["y"])))
+    return [[round(v * TILE) for v in spots[(nearest + i - LINE // 2) % len(spots)]] for i in range(LINE)]
+
+
 def autopilot(attack: Attack):
     """A plain attacker for any army: strong troops first, along the side nearest the Town Hall, then spells on its own
     troops. It makes battles worth watching; it does not learn or plan."""
     now, counts = attack.session.sub, attack.left()
     waiting = [i for i, n in enumerate(counts) if n > 0 and attack.kinds[i].method in ("deploy", "hero", "redeploy")]
     if waiting:
-        spots = [s for s in attack.ring if s]
-        hall = next(b for b in attack.base["buildings"] if b["name"] == "Town Hall")
-        nearest = min(range(len(spots)), key=lambda i: math.dist(spots[i], (hall["x"], hall["y"])))
-        spot = spots[(nearest + now // TAP_SUBS % LINE - LINE // 2) % len(spots)]
-        return max(waiting, key=lambda i: attack.strength[i]), [round(v * TILE) for v in spot]
+        return max(waiting, key=lambda i: attack.strength[i]), landing_line(attack)[now // TAP_SUBS % LINE]
     own = [u for u in attack.seen["units"] if u[7] == 0 and u[5] > 0]
     for i, ready in enumerate(attack.ready()):
         card = attack.kinds[i]

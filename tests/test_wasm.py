@@ -1,24 +1,14 @@
 """The WebAssembly build must play the battles of the native one: equal digests. $COCSIM_WASM names the built module."""
 import json
-import os
 import subprocess
 from pathlib import Path
 
-import pytest
 from cocsim import content
 from cocsim.export import export
 from conftest import EXAMPLE
 from test_mixed import Mixer
 
 BATTLES = 5
-
-
-@pytest.fixture(scope="module")
-def wasm():
-    path = os.environ.get("COCSIM_WASM")
-    if not path:
-        pytest.skip("no $COCSIM_WASM; see docs/wasm.md")
-    return Path(path).resolve()
 
 
 def test_same_battles(simulator, wasm, tmp_path):

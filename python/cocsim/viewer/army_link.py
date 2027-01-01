@@ -6,7 +6,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from cocsim import content
-from cocsim.viewer.armies import _is_siege
+from cocsim.viewer.armies import is_siege
 
 HOST = "link.clashofclans.com"
 START = "https://%s/en?action=CopyArmy&army=" % HOST
@@ -46,7 +46,7 @@ def read(link: str) -> dict:
         into = choice["castle"] if section["key"] in "id" else choice
         for count, index in (e.split("x") for e in section["entries"].split("-")):
             name = _name("spells" if section["key"] in "sd" else "characters", index)
-            into["spells" if section["key"] in "sd" else "sieges" if _is_siege(name) else "units"][name] = int(count)
+            into["spells" if section["key"] in "sd" else "sieges" if is_siege(name) else "units"][name] = int(count)
     return choice
 
 
