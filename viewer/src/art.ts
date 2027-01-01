@@ -45,7 +45,7 @@ export class Art {
     this.part("backdrop", "scenery");
     this.part("backdrop", "ground");
     for (const { look, other } of buildings) this.building(look, other);
-    return !["scenery", "ground", ...buildings.map((b) => this.buildingName(b.look, b.other))].some((name) => this.coming.has(name));
+    return !["scenery", "ground", ...buildings.map((b) => this.inMode(`buildings/${b.look}`, b.other))].some((name) => this.coming.has(name));
   }
 
   /** The name of a unit's part at a level index. */
@@ -60,11 +60,15 @@ export class Art {
   }
 
   building(look: string, other: boolean): Part<"building"> | undefined {
-    return this.part("building", this.buildingName(look, other));
+    return this.part("building", this.inMode(`buildings/${look}`, other));
   }
 
-  private buildingName(look: string, other: boolean): string {
-    const plain = `buildings/${look}`;
+  trap(name: string, level: number, other: boolean): Part<"trap"> | undefined {
+    return this.part("trap", this.inMode(`traps/${name}-${level}`, other));
+  }
+
+  /** The name of a part in its other mode, if that looks different. */
+  private inMode(plain: string, other: boolean): string {
     return other && this.names.has(`${plain}+`) ? `${plain}+` : plain;
   }
 

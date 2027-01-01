@@ -4,11 +4,14 @@ import itertools
 import pytest
 from cocsim import content
 from cocsim.geometry import MAP, TILE, deployable
+from cocsim.replay.build import to_doc
+from cocsim.replay.layout import SUFFIXES
 from cocsim.replay.split import base_of
 from cocsim.rl.bases import convert, symmetric
 from cocsim.viewer import armies, settings, village
 from cocsim.viewer.attack import Attack, autopilot
 from cocsim.viewer.game import Game
+from cocsim.viewer.layout import described, layout
 from cocsim.viewer.roster import roster, suggest
 
 
@@ -24,6 +27,30 @@ def test_the_ground_shown_red_is_what_the_game_refuses(simulator):
     free, barbarian = deployable(base), content.ids("characters")["Barbarian"]
     for x, y in itertools.product(range(MAP), repeat=2):
         assert (session.deploy(barbarian, x * TILE, y * TILE) is None) == free[x, y]
+
+
+def test_second_modes_in_the_games_own_fields_show():
+    base = village.starter(13)
+    bow = next(b for b in base["buildings"] if b["name"] == "X-Bow")
+    trap = {"name": "Skeleton Trap", "level": 1, "x": 0, "y": 0}
+    bow["client"], base["traps"] = {"attack_mode_war": True}, [{**trap, "client": {"air_mode": True}},
+                                                                   {**trap, "x": 2, "alt_mode": True}]
+
+    def others(**more):
+        shown = layout({**base, **more})
+        return [b["name"] for b in shown["buildings"] if b["other"]], [t["other"] for t in shown["traps"]]
+    assert others() == ([], [True, True])
+    assert others(client={"war_layout": 1}) == (["X-Bow"], [False, True])
+    assert described("traps", "Skeleton Trap", 1)["modes"] and not described("traps", "Bomb", 1)["modes"]
+
+
+def test_a_second_mode_can_be_switched_off_again():
+    base = village.starter(13)
+    bow = next(b for b in base["buildings"] if b["name"] == "X-Bow")
+    bow.update(client={"attack_mode": True}, alt_mode=False)
+    doc = to_doc(base, armies.army(13, {"units": {"Barbarian": 1}}), {"seed": 1})
+    modes = {"attack_mode" + suffix for suffix in SUFFIXES}
+    assert not any(b.get(k) for b in doc["level"]["buildings"] for k in modes)
 
 
 def test_an_attack_places_one_siege_machine(simulator):

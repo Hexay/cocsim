@@ -1,6 +1,8 @@
 """What a building has beside its level and mode: where an Air Sweeper points, a Spell Tower's spell and the crafted
 defense on a Crafting Station. The keys are those of docs/scenarios.md."""
 from cocsim import content
+from cocsim.replay.build import WAR
+from cocsim.replay.layout import MODE, SUFFIXES, layout_index
 from cocsim.replay.stations import crafted_of
 from cocsim.tables.common import gids
 
@@ -50,8 +52,14 @@ def fresh(name: str) -> dict:
 
 
 def opened(base: dict) -> dict:
-    """`base` with the settings its buildings have in the game's own fields under their own keys."""
-    return {**base, "buildings": [{**_stored(r["name"], r.get("client") or {}), **r} for r in base["buildings"]]}
+    """`base` with the settings its buildings and traps have in the game's own fields under their own keys."""
+    suffix = SUFFIXES[layout_index({**(base.get("client") or {}), "matchType": base.get("match_type", WAR)})]
+
+    def rows(table):
+        for row in base.get(table) or []:
+            client = row.get("client") or {}
+            yield {**_stored(row["name"], client), **({"alt_mode": True} if client.get(MODE[table] + suffix) else {}), **row}
+    return {**base, "buildings": list(rows("buildings")), "traps": list(rows("traps"))}
 
 
 def _stored(name, client):

@@ -16,6 +16,7 @@ interface PiecePanelProps {
 const MODES: Record<string, [string, string]> = {
   "X-Bow": ["Ground", "Air and ground"], "Inferno Tower": ["Single target", "Many targets"],
   "Archer Tower": ["Long range", "Fast attack"], Cannon: ["Normal", "Burst"], Mortar: ["Normal", "Burst"],
+  "Multi Gear Tower": ["Long range", "Fast attack"], "Skeleton Trap": ["Ground", "Air"],
 };
 const SIDES = [false, true];
 
